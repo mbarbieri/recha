@@ -148,10 +148,14 @@ private fun StagePath(skills: List<Skill>, screen: HomeScreen, onChoose: (Exerci
                 fun center(i: Int) = Offset(size.width * ZIGZAG[i % 3], row * (i + 0.5f))
                 for (i in 0 until skills.lastIndex) {
                     val done = skills[i].acquired
-                    drawLine(
-                        if (done) Palette.yellow else Palette.lineStrong, center(i), center(i + 1), 8.dp.toPx(), StrokeCap.Round,
-                        if (done) null else PathEffect.dashPathEffect(floatArrayOf(1f, 18.dp.toPx())),
-                    )
+                    if (done) {
+                        drawLine(Palette.yellow, center(i), center(i + 1), 8.dp.toPx(), StrokeCap.Round)
+                    } else {
+                        // Puntini disegnati uno a uno: prima di Android 9 una linea tratteggiata appare continua.
+                        val way = center(i + 1) - center(i)
+                        val dots = (way.getDistance() / 18.dp.toPx()).toInt()
+                        for (n in 0..dots) drawCircle(Palette.lineStrong, 4.dp.toPx(), center(i) + way * (n.toFloat() / dots))
+                    }
                 }
             },
         ) {
