@@ -1,10 +1,12 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.3 contiene i livelli 1 (Suoni) e 2 (Casa), completi.
+App Android per allenare l'orecchio relativo. La versione 0.4 contiene i livelli 1 (Suoni) e 2 (Casa), completi.
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
 - **Ripassi:** un'abilità acquisita torna dopo 1, 3, 7, 14 e 30 giorni; un errore la riporta al giorno dopo.
+- **Test iniziale:** facoltativo, 12 domande all'ultimo gradino di un livello. Con 10 giuste il livello si salta e si prova il successivo;
+  al terzo errore il test finisce. Le abilità saltate tornano nei ripassi.
 - **Serie di giorni:** basta la lezione o la sfida, e un giorno di riposo a settimana non la interrompe.
 
 Alcuni esercizi:
