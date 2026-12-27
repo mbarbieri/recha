@@ -1,6 +1,6 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.10 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale). Chi li finisce trova la sessione quotidiana.
+App Android per allenare l'orecchio relativo. La versione 0.11 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale). Chi li finisce trova la sessione quotidiana. Per chi suona c'è un percorso chitarra facoltativo, per ora sul blues.
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
@@ -10,6 +10,8 @@ App Android per allenare l'orecchio relativo. La versione 0.10 contiene tutti gl
 - **Sessione quotidiana:** dopo il livello 8, 12 domande nuove ogni giorno: quattro di ripasso, quattro sul tema della settimana,
   due miste e due di musica reale. Strumento e tonalità cambiano sempre. Ogni tema ha quattro gradini di difficoltà (più veloce, più lungo):
   si sale dopo tre risposte giuste di fila, si scende a ogni errore. In fondo al Percorso si può provare senza toccare i progressi.
+- **Percorso chitarra:** facoltativo, si accende nel Percorso dopo il livello 6; gli esercizi si provano anche prima. Resta una lezione al giorno,
+  una volta normale e una volta di blues; nella sessione quotidiana quattro domande su dodici sono di blues. Si risponde solo sullo schermo.
 - **Serie di giorni:** basta la lezione o la sfida, e un giorno di riposo a settimana non la interrompe.
 
 Alcuni esercizi:
@@ -30,6 +32,11 @@ Alcuni esercizi:
 - **Dove va casa?** La musica cambia tonalità: su quale grado della vecchia scala è la casa nuova?
 - **Trascrivi il frammento.** Da cinque a otto note di una melodia celebre, da scrivere con i numeri.
 
+Il blues, in due tappe:
+
+- **Il giro:** accordo maggiore o di settima; quale accordo è, tra I7, IV7 e V7; a che punto delle 12 battute si è.
+- **Le note:** trova la nota sulla tastiera, c'è la blue note, pentatonica minore o maggiore, di quanto sale il bending, ripeti il lick.
+
 ## Compilare
 
 Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente questa cartella.
@@ -46,8 +53,9 @@ Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente q
 - `lesson/DailySession.kt`: temi, difficoltà e domande della sessione quotidiana.
 - `audio/Microphone.kt`: altezza della voce per «Canta casa». L'audio non viene salvato.
 - Una risposta si conferma toccandola. Se è giusta si passa da soli alla domanda dopo (`CONFIRMATION_MILLIS`), se è sbagliata si resta a confrontare.
+- `music/Blues.kt`, `exercise/Blues*.kt` e `ui/BluesUi.kt`: accordi, giro, tastiera, domande e schermate del percorso chitarra.
 - `ui/`: schermate in Jetpack Compose.
-- `tools/prepara_campioni.py`: rigenera i campioni di pianoforte in `assets/piano`. `tools/prepara_strumenti.py` fa lo stesso con chitarra, vibrafono e clarinetto.
+- `tools/prepara_campioni.py`: rigenera i campioni di pianoforte in `assets/piano`. `tools/prepara_strumenti.py` fa lo stesso con chitarra classica, vibrafono e clarinetto, `tools/prepara_chitarra.py` con la chitarra elettrica.
 
 `app/prototipo.keystore` è una chiave di prova con password pubblica: serve ad aggiornare il prototipo
 senza disinstallarlo. Per pubblicare l'app va creata una chiave privata, fuori dal codice.
@@ -56,5 +64,6 @@ senza disinstallarlo. Per pubblicare l'app va creata una chiave privata, fuori d
 
 - Pianoforte: Salamander Grand Piano V3 di Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
   Campioni accorciati, accordati e portati allo stesso volume.
-- Chitarra, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT (testo in `licenze/`), suonati con fluidsynth e preparati allo stesso modo.
+- Chitarra elettrica: [Electric Guitar FSBS (clean)](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) di FreePats, registrazioni di una chitarra vera, pubblico dominio (CC0, testo in `licenze/`).
+- Chitarra classica, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT (testo in `licenze/`), suonati con fluidsynth e preparati allo stesso modo.
 - Caratteri: Fredoka e Figtree, SIL Open Font License 1.1 (testi in `licenze/`).

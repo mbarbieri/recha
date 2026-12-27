@@ -66,6 +66,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.recia.audio.Clip
 import app.recia.audio.Playing
 import app.recia.exercise.BeatQuestion
+import app.recia.exercise.BendingQuestion
+import app.recia.exercise.BlueNoteQuestion
+import app.recia.exercise.BluesChordQuestion
 import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQualityQuestion
@@ -79,12 +82,14 @@ import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
 import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.FindIntervalQuestion
+import app.recia.exercise.FindNoteQuestion
 import app.recia.exercise.HomeOrNotQuestion
 import app.recia.exercise.IntervalQuestion
 import app.recia.exercise.InversionQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
 import app.recia.exercise.KeyChangeQuestion
 import app.recia.exercise.KeyIntervalQuestion
+import app.recia.exercise.LickQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MemoryQuestion
 import app.recia.exercise.MissingQuestion
@@ -94,12 +99,14 @@ import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.OptionQuestion
 import app.recia.exercise.OutsideQuestion
+import app.recia.exercise.PentatonicQuestion
 import app.recia.exercise.ProgressionQuestion
 import app.recia.exercise.PullQuestion
 import app.recia.exercise.RebuildQuestion
 import app.recia.exercise.ResolvedQuestion
 import app.recia.exercise.RhythmQuestion
 import app.recia.exercise.SameQuestion
+import app.recia.exercise.SeventhQuestion
 import app.recia.exercise.Shape
 import app.recia.exercise.ShapeQuestion
 import app.recia.exercise.SingQuestion
@@ -108,12 +115,14 @@ import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
 import app.recia.exercise.TileQuestion
 import app.recia.exercise.TranscribeQuestion
+import app.recia.exercise.TwelveBarQuestion
 import app.recia.exercise.VoiceQuestion
 import app.recia.exercise.WiderQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Asking
 import app.recia.lesson.Examples
 import app.recia.lesson.Guided
+import app.recia.lesson.GuidedBoard
 import app.recia.lesson.LessonScreen
 import app.recia.music.Bar
 import app.recia.music.Degree
@@ -161,6 +170,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                 )
                 when (content) {
                     is Guided -> GuidedContent(content, playing, model)
+                    is GuidedBoard -> GuidedBoardContent(content, playing, model)
                     is Examples -> ExamplesContent(content, playing, model)
                     is Asking -> when (val question = content.question) {
                         is OptionQuestion -> OptionContent(content, question, playing, model)
@@ -185,6 +195,10 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is NewKeyQuestion -> NewKeyContent(content, question, playing, model)
                         is ChangedBarQuestion -> ChangedBarContent(content, question, playing, model)
                         is TranscribeQuestion -> TranscribeContent(content, question, playing, model)
+                        is BluesChordQuestion -> BluesChordContent(content, question, playing, model)
+                        is TwelveBarQuestion -> TwelveBarContent(content, question, playing, model)
+                        is FindNoteQuestion -> FindNoteContent(content, question, playing, model)
+                        is LickQuestion -> LickContent(content, question, playing, model)
                     }
                 }
                 if (content is Asking && content.aidAvailable && !content.aidVisible && content.feedback == null) {
@@ -306,6 +320,14 @@ private val Examples.explanation
         Exercise.NEW_KEY -> "Quando casa si sposta, la nota nuova era già un gradino della scala. Dopo la musica sali dalla casa vecchia fino alla nuova."
         Exercise.CHANGED_BAR -> "Una frase è divisa in battute da quattro battiti. La seconda volta cambia una nota: conta in quale battuta."
         Exercise.TRANSCRIBE -> "Ora scrivi melodie celebri con i numeri. Il ritmo non conta e un numero vale in ogni ottava."
+        Exercise.BLUES_SEVENTH -> "Nel blues quasi tutti gli accordi sono di settima: a 1, 3 e 5 si aggiunge il ♭7, che li rende più ruvidi."
+        Exercise.BLUES_CHORDS -> "Il blues usa tre accordi, tutti di settima. Si riconoscono dal basso: dopo ogni accordo lo senti da solo."
+        Exercise.TWELVE_BARS -> "Il blues più comune dura 12 battute, in tre righe da quattro. Ascoltandole in fila senti il giro intero."
+        // Hanno la loro tastiera da toccare.
+        Exercise.FIND_NOTE, Exercise.LICK -> ""
+        Exercise.BLUE_NOTE -> "Tra il 4 e il 5 c’è una nota in più, il ♭5: è la blue note, che graffia e vuole subito muoversi."
+        Exercise.PENTATONIC -> "Due scale di cinque note, sopra lo stesso accordo. La differenza più chiara è la terza: bassa nella minore, alta nella maggiore."
+        Exercise.BENDING -> "Tirando la corda la nota sale. Dal 4, mezzo tono arriva al ♭5 e un tono al 5."
         Exercise.BASS_LINE -> "Se segui il basso, sai già quali accordi stai sentendo. Prima senti gli accordi, poi solo la nota più grave."
         Exercise.PROGRESSION -> "Un giro è una fila di accordi. Questi tre reggono moltissime canzoni: segui il basso per riconoscerli."
         Exercise.STEP -> "Un passo porta al gradino accanto della scala. Un salto ne scavalca almeno uno."
@@ -360,6 +382,10 @@ private val Exercise.wording
         Exercise.INVERSIONS -> Wording("Quale nota dell’accordo sta al basso?", "Ascolta l’accordo")
         Exercise.OUTSIDE -> Wording("C’è una nota fuori dalla scala?", "Tonalità e note")
         Exercise.KEY_CHANGE -> Wording("Alla fine la casa è la stessa?", "Ascolta la musica")
+        Exercise.BLUES_SEVENTH -> Wording("L’accordo è maggiore o di settima?", "Ascolta l’accordo")
+        Exercise.BLUE_NOTE -> Wording("Nella frase c’è la blue note?", "Accordo e frase")
+        Exercise.PENTATONIC -> Wording("La pentatonica è minore o maggiore?", "Accordo e frase")
+        Exercise.BENDING -> Wording("Quanto sale la nota tirata?", "Ascolta il bending")
         else -> Wording(title, "Ascolta")
     }
 
@@ -386,6 +412,11 @@ private val Option.icon
         Option.OUTSIDE -> Icons.outside
         Option.SAME_KEY -> Icons.home
         Option.NEW_KEY -> Icons.move
+        Option.SEVENTH -> Icons.seventh
+        Option.BLUE -> Icons.blue
+        Option.NOT_BLUE -> Icons.close
+        Option.HALF_STEP -> Icons.halfBend
+        Option.WHOLE_STEP -> Icons.bend
     }
 
 @Composable
@@ -445,6 +476,10 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
         is OutsideQuestion ->
             if (answered) { if (question.notes.size > 1) NoteDrawing(question.notes, true, playing) } else AidText("Dopo la nota senti tutta la scala: la ritrovi?")
         is KeyChangeQuestion -> if (!answered) AidText("Dopo la musica senti la casa dell’inizio e poi quella della fine: sono la stessa nota?")
+        is SeventhQuestion -> if (!answered) AidText("Dopo l’accordo senti l’1 e il ♭7: il ♭7 c’era già?")
+        is BlueNoteQuestion -> if (!answered) AidText("Dopo senti la frase senza blue note: è uguale a prima?")
+        is PentatonicQuestion -> if (!answered) AidText("Dopo la frase senti solo l’1 e la terza: più vicini è minore, più lontani è maggiore.")
+        is BendingQuestion -> if (!answered) AidText("Dopo senti la nota di partenza e quella d’arrivo.")
         is HomeOrNotQuestion -> if (!answered) AidText("Dopo la nota senti la strada fino a casa. Se era già casa, si ripete soltanto.")
     }
 }

@@ -3,6 +3,7 @@ package app.recia.lesson
 import android.content.Context
 import androidx.core.content.edit
 import app.recia.exercise.Exercise
+import app.recia.exercise.Track
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -115,7 +116,7 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
      * la riporta soltanto al ripasso di domani. Un'abilità calata si recupera al suo gradino e non sposta il tema.
      */
     fun recordSession(exercise: Exercise, correct: Boolean): LevelChange? {
-        val theme = Theme.of(exercise)
+        val theme = Theme.of(exercise) ?: return record(exercise, correct)
         val ladder = ladder(theme)
         val acquired = skill(exercise).acquired
         val change = if (correct || !acquired || ladder.step == 1) {
@@ -167,7 +168,7 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
     /** Il tema più debole tra quelli che non sono già usciti nelle ultime due settimane. */
     private fun suggestTheme(): Theme {
         val recent = (1L..2L).mapNotNull { themeOf(monday().minusWeeks(it)) }
-        val fallen = skills().filter { it.introduced && !it.acquired && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }.map { Theme.of(it.exercise) }
+        val fallen = skills().filter { it.exercise.track == Track.MAIN && it.introduced && !it.acquired && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }.map { Theme.of(it.exercise) }
         fun accuracy(theme: Theme): Double {
             val weeks = (1L..4L).map { answers(theme, monday().minusWeeks(it)) }
             val answers = weeks.sumOf { it.second }
@@ -226,6 +227,21 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
     var skipsTapping: Boolean
         get() = store.getBoolean("senza_battere", false)
         set(value) = store.edit { putBoolean("senza_battere", value) }
+
+    /** Il percorso chitarra è acceso. Spegnerlo non cancella niente. */
+    var guitar: Boolean
+        get() = store.getBoolean("chitarra", false)
+        set(value) = store.edit { putBoolean("chitarra", value) }
+
+    /** L'esercizio al centro dell'ultima lezione era di blues: la prossima tocca agli otto livelli. */
+    var lastWasBlues: Boolean
+        get() = store.getBoolean("ultima_blues", false)
+        set(value) = store.edit { putBoolean("ultima_blues", value) }
+
+    /** Tastiera specchiata, per chi suona da mancino. */
+    var leftHanded: Boolean
+        get() = store.getBoolean("mancino", false)
+        set(value) = store.edit { putBoolean("mancino", value) }
 
     fun markToday() {
         val days = days() + today()

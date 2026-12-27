@@ -31,6 +31,7 @@ import kotlin.math.abs
  * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli, 6 = Accordi, 7 = Minore e colori,
  * 8 = Musica reale.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
+ * Il percorso [Track.BLUES] è facoltativo e ha due tappe: 9 = Il giro, 10 = Le note.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -39,6 +40,7 @@ enum class Exercise(
     val levels: List<String>,
     val required: Int = levels.size,
     val optional: Boolean = false,
+    val track: Track = Track.MAIN,
 ) {
     SAME(1, "Uguale o diverso?", listOf("Salto ampio", "Salto medio", "Un tono", "Mezzo tono")),
     DIRECTION(1, "Sale o scende?", listOf("Un’ottava", "Salto ampio", "Salto medio", "Un tono", "Mezzo tono (facoltativo)"), required = 4),
@@ -90,6 +92,14 @@ enum class Exercise(
     NEW_KEY(8, "Dove va casa?", listOf("Sul 4 o sul 5", "Sul 4, sul 5 o sul 6", "Dal 2 al 6")),
     CHANGED_BAR(8, "Quale battuta cambia?", listOf("Due battute", "Tre battute", "Quattro battute")),
     TRANSCRIBE(8, "Trascrivi il frammento", listOf("Cinque o sei note", "Sette o otto note", "Con l’accompagnamento")),
+    BLUES_SEVENTH(9, "Maggiore o settima?", listOf("Una nota alla volta", "Tutte insieme", "Dentro un ritmo shuffle"), track = Track.BLUES),
+    BLUES_CHORDS(9, "Quale accordo del blues?", listOf("I7 o IV7", "I7, IV7 o V7", "Dentro un ritmo shuffle"), track = Track.BLUES),
+    TWELVE_BARS(9, "A che punto sei?", listOf("Quale riga", "Partenza segnata", "Dall’inizio"), track = Track.BLUES),
+    FIND_NOTE(10, "Trova la nota", listOf("1, ♭3 o 4", "4, 5 o ♭7", "Tutte e cinque, senza numeri", "Tastiera vuota"), track = Track.BLUES),
+    BLUE_NOTE(10, "C’è la blue note?", listOf("Tenuta a lungo", "Di passaggio", "Frase di sei note"), track = Track.BLUES),
+    PENTATONIC(10, "Quale pentatonica?", listOf("La scala in fila", "Frase di sei note", "Frase di quattro note"), track = Track.BLUES),
+    BENDING(10, "Quanto sale il bending?", listOf("Si sente l’arrivo", "Solo il bending", "Dentro un lick"), track = Track.BLUES),
+    LICK(10, "Ripeti il lick", listOf("Tre note", "Quattro note", "Cinque note con il ♭5"), track = Track.BLUES),
     ;
 
     /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
@@ -143,6 +153,14 @@ enum class Exercise(
             NEW_KEY -> KEY_CHANGE
             CHANGED_BAR -> TRANSCRIBE
             TRANSCRIBE -> CHANGED_BAR
+            BLUES_SEVENTH -> BLUES_CHORDS
+            BLUES_CHORDS -> TWELVE_BARS
+            TWELVE_BARS -> BLUES_CHORDS
+            FIND_NOTE -> LICK
+            BLUE_NOTE -> PENTATONIC
+            PENTATONIC -> BLUE_NOTE
+            BENDING -> FIND_NOTE
+            LICK -> FIND_NOTE
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -157,11 +175,17 @@ enum class Exercise(
     val listensAtEveryLevel get() = stage == 5 && this != WIDER
 
     companion object {
-        /** Gli esercizi che entrano in lezioni, ripassi e sfide. */
-        val path = entries.filter { !it.optional }
+        /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
+        val path = entries.filter { !it.optional && it.track == Track.MAIN }
+
+        /** Gli esercizi del percorso chitarra, che ci entrano solo se lo si accende. */
+        val blues = entries.filter { it.track == Track.BLUES }
         val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore", "Intervalli", "Accordi", "Minore e colori", "Musica reale")
     }
 }
+
+/** Il percorso di tutti e quello facoltativo per chi suona la chitarra. */
+enum class Track { MAIN, BLUES }
 
 /** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
 private val INTERVAL_LEVELS = listOf("Tre intervalli", "Cinque intervalli", "Intervalli stretti", "Intervalli ampi")
@@ -189,6 +213,9 @@ enum class Option(val label: String) {
     ROOT("Base"), THIRD("Terza"), FIFTH("Quinta"),
     INSIDE("Nella scala"), OUTSIDE("Fuori"),
     SAME_KEY("Stessa casa"), NEW_KEY("Casa nuova"),
+    SEVENTH("Settima"),
+    BLUE("C’è"), NOT_BLUE("Non c’è"),
+    HALF_STEP("Mezzo tono"), WHOLE_STEP("Un tono"),
     ;
 
     companion object {
@@ -210,6 +237,10 @@ enum class Option(val label: String) {
             Exercise.INVERSIONS -> listOf(ROOT, THIRD, FIFTH)
             Exercise.OUTSIDE -> listOf(INSIDE, OUTSIDE)
             Exercise.KEY_CHANGE -> listOf(SAME_KEY, NEW_KEY)
+            Exercise.BLUES_SEVENTH -> listOf(MAJOR, SEVENTH)
+            Exercise.BLUE_NOTE -> listOf(BLUE, NOT_BLUE)
+            Exercise.PENTATONIC -> listOf(MINOR, MAJOR)
+            Exercise.BENDING -> listOf(HALF_STEP, WHOLE_STEP)
             else -> null
         }
     }
@@ -234,6 +265,9 @@ sealed interface OptionQuestion : Question {
 /** Si risponde mettendo in fila delle tessere. */
 sealed interface TileQuestion : Question {
     override val answer: List<Any>
+
+    /** Le prime tessere già al loro posto: non si possono togliere. */
+    val given: List<Any> get() = emptyList()
 
     /** Come suona una tessera da sola. */
     fun tile(tile: Any): Score

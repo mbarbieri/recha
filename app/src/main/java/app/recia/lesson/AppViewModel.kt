@@ -14,6 +14,10 @@ import app.recia.audio.AndroidPlayer
 import app.recia.audio.Clip
 import app.recia.audio.Microphone
 import app.recia.audio.Player
+import app.recia.exercise.BendingQuestion
+import app.recia.exercise.BlueNoteQuestion
+import app.recia.exercise.BluesChordQuestion
+import app.recia.exercise.BluesFactory
 import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQualityQuestion
@@ -24,46 +28,58 @@ import app.recia.exercise.CompleteQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
 import app.recia.exercise.FindIntervalQuestion
+import app.recia.exercise.FindNoteQuestion
 import app.recia.exercise.InversionQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
 import app.recia.exercise.KeyIntervalQuestion
+import app.recia.exercise.LickQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MissingQuestion
 import app.recia.exercise.ModeQuestion
 import app.recia.exercise.NewKeyQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
+import app.recia.exercise.PentatonicQuestion
 import app.recia.exercise.ProgressionQuestion
 import app.recia.exercise.Question
 import app.recia.exercise.QuestionFactory
+import app.recia.exercise.SeventhQuestion
 import app.recia.exercise.Shape
 import app.recia.exercise.SingQuestion
 import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
 import app.recia.exercise.TileQuestion
+import app.recia.exercise.Track
 import app.recia.exercise.TranscribeQuestion
+import app.recia.exercise.TwelveBarQuestion
 import app.recia.exercise.check
 import app.recia.music.BEATS_PER_BAR
 import app.recia.music.Bar
+import app.recia.music.BluesChord
+import app.recia.music.BluesNote
 import app.recia.music.ChordType
 import app.recia.music.Chromatic
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.FamousTune
 import app.recia.music.Figure
+import app.recia.music.Fretboard
 import app.recia.music.Harmony
 import app.recia.music.Instrument
 import app.recia.music.Fragment
 import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Mode
+import app.recia.music.Position
 import app.recia.music.Score
 import app.recia.music.Voicing
+import app.recia.music.bluesCadence
 import app.recia.music.cadence
 import app.recia.music.chords
 import app.recia.music.melody
 import app.recia.music.pair
 import app.recia.music.phrase
+import app.recia.music.picked
 import app.recia.music.scale
 import app.recia.music.tonalMelody
 import java.time.LocalDate
@@ -97,9 +113,13 @@ data class HomeScreen(
     val testStage: Int?,
     /** La sessione quotidiana, quando il percorso è finito. */
     val daily: Daily?,
+    val guitar: Guitar,
 ) : Screen {
     val challengeToday get() = challenges.last().second
 }
+
+/** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
+data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
 
 data class Daily(val week: WeekTheme, val themes: Map<Theme, ThemeProgress>)
 
@@ -117,6 +137,9 @@ sealed interface Content
 /** Ascolto dei gradi della scala, che si possono toccare. */
 data class Guided(val tonic: Int, val degrees: List<Degree>, val mode: Mode = Mode.MAJOR) : Content
 
+/** La tastiera da ascoltare e toccare, con le note che servono all'esercizio. */
+data class GuidedBoard(val exercise: Exercise, val board: Fretboard, val notes: List<BluesNote>, val strings: Int, val leftHanded: Boolean) : Content
+
 /** Un esempio per ogni risposta possibile. */
 data class Examples(val exercise: Exercise, val items: List<Pair<String, Score>>) : Content
 
@@ -129,6 +152,7 @@ data class Asking(
     val feedback: Feedback? = null,
     /** Strumento, velocità e lunghezza, nella sessione quotidiana. */
     val variation: Variation? = null,
+    val leftHanded: Boolean = false,
 ) : Content {
     val isComplete
         get() = when (question) {
@@ -198,21 +222,36 @@ class AppViewModel(
     private var confusions = mutableListOf<String>()
     private var changes = mutableListOf<Pair<Exercise, LevelChange>>()
 
-    private fun plan() = LessonPlan(progress.skills(), progress.today(), progress.skipsTapping)
+    private fun plan() = LessonPlan(
+        progress.skills(), progress.today(), progress.skipsTapping, guitar = progress.guitar, bluesDay = progress.guitar && !progress.lastWasBlues,
+    )
 
     /** Il percorso resta finito anche se più avanti un'abilità cala: la si recupera nella sessione. */
     private fun pathFinished(): Boolean {
-        if (!progress.pathFinished && plan().focus == null) progress.pathFinished = true
+        if (!progress.pathFinished && plan().pathFinished) progress.pathFinished = true
         return progress.pathFinished
     }
 
     private fun home(): HomeScreen {
         val finished = pathFinished()
         return HomeScreen(
-            tab, progress.skills(), plan().focus.takeIf { !finished }, progress.today(), progress.streak(), progress.practisedToday(),
+            tab, progress.skills(), plan().let { if (finished) it.bluesFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
+            Guitar(progress.guitar, progress.guitar || finished || levelSixDone(), progress.leftHanded),
         )
+    }
+
+    private fun levelSixDone() = plan().testStage.let { it == null || it > 6 }
+
+    fun setGuitar(on: Boolean) {
+        progress.guitar = on
+        screen = home()
+    }
+
+    fun setLeftHanded(on: Boolean) {
+        progress.leftHanded = on
+        screen = home()
     }
 
     fun startFromZero() {
@@ -235,9 +274,12 @@ class AppViewModel(
 
     private fun startSession() {
         fixedLevel = null
-        focus = null
         laddersBefore = Theme.entries.associateWith(progress::ladder)
-        start(SESSION, SessionPlan(progress.skills(), progress.weekTheme().theme, progress.today(), progress.skipsTapping, random).steps())
+        val plan = plan()
+        // Il blues si può ancora stare imparando: conta le lezioni come nel percorso.
+        focus = plan.bluesFocus
+        val steps = SessionPlan(progress.skills(), progress.weekTheme().theme, progress.today(), progress.skipsTapping, random, plan.bluesSteps()).steps()
+        start(SESSION, steps)
     }
 
     /** La sessione come la vedrà chi finisce il percorso, dal gradino [step]. Non salva niente. */
@@ -297,7 +339,7 @@ class AppViewModel(
     private fun variation(exercise: Exercise): Variation? = when {
         mode != SESSION && mode != TRIAL -> null
         mode == SESSION && !progress.skill(exercise).acquired -> null
-        else -> Variation.of(exercise, ladder(Theme.of(exercise)).step, random)
+        else -> Theme.of(exercise)?.let { Variation.of(exercise, ladder(it).step, random) }
     }
 
     private fun level(exercise: Exercise) = if (!saving) exercise.required else fixedLevel ?: progress.level(exercise)
@@ -357,9 +399,10 @@ class AppViewModel(
         val content = when (step) {
             is GuidedListening -> guided(step.exercise)
             is Ask -> variation(step.exercise).let { variation ->
+                val question = factory.question(step.exercise, level(step.exercise), step.forced, knownDegrees(), variation?.beyond == true)
                 Asking(
-                    factory.question(step.exercise, level(step.exercise), step.forced, knownDegrees(), variation?.beyond == true),
-                    step.aidVisible, aidAvailable(step), variation = variation,
+                    question, step.aidVisible, aidAvailable(step), selection = (question as? TileQuestion)?.given?.ifEmpty { null },
+                    variation = variation, leftHanded = progress.leftHanded,
                 )
             }
         }
@@ -395,6 +438,7 @@ class AppViewModel(
             name to factory.question(exercise, level, forced).sound
         val options = Option.of(exercise)
         return when {
+            exercise.track == Track.BLUES -> bluesExamples(exercise)
             exercise == Exercise.NUMBER || exercise == Exercise.REBUILD -> Guided(
                 factory.nextTonic(1),
                 if (exercise == Exercise.NUMBER) QuestionFactory.knownDegrees(level(exercise)) else knownDegrees(),
@@ -526,6 +570,51 @@ class AppViewModel(
         return Examples(exercise, items)
     }
 
+    private fun bluesExamples(exercise: Exercise): Content {
+        val level = level(exercise)
+        val board = factory.nextBoard()
+        fun <T : Question> same(of: (T) -> List<Pair<String, Score>>): Examples {
+            @Suppress("UNCHECKED_CAST")
+            return Examples(exercise, of(factory.question(exercise, 1) as T))
+        }
+        return when (exercise) {
+            Exercise.FIND_NOTE -> GuidedBoard(exercise, board, (listOf(BluesNote.ONE) + BluesFactory.notes(level)).distinct(), 4, progress.leftHanded)
+            Exercise.LICK -> GuidedBoard(exercise, board, if (level == 3) BluesNote.BLUES else BluesNote.MINOR_PENTATONIC, 4, progress.leftHanded)
+            // Dalla stessa nota: così cambia solo il ♭7.
+            Exercise.BLUES_SEVENTH -> same<SeventhQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(answer = it).sound } }
+            Exercise.BLUES_CHORDS -> same<BluesChordQuestion> { q ->
+                BluesFactory.chords(level).mapIndexed { i, chord ->
+                    val sound = q.withBass(chord)
+                    "${chord.label}: il basso è ${DegreeNames.current.withArticle(chord.root)}" to if (i == 0) bluesCadence(q.tonic).then(sound, 0.4) else sound
+                }
+            }
+            Exercise.TWELVE_BARS -> same<TwelveBarQuestion> { q ->
+                listOf("Prima riga: I, I, I, I", "Seconda riga: IV, IV, I, I", "Terza riga: V, IV, I, V").mapIndexed { i, name -> name to q.row(i + 1) }
+            }
+            Exercise.BLUE_NOTE -> same<BlueNoteQuestion> { q -> listOf("Senza la blue note" to q.play(q.without), "Con la blue note" to q.play(q.with)) }
+            Exercise.PENTATONIC -> same<PentatonicQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(answer = it).sound } }
+            else -> same<BendingQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(start = 5, answer = it).sound } }
+        }
+    }
+
+    /** Un punto toccato sulla tastiera: suona sempre, e prima della correzione è anche la risposta. */
+    fun touch(position: Position) {
+        val single = Clip.SINGLE to picked(listOf(position.midi), cues = listOf(position.cue))
+        when (val content = lesson?.content) {
+            is GuidedBoard -> play(single)
+            is Asking -> when {
+                content.question is LickQuestion && content.feedback == null -> addTile(position)
+                content.feedback != null -> play(single)
+                else -> {
+                    select(position)
+                    // Se è sbagliata parte già il confronto.
+                    if (asking?.feedback?.correct == true) play(single)
+                }
+            }
+            else -> {}
+        }
+    }
+
     private fun chordExamples(exercise: Exercise): Examples {
         val level = level(exercise)
         if (exercise == Exercise.CHORD_QUALITY) {
@@ -587,6 +676,10 @@ class AppViewModel(
         stopSinging()
         val score = when (val content = lesson?.content) {
             is Guided -> guidedScore(content)
+            is GuidedBoard -> {
+                val way = content.board.positions(content.notes, content.strings).let { it + it.dropLast(1).reversed() }
+                bluesCadence(content.board.tonic).then(picked(way.map { it.midi }, 0.6, way.map { it.cue }), 0.4)
+            }
             is Examples -> content.items.indices.map { content.score(it) }.reduce { all, next -> all.then(next, 0.9) }
             is Asking -> {
                 // Riascoltando un esercizio da battere si ricomincia a contare.
@@ -681,7 +774,8 @@ class AppViewModel(
         val asking = asking ?: return
         pending?.takeIf { asking.feedback == null }?.cancel()
         val current = (asking.selection as? List<*>).orEmpty()
-        if (asking.feedback == null && current.isNotEmpty()) update(asking.copy(selection = current.dropLast(1)))
+        val given = (asking.question as? TileQuestion)?.given.orEmpty()
+        if (asking.feedback == null && current.size > given.size) update(asking.copy(selection = current.dropLast(1)))
     }
 
     /** Un tocco a tempo. [millis] è l'istante del tocco, non quello in cui l'app lo riceve. */
@@ -793,6 +887,10 @@ class AppViewModel(
                     confusions += listOf(question.answer, given).sorted().joinToString(" e ", transform = DegreeNames.current::withArticle)
                 }
                 is Interval -> confusions += listOf(question.answer as Interval, given).sorted().joinToString(" e ") { it.definite }
+                is BluesChord -> confusions += listOf(question.answer as BluesChord, given).sorted().joinToString(" e ") { it.withArticle }
+                is Position -> if (question is FindNoteQuestion) {
+                    confusions += listOf(question.answer, question.board.note(given)).sorted().joinToString(" e ") { it.withArticle }
+                }
                 is Harmony -> confusions += listOf(question.answer as Harmony, given).sorted().joinToString(" e ") { it.withArticle }
                 is ChordType -> confusions += listOf(question.answer as ChordType, given).sorted().joinToString(" e ") { it.withArticle }
                 is Chromatic -> confusions += listOf(question.answer as Chromatic, given).sorted().joinToString(" e ") { it.withArticle }
@@ -811,9 +909,8 @@ class AppViewModel(
     }
 
     private fun record(exercise: Exercise, correct: Boolean) {
-        val theme = Theme.of(exercise)
         when {
-            mode == TRIAL -> trialLadders = trialLadders + (theme to ladder(theme).after(correct))
+            mode == TRIAL -> Theme.of(exercise)?.let { theme -> trialLadders = trialLadders + (theme to ladder(theme).after(correct)) }
             mode == SESSION -> progress.recordSession(exercise, correct)?.let { changes += exercise to it }
             saving && fixedLevel == null -> progress.record(exercise, correct)?.let { changes += exercise to it }
         }
@@ -861,7 +958,10 @@ class AppViewModel(
         if (mode == CHALLENGE) progress.saveChallenge(right)
         // Conta solo l'ultimo cambio di ogni esercizio.
         val lastChanges = changes.associate { it }
-        focus?.let { if (it !in lastChanges && !progress.skill(it).acquired) progress.countLesson(it) }
+        focus?.let {
+            if (it !in lastChanges && !progress.skill(it).acquired) progress.countLesson(it)
+            if (mode == LESSON) progress.lastWasBlues = it.track == Track.BLUES
+        }
         val names = DegreeNames.current
         val notes = buildList {
             confusions.groupingBy { it }.eachCount().maxByOrNull { it.value }?.let { (pair, times) ->

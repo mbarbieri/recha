@@ -1,0 +1,280 @@
+package app.recia.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.recia.audio.Clip
+import app.recia.audio.Playing
+import app.recia.exercise.BluesChordQuestion
+import app.recia.exercise.BoardHelp
+import app.recia.exercise.Exercise
+import app.recia.exercise.FindNoteQuestion
+import app.recia.exercise.LickQuestion
+import app.recia.exercise.TwelveBarQuestion
+import app.recia.lesson.AppViewModel
+import app.recia.lesson.Asking
+import app.recia.lesson.GuidedBoard
+import app.recia.music.BluesChord
+import app.recia.music.BluesNote
+import app.recia.music.Fretboard
+import app.recia.music.Position
+import app.recia.music.TWELVE_BARS
+
+private val WRONG = Color(0xFFB23A12)
+
+/**
+ * Il colore del grado. Le note abbassate sono metà del grado sotto e metà di quello sopra, come nel livello 8.
+ * Le altre hanno un colore pieno: su Android 8 una sfumatura tra due colori uguali mostra una riga.
+ */
+private val BluesNote.brush
+    get() = if (!flat) SolidColor(lower.color) else Brush.horizontalGradient(0f to lower.color, 0.5f to lower.color, 0.5f to upper.color, 1f to upper.color)
+
+/** Come appare un punto della tastiera. */
+private enum class Mark { NOTHING, DOT, NUMBER, START, RIGHT, WRONG }
+
+private val STRING_NAMES = listOf("mi sottile", "si", "sol", "re", "la", "mi grave")
+private val STRING_WIDTHS = listOf(1f, 1.5f, 2f, 2.5f, 3.5f, 4f)
+
+/**
+ * Quattro tasti per sei corde, con la più sottile in alto come nelle intavolature. Ogni punto è alto almeno 48 dp.
+ * [active] è il punto che suona, [enabled] dice quali si possono toccare.
+ */
+@Composable
+private fun Board(
+    board: Fretboard, active: Int?, leftHanded: Boolean, enabled: (Position) -> Boolean, onTap: (Position) -> Unit, mark: (Position) -> Mark,
+) {
+    val frets = board.frets.toList().let { if (leftHanded) it.reversed() else it }
+    Column(Modifier.padding(top = 18.dp).fillMaxWidth()) {
+        Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF22315A)).padding(vertical = 6.dp)) {
+            for (string in STRING_NAMES.indices) Row {
+                frets.forEachIndexed { i, fret ->
+                    val position = Position(string, fret)
+                    val lit = active == position.cue
+                    val shown = mark(position)
+                    val name = "Corda ${STRING_NAMES[string]}, tasto $fret" + if (shown > Mark.DOT || lit) ", ${board.note(position).label}" else ""
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .drawBehind {
+                                if (lit) drawRect(Color.White.copy(alpha = 0.22f))
+                                val middle = size.height / 2
+                                drawLine(Color(0xFFB9C5E2), Offset(0f, middle), Offset(size.width, middle), STRING_WIDTHS[string].dp.toPx())
+                                if (i < frets.lastIndex) drawLine(Color(0xFF7F8FB8), Offset(size.width, 0f), Offset(size.width, size.height), 3.dp.toPx())
+                            }
+                            .clickable(enabled(position), role = Role.Button) { onTap(position) }
+                            .semantics { contentDescription = name },
+                        contentAlignment = Alignment.Center,
+                    ) { BoardDot(board.note(position), shown, lit) }
+                }
+            }
+        }
+        Row(Modifier.padding(top = 4.dp)) {
+            frets.forEach { Text("$it", style = body(13.sp, Palette.muted, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun BoardDot(note: BluesNote, mark: Mark, lit: Boolean) {
+    if (mark == Mark.DOT && !lit) Box(Modifier.size(26.dp).clip(CircleShape).background(Palette.lineStrong))
+    if (mark <= Mark.DOT && !lit) return
+    val ringed = lit || mark == Mark.START || mark == Mark.RIGHT
+    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(note.brush).border(4.dp, if (ringed) Color.White else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Text(note.label, style = display(18.sp), maxLines = 1, softWrap = false) }
+        if (mark == Mark.RIGHT || mark == Mark.WRONG) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(4.dp, (-2).dp).size(20.dp).clip(CircleShape)
+                    .background(if (mark == Mark.RIGHT) Palette.good else WRONG).border(1.5.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(if (mark == Mark.RIGHT) Icons.check else Icons.close, null, Modifier.size(14.dp), tint = Color.White) }
+        }
+    }
+}
+
+/** Il punto acceso: durante la domanda no, perché direbbe la risposta. */
+private fun litPoint(playing: Playing?) = playing?.takeIf { it.clip != Clip.QUESTION }?.cue
+
+@Composable
+internal fun GuidedBoardContent(guided: GuidedBoard, playing: Playing?, model: AppViewModel) {
+    Title(if (guided.exercise == Exercise.LICK) "Le note di un lick" else "Ascolta le note sulla tastiera", 30)
+    val list = guided.notes.map { it.withArticle }
+    val text = if (guided.exercise == Exercise.LICK) {
+        "Un lick è una breve frase. Ne sentirai uno e lo ripeterai qui, una nota alla volta."
+    } else {
+        "Qui ci sono ${list.dropLast(1).joinToString(", ")} e ${list.last()}. L’1 è casa, e il disegno resta uguale anche quando la mano si sposta."
+    }
+    Text("$text Tocca i punti per sentirli: non devi rispondere.", style = body(17.sp, Palette.muted))
+    val marked = guided.board.positions(guided.notes, guided.strings)
+    Board(guided.board, playing?.cue, guided.leftHanded, { it in marked }, model::touch) { if (it in marked) Mark.NUMBER else Mark.NOTHING }
+    Column(Modifier.padding(top = 18.dp)) { Listen("Riascolta", playing, model) }
+}
+
+@Composable
+internal fun FindNoteContent(asking: Asking, question: FindNoteQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    val board = question.board
+    val scale = board.positions(BluesNote.MINOR_PENTATONIC)
+    val marked = question.marked
+    Title("Dov’è l’ultima nota?")
+    Listen("Tonalità e nota", playing, model)
+    Board(board, litPoint(playing), asking.leftHanded, { answered || marked == null || it in marked }, model::touch) { position ->
+        when {
+            answered && position == question.target -> Mark.RIGHT
+            answered && position == asking.selection -> if (asking.feedback!!.correct) Mark.NUMBER else Mark.WRONG
+            answered && position in scale -> Mark.NUMBER
+            answered -> Mark.NOTHING
+            board.note(position) == BluesNote.ONE && position.string < question.strings -> Mark.NUMBER
+            marked == null || position !in marked -> Mark.NOTHING
+            question.help == BoardHelp.NUMBERS -> Mark.NUMBER
+            else -> Mark.DOT
+        }
+    }
+    if (!answered && marked == null) Hint("Vale in ogni ottava. Il numero 1 è casa.")
+}
+
+@Composable
+private fun Hint(text: String) =
+    Text(text, style = body(15.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+
+@Composable
+internal fun LickContent(asking: Asking, question: LickQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    val board = question.board
+    val placed = (asking.selection as? List<*>).orEmpty().filterIsInstance<Position>()
+    val right = question.positions
+    val shown = if (answered && playing?.clip == Clip.RIGHT) right else placed
+    val firstWrong = if (answered) right.indices.firstOrNull { placed[it] != right[it] } else null
+    Title("Ripeti il lick")
+    Listen("Tonalità e lick", playing, model)
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        right.indices.forEach { i ->
+            val note = shown.getOrNull(i)?.let(board::note)
+            val corner = RoundedCornerShape(18.dp)
+            val edge = when {
+                answered && shown === placed -> if (placed[i] == right[i]) Palette.good else WRONG
+                note != null -> Color.Transparent
+                i == placed.size -> Palette.blue
+                else -> Palette.lineStrong
+            }
+            Box(
+                Modifier.weight(1f).height(56.dp).clip(corner)
+                    .then(if (note != null) Modifier.background(note.brush) else Modifier.background(Color.White))
+                    .border(3.dp, edge, corner)
+                    .clickable(!answered && placed.size > question.given.size, role = Role.Button, onClick = model::removeTile)
+                    .semantics { contentDescription = "Nota ${i + 1}: ${note?.label ?: "vuota"}" },
+                contentAlignment = Alignment.Center,
+            ) { if (note != null) Text(note.label, style = display(24.sp)) }
+        }
+    }
+    Board(board, litPoint(playing), asking.leftHanded, { answered || it in question.marked }, model::touch) { position ->
+        when {
+            firstWrong != null && position == right[firstWrong] -> Mark.RIGHT
+            firstWrong != null && position == placed[firstWrong] -> Mark.WRONG
+            !answered && placed.size == 1 && position == right.first() -> Mark.START
+            position !in question.marked -> Mark.NOTHING
+            answered || question.help == BoardHelp.NUMBERS || board.note(position) == BluesNote.ONE -> Mark.NUMBER
+            else -> Mark.DOT
+        }
+    }
+    if (!answered) Hint("La prima nota è già data. Tocca una casella per togliere l’ultima.")
+}
+
+@Composable
+internal fun BluesChordContent(asking: Asking, question: BluesChordQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    Title(if (question.shuffle) "Su quale accordo è il ritmo?" else "Quale accordo è l’ultimo?")
+    Listen(if (question.shuffle) "Tonalità e ritmo" else "Tonalità e accordo", playing, model)
+    if (asking.aidVisible && !answered) AidText("Dopo l’accordo senti solo il suo basso.")
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        question.choices.forEach { chord ->
+            val corner = RoundedCornerShape(22.dp)
+            Box(
+                Modifier.weight(1f).height(92.dp).clip(corner).background(chord.root.color)
+                    .border(4.dp, optionBorder(chord, asking, Color.Transparent), corner)
+                    .selectable(chord == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(chord) },
+                contentAlignment = Alignment.Center,
+            ) { Text(chord.label, style = display(32.sp), maxLines = 1) }
+        }
+    }
+    if (answered) Stairs(BluesChord.entries.map { it.root }, playing?.cue, 150.dp, Modifier.padding(top = 18.dp))
+}
+
+/** Le 12 caselle del giro. Quando si sceglie la riga, si può toccare in qualunque suo punto. */
+@Composable
+internal fun TwelveBarContent(asking: Asking, question: TwelveBarQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    Title(if (question.rows) "Quale riga del giro è?" else "In quale battuta si ferma?")
+    Listen(if (question.rows) "Tonalità e quattro battute" else "Ascolta il giro", playing, model)
+    if (!question.rows) {
+        AidText(if (question.from == 1) "Parte dalla prima battuta e si ferma all’inizio di un’altra. Toccala." else "Parte dalla battuta con la freccia e si ferma all’inizio di un’altra. Toccala.")
+    } else if (asking.aidVisible && !answered) {
+        // Gli accordi si leggono mentre suonano, senza dire in quale riga si è.
+        val bar = playing?.takeIf { it.clip == Clip.QUESTION }?.cue
+        AidText(if (bar == null) "Mentre ascolti, qui leggi l’accordo che suona." else "Adesso suona: ${TWELVE_BARS[bar - 1].roman}")
+    }
+    val lit = playing?.cue?.takeIf { answered }
+    fun answerOf(bar: Int) = if (question.rows) (bar + 3) / 4 else bar
+    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (1..12).chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { bar ->
+                    val chord = TWELVE_BARS[bar - 1]
+                    val corner = RoundedCornerShape(20.dp)
+                    val edge = if (lit == bar) Palette.ink else optionBorder(answerOf(bar), asking, Color.Transparent)
+                    val start = !question.rows && bar == question.from
+                    Box(
+                        Modifier.weight(1f).height(76.dp).clip(corner).background(chord.root.color).border(4.dp, edge, corner)
+                            .selectable(answerOf(bar) == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(answerOf(bar)) }
+                            .semantics { contentDescription = "Battuta $bar, accordo ${chord.roman}" + if (start) ", partenza" else "" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(chord.roman, style = display(24.sp), maxLines = 1)
+                            Text("$bar", style = body(13.sp, weight = FontWeight.SemiBold))
+                        }
+                        if (start) {
+                            Box(
+                                Modifier.align(Alignment.TopStart).padding(6.dp).size(20.dp).clip(CircleShape).background(Palette.ink),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.play, "Partenza", Modifier.size(14.dp), tint = Color.White) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

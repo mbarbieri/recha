@@ -38,7 +38,7 @@ import org.junit.Test
 /** Le domande dei livelli 7 e 8. */
 class AdvancedQuestionTest {
     private val factory = QuestionFactory(Random(11))
-    private val stages = Exercise.entries.filter { it.stage >= 7 }
+    private val stages = Exercise.path.filter { it.stage >= 7 }
 
     private inline fun <reified Q : Question> each(exercise: Exercise, times: Int = 300, check: (Int, Q) -> Unit) {
         for (level in exercise.levels.indices.map { it + 1 }) repeat(times) { check(level, factory.question(exercise, level) as Q) }

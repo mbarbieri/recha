@@ -28,10 +28,10 @@ val RANGE = 55..79
 
 /** Genera domande sempre nuove, con risposte giuste distribuite in modo equilibrato. */
 class QuestionFactory(private val random: Random = Random.Default) {
-    private val shapes = Bag { Shape.entries }
-    private val positions = Bag { listOf(0, 1, 2) }
-    private val rhythmPositions = Bag { listOf(0, 1, 2) }
-    private val optionBags = Exercise.entries.associateWith { exercise -> Bag { Option.of(exercise).orEmpty() } }
+    private val shapes = Bag(random) { Shape.entries }
+    private val positions = Bag(random) { listOf(0, 1, 2) }
+    private val rhythmPositions = Bag(random) { listOf(0, 1, 2) }
+    private val optionBags = Exercise.entries.associateWith { exercise -> Bag(random) { Option.of(exercise).orEmpty() } }
     private val degreeBags = mutableMapOf<List<Degree>, Bag<Degree>>()
     private val changedBags = mutableMapOf<Int, Bag<Int>>()
     private val intervalBags = mutableMapOf<List<Interval>, Bag<Interval>>()
@@ -40,12 +40,13 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val chromaticBags = mutableMapOf<List<Chromatic>, Bag<Chromatic>>()
     private var lastProgression: List<Harmony>? = null
     private var lastFragment: Fragment? = null
-    private val pairPositions = Bag { listOf(0, 1, 2) }
+    private val pairPositions = Bag(random) { listOf(0, 1, 2) }
     private var tonic: Int? = null
     private var questionsInKey = 0
     private var lastSequence: List<Degree>? = null
     private var lastRhythm: Rhythm? = null
     private var lastStart: Int? = null
+    private val blues = BluesFactory(random)
 
     /**
      * Una domanda sul gradino [level]. [forced] ripropone la risposta giusta di un errore precedente.
@@ -104,6 +105,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.NEW_KEY -> newKey(level, forced as? Degree)
             Exercise.CHANGED_BAR -> changedBar(level, forced as? Int)
             Exercise.TRANSCRIBE -> transcribe(level, sequence?.filterIsInstance<Degree>())
+            else -> blues.question(exercise, level, forced)
         }
     }
 
@@ -233,7 +235,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     private fun nextDegree(choices: List<Degree>, answer: Degree?) =
-        answer?.takeIf { it in choices } ?: degreeBags.getOrPut(choices) { Bag { choices } }.next()
+        answer?.takeIf { it in choices } ?: degreeBags.getOrPut(choices) { Bag(random) { choices } }.next()
 
     private fun scaleDegrees(level: Int, answer: Degree?) =
         number(Exercise.SCALE_DEGREES, scaleChoices(level), nextTonic(level), twoOctaves = level >= 4, answer)
@@ -252,7 +254,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
 
     private fun changed(level: Int, answer: Int?, extra: Int): ChangedQuestion {
         val length = level + 2 + extra
-        val position = answer?.takeIf { it < length } ?: changedBags.getOrPut(length) { Bag { (0 until length).toList() } }.next()
+        val position = answer?.takeIf { it < length } ?: changedBags.getOrPut(length) { Bag(random) { (0 until length).toList() } }.next()
         while (true) {
             val first = List(length) { (0..7).random(random) }
             val second = first.toMutableList().also { it[position] = (0..7).random(random) }
@@ -369,7 +371,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     private fun nextInterval(choices: List<Interval>, answer: Interval? = null) =
-        answer?.takeIf { it in choices } ?: intervalBags.getOrPut(choices) { Bag { choices } }.next()
+        answer?.takeIf { it in choices } ?: intervalBags.getOrPut(choices) { Bag(random) { choices } }.next()
 
     private fun isolated(exercise: Exercise, level: Int, up: Boolean, answer: Interval?): IsolatedIntervalQuestion {
         val choices = intervals(exercise, level)
@@ -447,7 +449,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     private fun nextHarmony(choices: List<Harmony>, answer: Harmony?) =
-        answer?.takeIf { it in choices } ?: harmonyBags.getOrPut(choices) { Bag { choices } }.next()
+        answer?.takeIf { it in choices } ?: harmonyBags.getOrPut(choices) { Bag(random) { choices } }.next()
 
     private fun voicing(harmony: Harmony, tonic: Int, varied: Boolean) = when {
         !varied -> Voicing.close(harmony)
@@ -477,7 +479,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
 
     private fun chordType(level: Int, answer: ChordType?): ChordTypeQuestion {
         val choices = chordTypes(level)
-        val type = answer?.takeIf { it in choices } ?: chordTypeBags.getOrPut(choices) { Bag { choices } }.next()
+        val type = answer?.takeIf { it in choices } ?: chordTypeBags.getOrPut(choices) { Bag(random) { choices } }.next()
         return ChordTypeQuestion(start(ChordType.MAJOR_SEVENTH.notes.last()), type, choices)
     }
 
@@ -531,7 +533,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
 
     private fun chromatic(level: Int, answer: Chromatic?): ChromaticQuestion {
         val choices = chromatics(level)
-        val stranger = answer?.takeIf { it in choices } ?: chromaticBags.getOrPut(choices) { Bag { choices } }.next()
+        val stranger = answer?.takeIf { it in choices } ?: chromaticBags.getOrPut(choices) { Bag(random) { choices } }.next()
         val tonic = nextTonic(level)
         if (level < 3) return ChromaticQuestion(tonic, listOf(stranger.semitones), 0, choices)
         return strangerInMelody(4, stranger).let { (_, line, index) -> ChromaticQuestion(tonic, line, index, choices) }
@@ -579,7 +581,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
 
     private fun changedBar(level: Int, answer: Int?): ChangedBarQuestion {
         val length = level + 1
-        val bar = answer?.takeIf { it < length } ?: changedBags.getOrPut(-length) { Bag { (0 until length).toList() } }.next()
+        val bar = answer?.takeIf { it < length } ?: changedBags.getOrPut(-length) { Bag(random) { (0 until length).toList() } }.next()
         while (true) {
             val phrase = randomPhrase(random, length)
             // Mai la prima nota della frase né l'ultima: quelle si notano anche senza ricordare il resto.
@@ -611,25 +613,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
         return tonic!!
     }
 
-    /** Sacchetto da cui si estraggono tutte le risposte prima di ricominciare. */
-    private inner class Bag<T>(val content: () -> List<T>) {
-        private val left = ArrayDeque<T>()
-        private val history = ArrayDeque<T>()
-
-        fun next(): T {
-            if (left.isEmpty()) {
-                // Due copie per volta: le ultime risposte restano meno prevedibili.
-                do {
-                    left.clear()
-                    left.addAll((content() + content()).shuffled(random))
-                } while (history.size == 2 && history[0] == history[1] && left.first() == history[0])
-            }
-            val value = left.removeFirst()
-            history.addLast(value)
-            if (history.size > 2) history.removeFirst()
-            return value
-        }
-    }
+    /** Una zona della tastiera per l'ascolto guidato. */
+    fun nextBoard() = blues.nextBoard(1)
 
     companion object {
         /** Gli intervalli tra cui scegliere, o da trovare, a ogni gradino. */

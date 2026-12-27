@@ -1,6 +1,7 @@
 package app.recia.lesson
 
 import app.recia.exercise.Exercise
+import app.recia.exercise.Track
 import app.recia.music.Instrument
 import java.time.LocalDate
 import kotlin.random.Random
@@ -18,7 +19,8 @@ enum class Theme(val label: String) {
     ;
 
     companion object {
-        fun of(exercise: Exercise): Theme = when (exercise) {
+        /** Null per gli esercizi del percorso chitarra, che non seguono i temi della settimana. */
+        fun of(exercise: Exercise): Theme? = when (exercise) {
             Exercise.SAME, Exercise.DIRECTION, Exercise.STEP, Exercise.WIDER, Exercise.INTERVALS_UP, Exercise.INTERVALS_DOWN,
             Exercise.INTERVALS_IN_KEY, Exercise.FIND_INTERVAL, Exercise.INTERVALS_TOGETHER,
             -> INTERVALS
@@ -33,6 +35,9 @@ enum class Theme(val label: String) {
             Exercise.CHORD_QUALITY, Exercise.MODE, Exercise.MINOR_DEGREES -> MODE
             Exercise.RESOLVED, Exercise.FIND_HOME, Exercise.SING, Exercise.OUTSIDE, Exercise.KEY_CHANGE, Exercise.NEW_KEY -> KEY
             Exercise.ON_BEAT, Exercise.TAP, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM -> RHYTHM
+            Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.FIND_NOTE, Exercise.BLUE_NOTE, Exercise.PENTATONIC,
+            Exercise.BENDING, Exercise.LICK,
+            -> null
         }
     }
 }
@@ -63,7 +68,7 @@ data class Variation(val instrument: Instrument, val speed: Double, val beyond: 
             val beyond = step >= 3 && exercise.goesBeyond
             return Variation(
                 // Per seguire il tempo serve un attacco netto.
-                instrument = (Instrument.PITCHED - setOfNotNull(Instrument.CLARINET.takeIf { Theme.of(exercise) == Theme.RHYTHM })).random(random),
+                instrument = (Instrument.VARIED - setOfNotNull(Instrument.CLARINET.takeIf { Theme.of(exercise) == Theme.RHYTHM })).random(random),
                 speed = when {
                     // La velocità di chi batte si misura su quella scritta nella domanda.
                     exercise.tapping -> 1.0
@@ -76,9 +81,15 @@ data class Variation(val instrument: Instrument, val speed: Double, val beyond: 
     }
 }
 
-/** La sessione di chi ha finito il percorso: ogni giorno 12 domande nuove, senza fine. */
-class SessionPlan(all: List<Skill>, private val theme: Theme, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default) {
-    private val skills = all.filter { it.introduced && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
+/**
+ * La sessione di chi ha finito il percorso: ogni giorno 12 domande nuove, senza fine.
+ * [blues] sono le domande del percorso chitarra, se è acceso: prendono il posto delle miste, di un ripasso e di una sul tema.
+ */
+class SessionPlan(
+    all: List<Skill>, private val theme: Theme, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default,
+    private val blues: List<Step> = emptyList(),
+) {
+    private val skills = all.filter { it.introduced && it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
 
     /** Prima ciò che si è sbagliato, poi ciò che non si sente da più tempo. */
     private val byNeed = skills.shuffled(random).sortedWith(compareBy({ it.acquired }, { !it.lastWrong }, { it.lastHeard }))
@@ -86,29 +97,31 @@ class SessionPlan(all: List<Skill>, private val theme: Theme, private val today:
     /** Quattro ripassi, quattro domande sul tema della settimana, due miste e due di musica reale. */
     fun steps(): List<Step> {
         val real = REAL_MUSIC.filter { exercise -> skills.any { it.exercise == exercise } }
-        val reviews = reviews(real)
+        val shorter = if (blues.isEmpty()) 0 else 1
+        val reviews = reviews(real, REVIEWS - shorter)
         // «Batti il tempo» dura molto: al massimo una volta.
         val tapped = setOfNotNull(Exercise.TAP.takeIf { it in reviews })
         val ofTheme = byNeed.map { it.exercise }.filter { Theme.of(it) == theme && it !in real && it !in tapped }
-        val themed = List(if (ofTheme.isEmpty()) 0 else THEMED) { i ->
+        val themed = List(if (ofTheme.isEmpty()) 0 else THEMED - shorter) { i ->
             if (i < ofTheme.size) ofTheme[i] else (ofTheme - Exercise.TAP).ifEmpty { ofTheme }.let { it[i % it.size] }
         }
         val rest = byNeed.map { it.exercise }.filter { it !in real && it !in reviews && it !in themed }
         // Un argomento diverso per ogni domanda mista, finché ce ne sono.
         val mixed = (rest.filter { Theme.of(it) != theme }.distinctBy(Theme::of) + rest).distinct()
-            .take(QUESTIONS - reviews.size - themed.size - real.size)
+            .take(QUESTIONS - reviews.size - themed.size - real.size - blues.count { it is Ask })
         return reviews.map { Ask(LessonPlan.REVIEW, it) } +
             spread(themed, random).map { Ask("Tema: ${theme.label.lowercase()}", it) } +
+            blues +
             mixed.map { Ask(LessonPlan.MIXED, it) } +
             real.map { Ask(REAL, it) }
     }
 
     /** Al massimo due abilità calate, così resta posto per i ripassi in scadenza. */
-    private fun reviews(real: List<Exercise>): List<Exercise> {
+    private fun reviews(real: List<Exercise>, count: Int): List<Exercise> {
         val others = byNeed.filter { it.exercise !in real }
         val fallen = others.filter { !it.acquired }.take(2)
         val due = others.filter { it.due != null && it.due <= today }.sortedBy { it.due }
-        return (fallen + due + others).map { it.exercise }.distinct().take(REVIEWS)
+        return (fallen + due + others).map { it.exercise }.distinct().take(count)
     }
 
     companion object {

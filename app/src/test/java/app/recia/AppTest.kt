@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
@@ -18,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.recia.audio.Clip
 import app.recia.audio.Player
 import app.recia.audio.Playing
+import app.recia.exercise.BluesChordQuestion
 import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQuestion
@@ -28,8 +31,10 @@ import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.FindIntervalQuestion
+import app.recia.exercise.FindNoteQuestion
 import app.recia.exercise.IntervalQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
+import app.recia.exercise.LickQuestion
 import app.recia.exercise.MissingQuestion
 import app.recia.exercise.NewKeyQuestion
 import app.recia.exercise.NumberQuestion
@@ -45,6 +50,7 @@ import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
 import app.recia.exercise.TileQuestion
 import app.recia.exercise.TranscribeQuestion
+import app.recia.exercise.TwelveBarQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Ask
 import app.recia.lesson.Asking
@@ -53,6 +59,7 @@ import app.recia.lesson.EndScreen
 import app.recia.lesson.Examples
 import app.recia.lesson.Guided
 import app.recia.lesson.HomeScreen
+import app.recia.lesson.GuidedBoard
 import app.recia.lesson.LessonPlan
 import app.recia.lesson.LessonScreen
 import app.recia.lesson.LevelChange
@@ -60,11 +67,14 @@ import app.recia.lesson.Progress
 import app.recia.lesson.Tab
 import app.recia.lesson.Theme
 import app.recia.music.Bar
+import app.recia.music.BluesNote
 import app.recia.music.Degree
 import app.recia.music.Figure
 import app.recia.music.Harmony
+import app.recia.music.Instrument
 import app.recia.music.Interval
 import app.recia.music.Mode
+import app.recia.music.Position
 import app.recia.music.Score
 import app.recia.music.onsets
 import app.recia.ui.ReciaApp
@@ -140,12 +150,18 @@ class AppTest {
         is FindHomeQuestion -> (question.answer + 1) % 3
         is TapQuestion -> taps(question, 1.3)
         is SingQuestion -> question.tonic + 2.0
+        is BluesChordQuestion -> question.choices.first { it != question.answer }
+        is TwelveBarQuestion -> question.answer % (if (question.rows) 3 else 12) + 1
+        is FindNoteQuestion -> (question.marked ?: question.board.positions(BluesNote.entries)).first { question.board.note(it) != question.answer }
+        is LickQuestion -> question.positions.dropLast(1) + question.marked.first { it != question.positions.last() }
     }
 
     private fun right(asking: Asking): Any = when (val question = asking.question) {
         is TapQuestion -> taps(question, 1.0)
         is SingQuestion -> question.tonic - 12.2
         is TapRhythmQuestion -> taps(question)
+        is FindNoteQuestion -> question.target
+        is LickQuestion -> question.positions
         else -> question.answer
     }
 
@@ -165,7 +181,8 @@ class AppTest {
             player.playing.value = Playing(Clip.QUESTION, 1)
             (choice as List<*>).forEach { model.tap(it as Long) }
         } else if (question is TileQuestion) {
-            (choice as List<*>).forEach { model.addTile(it!!) }
+            // La prima nota di un lick è già al suo posto.
+            (choice as List<*>).drop(question.given.size).forEach { model.addTile(it!!) }
             assertNull(asking().feedback)
             passTime(AppViewModel.LAST_TILE_MILLIS)
         } else {
@@ -269,6 +286,95 @@ class AppTest {
             if (level == 1) shot("${name}_3_giusto")
             model.goHome()
         }
+    }
+
+    @Test fun percorsoChitarra() {
+        progress.markWelcomed()
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        // Prima del livello 6 gli esercizi si provano, ma il blues non entra nelle lezioni.
+        model.show(Tab.PATH)
+        compose.onNodeWithText("Blues nelle lezioni").performScrollTo().assertIsNotEnabled()
+        shot("chitarra_chiusa")
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
+        model.show(Tab.PATH)
+        compose.onNodeWithText("Blues nelle lezioni").performScrollTo().performClick()
+        assertTrue(progress.guitar)
+        compose.onNodeWithText("Tappa 1: il giro").performScrollTo()
+        shot("chitarra_accesa")
+        compose.onNodeWithText("Trova la nota").performScrollTo()
+        shot("chitarra_accesa_2")
+        // Le lezioni si alternano.
+        val tracks = List(4) {
+            model.goHome()
+            model.startLesson()
+            val exercise = (model.screen as LessonScreen).let { _ -> progress.lastWasBlues }
+            while (model.screen is LessonScreen) {
+                val content = (model.screen as LessonScreen).content
+                if (content is Asking) { answer(right(content)); passTime(5_000) } else model.next()
+            }
+            exercise
+        }
+        assertEquals(listOf(false, true, false, true), tracks)
+    }
+
+    @Test fun tastieraDaToccare() {
+        progress.leftHanded = true
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        model.startPractice(Exercise.FIND_NOTE, 1)
+        shot("tastiera_mancini_ascolto")
+        val played = player.played.size
+        model.touch((model.screen as LessonScreen).content.let { it as GuidedBoard }.board.positions(BluesNote.MINOR_PENTATONIC).first())
+        assertEquals(played + 1, player.played.size)
+        model.next()
+        val asking = asking()
+        val question = asking.question as FindNoteQuestion
+        val given = wrong(asking) as Position
+        compose.onNodeWithContentDescription("Corda ${listOf("mi sottile", "si", "sol", "re", "la", "mi grave")[given.string]}, tasto ${given.fret}, ${question.board.note(given).label}")
+            .performScrollTo().performClick()
+        assertFalse(asking().feedback!!.correct)
+        shot("tastiera_mancini_errore")
+        // Dopo l'errore la tastiera si può suonare, e la risposta non cambia.
+        model.touch(question.target)
+        assertEquals(given, asking().selection)
+        assertFalse(asking().feedback!!.correct)
+        model.goHome()
+        model.startPractice(Exercise.LICK, 1)
+        model.next()
+        val lick = asking().question as LickQuestion
+        model.removeTile()
+        assertEquals(lick.given, asking().selection)
+        model.touch(lick.positions[1])
+        shot("lick_a_meta")
+        model.removeTile()
+        assertEquals(lick.given, asking().selection)
+    }
+
+    @Test fun bluesNellaSessioneQuotidiana() {
+        progress.markWelcomed()
+        progress.acquireFromTest(Exercise.path)
+        progress.guitar = true
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        model.goHome()
+        shot("quotidiana_con_blues")
+        model.startLesson()
+        val asked = mutableListOf<Exercise>()
+        while (model.screen is LessonScreen) {
+            val content = (model.screen as LessonScreen).content
+            if (content is Asking) {
+                asked += content.question.exercise
+                if (content.question.exercise in Exercise.blues) {
+                    val question = player.played.last { it.first == Clip.QUESTION }.second
+                    assertTrue(question.events.all { it.instrument == Instrument.ELECTRIC_GUITAR })
+                }
+                answer(right(content)); passTime(5_000)
+            } else model.next()
+        }
+        assertEquals(12, asked.size)
+        assertEquals(4, asked.count { it in Exercise.blues })
+        shot("quotidiana_con_blues_fine")
+        model.goHome()
+        model.show(Tab.PROGRESS)
+        shot("progressi_con_blues")
     }
 
     @Test fun sfidaUnaVoltaAlGiorno() {
@@ -576,7 +682,7 @@ class AppTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
-    fun livelli3A8SuSchermoPiccolo() {
+    fun livelli3A8EBluesSuSchermoPiccolo() {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
         for (exercise in Exercise.entries.filter { it.stage >= 3 }) {
             model.startPractice(exercise, minOf(3, exercise.levels.size))
