@@ -45,12 +45,17 @@ internal class ModeFactory(private val random: Random, private val nextBoard: (I
     /** Note vicine che cominciano da una nota stabile e finiscono a casa. */
     private fun GuitarModeQuestion.withPhrase(length: Int): GuitarModeQuestion {
         while (true) {
-            val steps = listOf(listOf(0, 2, 4, 7).random(random)) + List(length - 2) { (-1..8).random(random) } + listOf(0, 7).random(random)
-            if (steps == lastPhrase || steps.zipWithNext().any { (a, b) -> abs(a - b) !in 1..2 }) continue
+            val steps = wander(listOf(0, 2, 4, 7).random(random), length, -1..8)
+            if (steps == lastPhrase || steps.last() !in listOf(0, 7)) continue
             val question = copy(steps = steps)
             if (choices.all { it == answer || question.heardDifferences(it).isNotEmpty() }) return question.also { lastPhrase = steps }
         }
     }
+
+    /** Una passeggiata di [length] gradini, uno o due alla volta. */
+    private fun wander(from: Int, length: Int, range: IntRange) = generateSequence(from) { last ->
+        listOf(-2, -1, 1, 2).map { last + it }.filter { it in range }.random(random)
+    }.take(length).toList()
 
     private fun note(level: Int, forced: Any?): FindNoteQuestion {
         val mode = next(noteModes(level)) { forced in modeNotes(it, level) }
@@ -75,7 +80,9 @@ internal class ModeFactory(private val random: Random, private val nextBoard: (I
         val board = place.copy(mode = next(phraseModes(level)) { forced != null && fits(place.copy(mode = it), forced) })
         val range = board.line(board.scale, 4).map(board::semitones)
         var notes = forced?.takeIf { fits(board, it) }
-        while (notes == null) notes = List(level + 2) { range.random(random) }.takeIf { it != lastPhrase && fits(board, it) }
+        while (notes == null) {
+            notes = wander(range.indices.random(random), level + 2, range.indices).map(range::get).takeIf { it != lastPhrase && fits(board, it) }
+        }
         lastPhrase = notes
         return LickQuestion(board, notes, if (level == 1) BoardHelp.NUMBERS else BoardHelp.DOTS, board.scale)
     }

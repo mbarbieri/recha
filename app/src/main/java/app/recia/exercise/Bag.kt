@@ -13,7 +13,8 @@ internal class Bag<T>(private val random: Random, val content: () -> List<T>) {
             do {
                 left.clear()
                 left.addAll((content() + content()).shuffled(random))
-            } while (history.size == 2 && history[0] == history[1] && left.first() == history[0])
+                // Con una scelta sola la ripetizione è inevitabile.
+            } while (left.toSet().size > 1 && history.size == 2 && history[0] == history[1] && left.first() == history[0])
         }
         val value = left.removeFirst()
         history.addLast(value)

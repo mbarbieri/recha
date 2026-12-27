@@ -48,6 +48,9 @@ enum class GuitarMode(val label: String, val notes: List<BluesNote>, val signatu
         "Il locrio ha il ♭5: senza il 5 non trova riposo.",
     );
 
+    /** La firma dalla nota più bassa: «♭3 e 6». */
+    fun signature(name: (BluesNote) -> String) = signature.sortedBy { it.semitones }.joinToString(" e ", transform = name)
+
     /** «il dorico» */
     val withArticle get() = "il ${label.lowercase()}"
 

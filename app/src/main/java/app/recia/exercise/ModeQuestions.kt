@@ -43,14 +43,30 @@ data class GuitarModeQuestion(
     override val aidedSound get() = sound.then(overGround(board.tonic, picked(resolution.map { board.tonic + 12 + answer.semitones(it) }, 0.9), 0.0), 0.4)
 }
 
+/** Come si riconosce una nota che cambia il colore della scala: quanto dista da casa, dal 5 o dal 4. */
+private fun color(note: BluesNote) = when (note) {
+    BluesNote.SIX -> "Il 6 sta un tono sopra il 5: è il colore del dorico."
+    BluesNote.FLAT_SIX -> "Il ♭6 sta mezzo tono sopra il 5 e ci vuole scendere: è il colore della scala minore."
+    BluesNote.SEVEN -> "Il 7 sta mezzo tono sotto casa e ci vuole salire: è il colore della scala maggiore."
+    BluesNote.FLAT_SEVEN -> "Il ♭7 sta un tono sotto casa: è il colore del misolidio."
+    BluesNote.TWO -> "Il 2 sta un tono sopra casa: è quello della scala minore."
+    BluesNote.FLAT_TWO -> "Il ♭2 sta mezzo tono sopra casa e la stringe da vicino: è il colore del frigio."
+    BluesNote.FOUR -> "Il 4 sta un tono sotto il 5: è quello della scala maggiore."
+    BluesNote.SHARP_FOUR -> "Il ♯4 sta mezzo tono sotto il 5 e resta sospeso: è il colore del lidio."
+    BluesNote.FIVE -> "Il 5 è fermo, quasi quanto casa: il frigio ce l’ha, il locrio no."
+    BluesNote.FLAT_FIVE -> "Il ♭5 sta mezzo tono sopra il 4 e non trova riposo: è il colore del locrio."
+    else -> error("$note non distingue due modi")
+}
+
 internal fun GuitarModeQuestion.checkGuitarMode(given: GuitarMode): Feedback {
     fun name(mode: GuitarMode) = if (byNote) note(mode).withArticle else mode.withArticle
-    if (given == answer) return Feedback(true, "Giusto, è ${name(answer)}!", answer.description)
+    val description = if (byNote) color(note(answer)) else answer.description
+    if (given == answer) return Feedback(true, "Giusto, è ${name(answer)}!", description)
     val differences = heardDifferences(given)
     val step = differences.firstOrNull { answer.note(it) in answer.signature } ?: differences.first()
     val (mine, right) = listOf(given, answer).map { if (byNote) note(it).label else it.label }
     return Feedback(
-        false, "Era ${name(answer)}", "Hai sentito ${answer.note(step).withArticle}, non ${given.note(step).withArticle}. ${answer.description}",
+        false, "Era ${name(answer)}", "Hai sentito ${answer.note(step).withArticle}, non ${given.note(step).withArticle}. $description",
         play(given), play(answer), if (byNote) "Con il $mine" else mine, if (byNote) "Con il $right" else right,
     )
 }

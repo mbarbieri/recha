@@ -331,7 +331,8 @@ private val Examples.explanation
         Exercise.PENTATONIC -> "Due scale di cinque note, sopra lo stesso accordo. La differenza più chiara è la terza: bassa nella minore, alta nella maggiore."
         Exercise.BENDING -> "Tirando la corda la nota sale. Dal 4, mezzo tono arriva al ♭5 e un tono al 5."
         Exercise.MODE_COLOR -> "Sotto suona sempre la stessa nota di fondo, che è casa. Cambia una nota sola, e con lei il colore di tutta la scala."
-        Exercise.MODES -> "Un modo è una scala con un colore suo, sopra la nota di fondo. Dorico e misolidio differiscono solo per la terza: bassa nel dorico, alta nel misolidio."
+        Exercise.MODES -> "Un modo è una scala con un colore suo, sopra la nota di fondo. " +
+            if (items.size > 2) "Maggiore e misolidio hanno la terza alta, dorico e minore bassa." else "Dorico e misolidio differiscono solo per la terza: bassa nel dorico, alta nel misolidio."
         Exercise.MORE_COLORS -> "Altre note che cambiano il colore di una scala. Senti quanto sono vicine a casa o al 5."
         Exercise.ALL_MODES -> "Il lidio è il più luminoso, il frigio uno dei più scuri." + (if (items.size > 4) " Il locrio non trova riposo: gli manca il 5." else "") + " Cerca la nota che li distingue."
         Exercise.BASS_LINE -> "Se segui il basso, sai già quali accordi stai sentendo. Prima senti gli accordi, poi solo la nota più grave."

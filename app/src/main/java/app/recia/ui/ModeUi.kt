@@ -66,7 +66,7 @@ private fun ModeTile(mode: GuitarMode, asking: Asking, question: GuitarModeQuest
         verticalArrangement = Arrangement.Center,
     ) {
         Text(if (question.byNote) note.label else mode.label, style = display(if (question.byNote) 34.sp else 21.sp), maxLines = 1)
-        val small = if (question.byNote) mode.label.lowercase() else "con " + mode.signature.joinToString(" e ") { it.label }
+        val small = if (question.byNote) mode.label.lowercase() else "con " + mode.signature { it.label }
         Text(small, style = body(15.sp, if (question.byNote) Palette.ink else Palette.muted, FontWeight.SemiBold), maxLines = 1)
     }
 }

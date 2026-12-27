@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -44,6 +45,7 @@ import app.recia.lesson.AppViewModel
 import app.recia.lesson.EndScreen
 import app.recia.lesson.HomeScreen
 import app.recia.lesson.LessonScreen
+import app.recia.lesson.SettingsScreen
 import app.recia.lesson.Tab
 import app.recia.lesson.WelcomeScreen
 
@@ -52,6 +54,7 @@ fun ReciaApp(model: AppViewModel) {
     when (val screen = model.screen) {
         WelcomeScreen -> Welcome(model)
         is HomeScreen -> Home(screen, model)
+        is SettingsScreen -> Settings(screen, model)
         is LessonScreen -> Lesson(screen, model)
         is EndScreen -> End(screen, model)
     }
@@ -109,15 +112,22 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
             }
         },
     ) {
-        key(screen.tab) {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                when (screen.tab) {
-                    Tab.PATH -> PathTab(screen, model)
-                    Tab.CHALLENGE -> ChallengeTab(screen)
-                    Tab.PROGRESS -> ProgressTab(screen)
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            // Fuori dallo scorrimento: il Percorso si apre sull'esercizio di oggi, non dall'inizio.
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Recia", style = display(20.sp, Palette.muted), modifier = Modifier.weight(1f))
+                IconButton(model::openSettings) { Icon(Icons.gear, "Impostazioni", tint = Palette.ink) }
+            }
+            key(screen.tab) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    when (screen.tab) {
+                        Tab.PATH -> PathTab(screen, model)
+                        Tab.CHALLENGE -> ChallengeTab(screen)
+                        Tab.PROGRESS -> ProgressTab(screen)
+                    }
                 }
             }
         }

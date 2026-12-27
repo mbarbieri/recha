@@ -1,6 +1,6 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.11 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale). Chi li finisce trova la sessione quotidiana. Per chi suona c'è un percorso chitarra facoltativo, per ora sul blues.
+App Android per allenare l'orecchio relativo. La versione 0.13 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale). Chi li finisce trova la sessione quotidiana. Per chi suona c'è un percorso chitarra facoltativo, con il blues e i modi.
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
@@ -10,8 +10,9 @@ App Android per allenare l'orecchio relativo. La versione 0.11 contiene tutti gl
 - **Sessione quotidiana:** dopo il livello 8, 12 domande nuove ogni giorno: quattro di ripasso, quattro sul tema della settimana,
   due miste e due di musica reale. Strumento e tonalità cambiano sempre. Ogni tema ha quattro gradini di difficoltà (più veloce, più lungo):
   si sale dopo tre risposte giuste di fila, si scende a ogni errore. In fondo al Percorso si può provare senza toccare i progressi.
-- **Percorso chitarra:** facoltativo, si accende nel Percorso dopo il livello 6; gli esercizi si provano anche prima. Resta una lezione al giorno,
-  una volta normale e una volta di blues; nella sessione quotidiana quattro domande su dodici sono di blues. Si risponde solo sullo schermo.
+- **Percorso chitarra:** facoltativo, si accende nelle Impostazioni dopo il livello 6; gli esercizi si provano anche prima. Resta una lezione al giorno,
+  una volta normale e una volta di chitarra; nella sessione quotidiana quattro domande su dodici sono di chitarra. Prima il blues, poi i modi. Si risponde solo sullo schermo.
+- **Impostazioni:** dall'ingranaggio in alto. Chitarra nelle lezioni, tastiera per mancini, battere il tempo.
 - **Serie di giorni:** basta la lezione o la sfida, e un giorno di riposo a settimana non la interrompe.
 
 Alcuni esercizi:
@@ -37,6 +38,11 @@ Il blues, in due tappe:
 - **Il giro:** accordo maggiore o di settima; quale accordo è, tra I7, IV7 e V7; a che punto delle 12 battute si è.
 - **Le note:** trova la nota sulla tastiera, c'è la blue note, pentatonica minore o maggiore, di quanto sale il bending, ripeti il lick.
 
+I modi, in due tappe, sempre sopra una nota di fondo:
+
+- **Dorico e misolidio:** la nota che cambia (6 o ♭6, 7 o ♭7); che modo è, anche con maggiore e minore; trova la nota del modo sulla tastiera.
+- **Frigio, lidio e locrio:** le altre note che cambiano (2 o ♭2, 4 o ♯4, 5 o ♭5); tutti i modi; ripeti la frase.
+
 ## Compilare
 
 Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente questa cartella.
@@ -54,6 +60,7 @@ Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente q
 - `audio/Microphone.kt`: altezza della voce per «Canta casa». L'audio non viene salvato.
 - Una risposta si conferma toccandola. Se è giusta si passa da soli alla domanda dopo (`CONFIRMATION_MILLIS`), se è sbagliata si resta a confrontare.
 - `music/Blues.kt`, `exercise/Blues*.kt` e `ui/BluesUi.kt`: accordi, giro, tastiera, domande e schermate del percorso chitarra.
+- `music/GuitarMode.kt`, `exercise/Mode*.kt` e `ui/ModeUi.kt`: i sette modi, la nota di fondo, domande e schermate. La tastiera è quella del blues con un tasto in più.
 - `ui/`: schermate in Jetpack Compose.
 - `tools/prepara_campioni.py`: rigenera i campioni di pianoforte in `assets/piano`. `tools/prepara_strumenti.py` fa lo stesso con chitarra classica, vibrafono e clarinetto, `tools/prepara_chitarra.py` con la chitarra elettrica.
 

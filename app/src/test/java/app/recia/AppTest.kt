@@ -295,12 +295,18 @@ class AppTest {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
         // Prima del livello 6 gli esercizi si provano, ma la chitarra non entra nelle lezioni.
         model.show(Tab.PATH)
-        compose.onNodeWithText("Chitarra nelle lezioni").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Tappa 1: blues, il giro").performScrollTo()
         shot("chitarra_chiusa")
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.onNodeWithText("Chitarra nelle lezioni").assertIsNotEnabled()
+        shot("impostazioni_blues_chiuso")
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
         model.show(Tab.PATH)
-        compose.onNodeWithText("Chitarra nelle lezioni").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.onNodeWithText("Chitarra nelle lezioni").performClick()
         assertTrue(progress.guitar)
+        shot("impostazioni_blues_acceso")
+        compose.onNodeWithContentDescription("Indietro").performClick()
         compose.onNodeWithText("Tappa 1: blues, il giro").performScrollTo()
         shot("chitarra_accesa")
         compose.onNodeWithText("Trova la nota").performScrollTo()
@@ -321,6 +327,37 @@ class AppTest {
             exercise
         }
         assertEquals(listOf(false, true, false, true), tracks)
+    }
+
+    @Test fun impostazioni() {
+        progress.markWelcomed()
+        progress.skipsTapping = true
+        model.show(Tab.PROGRESS)
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.onNodeWithText("Battere il tempo").performClick()
+        assertFalse(progress.skipsTapping)
+        compose.onNodeWithText("Battere il tempo").performClick()
+        assertTrue(progress.skipsTapping)
+        compose.onNodeWithText("Tastiera per mancini").performClick()
+        assertTrue(progress.leftHanded)
+        assertFalse(progress.guitar)
+        // Si torna alla scheda da cui si era partiti.
+        compose.onNodeWithContentDescription("Indietro").performClick()
+        assertEquals(Tab.PROGRESS, (model.screen as HomeScreen).tab)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun impostazioniSuSchermoPiccolo() {
+        progress.markWelcomed()
+        model.show(Tab.PATH)
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        shot("piccolo_percorso")
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        shot("piccolo_impostazioni")
+        compose.onNodeWithText("Battere il tempo").performScrollTo().performClick()
+        assertTrue(progress.skipsTapping)
     }
 
     @Test fun tastieraDaToccare() {
