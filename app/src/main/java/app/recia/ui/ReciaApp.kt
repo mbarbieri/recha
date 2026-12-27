@@ -100,7 +100,7 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
             Column {
                 Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp, top = 8.dp)) {
                     when (screen.tab) {
-                        Tab.PATH -> PrimaryButton("Lezione di oggi, 5 minuti", model::startLesson)
+                        Tab.PATH -> PrimaryButton(if (screen.daily == null) "Lezione di oggi, 5 minuti" else "Sessione di oggi, 5 minuti", model::startLesson)
                         Tab.CHALLENGE -> ChallengeButton(screen, model)
                         Tab.PROGRESS -> {}
                     }
@@ -213,7 +213,9 @@ private fun End(screen: EndScreen, model: AppViewModel) {
                 screen.comparison,
             )
             screen.notes.forEach { InfoCard(Icons.target, it, null) }
-            InfoCard(Icons.flame, if (screen.streak == 1) "Primo giorno di esercizio" else "${screen.streak} giorni di fila", "Per oggi sei a posto")
+            if (screen.streak != null) {
+                InfoCard(Icons.flame, if (screen.streak == 1) "Primo giorno di esercizio" else "${screen.streak} giorni di fila", "Per oggi sei a posto")
+            }
         }
     }
 }

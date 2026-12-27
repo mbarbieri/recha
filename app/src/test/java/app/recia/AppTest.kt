@@ -58,6 +58,7 @@ import app.recia.lesson.LessonScreen
 import app.recia.lesson.LevelChange
 import app.recia.lesson.Progress
 import app.recia.lesson.Tab
+import app.recia.lesson.Theme
 import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.Figure
@@ -843,6 +844,122 @@ class AppTest {
         while ((model.screen as LessonScreen).content is Asking) { answer(right(asking())); model.next() }
         assertFalse(progress.skill(Exercise.TAP).acquired)
         assertEquals("Livello 1 superato! Ora il livello 2", (model.screen as LessonScreen).phase)
+    }
+
+    /** Risponde alla sessione, sbagliando le domande [mistakes], e restituisce le fasi incontrate. */
+    private fun session(prefix: String, mistakes: Set<Int>): List<String> {
+        val phases = mutableListOf<String>()
+        while (model.screen is LessonScreen) {
+            val asking = asking()
+            assertFalse(asking.aidVisible || asking.aidAvailable)
+            phases += (model.screen as LessonScreen).phase
+            val n = phases.size.toString().padStart(2, '0')
+            shot("${prefix}_${n}_a")
+            answer(if (phases.size in mistakes) wrong(asking) else right(asking))
+            assertEquals(asking.question.toString(), phases.size !in mistakes, asking().feedback!!.correct)
+            if (phases.size in mistakes) { passTime(1_000); shot("${prefix}_${n}_b") }
+            model.next()
+        }
+        return phases
+    }
+
+    @Test fun dopoIlPercorsoCeLaSessioneOgniGiorno() {
+        progress.acquireFromTest(Exercise.path)
+        model.show(Tab.PATH)
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        shot("sessione_casa")
+        compose.onNodeWithText("Prova la sessione").assertDoesNotExist()
+        compose.onNodeWithText("Tema della settimana", substring = true).performClick()
+        shot("sessione_temi")
+        compose.onNodeWithText("Basso").performClick()
+        assertEquals(Theme.BASS, (model.screen as HomeScreen).daily!!.week.theme)
+        compose.onNodeWithText("Sessione di oggi, 5 minuti").performClick()
+        val phases = session("sessione", mistakes = setOf(3, 11))
+        assertEquals(List(4) { "Ripasso" } + List(4) { "Tema: basso" } + List(2) { "Domande miste" } + List(2) { "Musica reale" }, phases)
+        val end = model.screen as EndScreen
+        assertEquals("Sessione finita", end.title)
+        assertEquals(10 to 12, end.right to end.total)
+        shot("sessione_fine")
+        assertEquals(1, progress.streak())
+        assertTrue(progress.ladder(Theme.BASS).step >= 2)
+        model.show(Tab.PROGRESS)
+        shot("sessione_progressi")
+        // Un'abilità che cala non riporta alle lezioni.
+        repeat(5) { progress.record(Exercise.SAME, false) }
+        assertFalse(progress.skill(Exercise.SAME).acquired)
+        model.show(Tab.PATH)
+        assertTrue((model.screen as HomeScreen).let { it.daily != null && it.focus == null && it.testStage == null })
+        day = day.plusDays(1)
+        model.startLesson()
+        assertEquals(Exercise.SAME, asking().question.exercise)
+        assertNull(asking().variation)
+    }
+
+    /** La prova si fa in qualsiasi momento e non lascia traccia. */
+    @Test fun provareLaSessioneNonToccaIProgressi() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        model.startFromZero()
+        progress.markIntroduced(Exercise.SAME)
+        progress.record(Exercise.SAME, true)
+        model.show(Tab.PATH)
+        val store = context.getSharedPreferences("progressi", Context.MODE_PRIVATE)
+        val before = store.all.toMap()
+        compose.onNodeWithText("Prova la sessione").performScrollTo()
+        shot("prova_percorso")
+        compose.onNodeWithText("Prova la sessione").performClick()
+        shot("prova_scelta")
+        compose.onNodeWithText("4. Oltre e più veloce").performClick()
+        assertTrue(asking().variation != null)
+        assertEquals(12, session("prova", mistakes = setOf(2, 6)).size)
+        shot("prova_fine")
+        assertNull((model.screen as EndScreen).streak)
+        model.goHome()
+        assertEquals(before, store.all)
+        assertNull((model.screen as HomeScreen).daily)
+        compose.onNodeWithText("Lezione di oggi, 5 minuti").assertExists()
+        // Neanche rinunciare a battere il tempo durante una prova cambia le lezioni.
+        repeat(40) {
+            model.startTrial(1)
+            while (model.screen is LessonScreen && !asking().question.exercise.tapping) model.next()
+            if (model.screen is LessonScreen) { model.skipTapping(); assertFalse(asking().question.exercise.tapping) }
+            model.goHome()
+        }
+        assertFalse(progress.skipsTapping)
+        assertEquals(before, store.all)
+    }
+
+    /** Lo strumento e la velocità valgono per la domanda; il confronto dopo un errore è a velocità normale. */
+    @Test fun ilConfrontoSiSenteAVelocitaNormale() {
+        model.startTrial(2)
+        while (asking().variation!!.speed == 1.0) model.next()
+        val variation = asking().variation!!
+        val question = asking().question
+        assertEquals(question.sound.played(variation.instrument, variation.speed), player.played.last().second)
+        answer(wrong(asking()))
+        passTime(500)
+        val feedback = asking().feedback!!
+        assertEquals(feedback.right!!.played(variation.instrument, 1.0), player.played.last().second)
+    }
+
+    /** Le domande più lunghe entrano anche in uno schermo piccolo con caratteri grandi. */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun oltreIlPercorsoSuSchermoPiccolo() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        val seen = mutableSetOf<Exercise>()
+        repeat(60) {
+            model.startTrial(4)
+            while (model.screen is LessonScreen) {
+                val asking = asking()
+                if (asking.question.exercise.goesBeyond && asking.variation!!.beyond && seen.add(asking.question.exercise)) {
+                    answer(wrong(asking))
+                    passTime(1_000)
+                    shot("oltre_${asking.question.exercise.name}")
+                }
+                model.next()
+            }
+        }
+        assertEquals(Exercise.path.filter { it.goesBeyond }.toSet(), seen)
     }
 
     /** Chi impara con costanza arriva in fondo, e ogni lezione resta varia e di 12 domande. */

@@ -3,8 +3,10 @@ package app.recia.lesson
 import android.content.Context
 import androidx.core.content.edit
 import app.recia.exercise.Exercise
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 
 enum class LevelChange { UP, DOWN, ACQUIRED }
 
@@ -22,7 +24,15 @@ data class Skill(
     val lastWrong: Boolean,
     /** Acquisita con il test iniziale, senza ancora 20 risposte nelle lezioni. */
     val fromTest: Boolean,
+    /** L'ultimo giorno in cui si è risposto senza aiuti. */
+    val lastHeard: LocalDate? = null,
 )
+
+/** Il tema di questa settimana, suggerito dai punti deboli o [chosen] da chi usa l'app. */
+data class WeekTheme(val theme: Theme, val chosen: Boolean)
+
+/** A che gradino è un tema, e a quale era quattro settimane fa se c'era già. */
+data class ThemeProgress(val step: Int, val before: Int?)
 
 enum class DayState { PRACTISED, REST, EMPTY }
 
@@ -54,6 +64,7 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
             stuck = due == null && store.getInt("lezioni_$name", 0) >= STUCK_LESSONS,
             lastWrong = store.getString("risposte_$name", "")!!.endsWith("0"),
             fromTest = due != null && store.getBoolean("dal_test_$name", false) && history.size < MASTERY_WINDOW,
+            lastHeard = store.getString("sentito_$name", null)?.let(LocalDate::parse),
         )
     }
 
@@ -71,7 +82,7 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
         val name = exercise.name
         val level = level(exercise)
         val recent = (store.getString("risposte_$name", "") + if (correct) "1" else "0").takeLast(WINDOW)
-        store.edit { putString("risposte_$name", recent) }
+        store.edit { putString("risposte_$name", recent); putString("sentito_$name", today().toString()) }
         val due = skill(exercise).due
         if (due != null) review(exercise, due, correct)
 
@@ -92,6 +103,80 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
             return LevelChange.ACQUIRED
         }
         return null
+    }
+
+    /** Vero da quando tutte le abilità sono state acquisite, anche se poi qualcuna cala: ogni giorno c'è la sessione. */
+    var pathFinished: Boolean
+        get() = store.getBoolean("percorso_finito", false)
+        set(value) = store.edit { putBoolean("percorso_finito", value) }
+
+    /**
+     * Registra una risposta della sessione. Se la domanda andava oltre il percorso, un errore non fa perdere l'abilità:
+     * la riporta soltanto al ripasso di domani. Un'abilità calata si recupera al suo gradino e non sposta il tema.
+     */
+    fun recordSession(exercise: Exercise, correct: Boolean): LevelChange? {
+        val theme = Theme.of(exercise)
+        val ladder = ladder(theme)
+        val acquired = skill(exercise).acquired
+        val change = if (correct || !acquired || ladder.step == 1) {
+            record(exercise, correct)
+        } else {
+            schedule(exercise, 0)
+            store.edit { putString("sentito_${exercise.name}", today().toString()) }
+            null
+        }
+        val next = if (acquired) ladder.after(correct) else ladder
+        val (right, total) = answers(theme, monday())
+        store.edit {
+            putString("tema_${theme.name}", "${next.step}/${next.run}")
+            putString("settimana_${monday()}_${theme.name}", "${right + if (correct) 1 else 0}/${total + 1}/${next.step}")
+        }
+        return change
+    }
+
+    fun ladder(theme: Theme): Ladder =
+        store.getString("tema_${theme.name}", null)?.split("/")?.map(String::toInt)?.let { (step, run) -> Ladder(step, run) } ?: Ladder()
+
+    private fun monday() = today().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+    /** Risposte giuste, risposte totali e ultimo gradino di un tema in una settimana. */
+    private fun week(theme: Theme, monday: LocalDate) =
+        store.getString("settimana_${monday}_${theme.name}", null)?.split("/")?.map(String::toInt)
+
+    private fun answers(theme: Theme, monday: LocalDate) = week(theme, monday)?.let { it[0] to it[1] } ?: (0 to 0)
+
+    fun themes(): Map<Theme, ThemeProgress> = Theme.entries.associateWith { theme ->
+        // Se quella settimana il tema non è uscito vale la settimana prima.
+        val before = (4L..12L).firstNotNullOfOrNull { week(theme, monday().minusWeeks(it)) }?.get(2)
+        ThemeProgress(ladder(theme).step, before)
+    }
+
+    /** Il tema suggerito si fissa la prima volta che serve e resta fino a domenica. */
+    fun weekTheme(): WeekTheme {
+        themeOf(monday())?.let { return WeekTheme(it, store.getBoolean("tema_scelto_${monday()}", false)) }
+        return WeekTheme(suggestTheme(), chosen = false).also { suggested -> store.edit { putString("tema_del_${monday()}", suggested.theme.name) } }
+    }
+
+    fun chooseTheme(theme: Theme) = store.edit {
+        putString("tema_del_${monday()}", theme.name)
+        putBoolean("tema_scelto_${monday()}", true)
+    }
+
+    private fun themeOf(monday: LocalDate) = store.getString("tema_del_$monday", null)?.let(Theme::valueOf)
+
+    /** Il tema più debole tra quelli che non sono già usciti nelle ultime due settimane. */
+    private fun suggestTheme(): Theme {
+        val recent = (1L..2L).mapNotNull { themeOf(monday().minusWeeks(it)) }
+        val fallen = skills().filter { it.introduced && !it.acquired && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }.map { Theme.of(it.exercise) }
+        fun accuracy(theme: Theme): Double {
+            val weeks = (1L..4L).map { answers(theme, monday().minusWeeks(it)) }
+            val answers = weeks.sumOf { it.second }
+            if (answers > 0) return weeks.sumOf { it.first }.toDouble() / answers
+            // Alla prima settimana contano le ultime risposte delle lezioni.
+            val lessons = Exercise.path.filter { Theme.of(it) == theme }.flatMap(::history)
+            return if (lessons.isEmpty()) 1.0 else lessons.count { it.second }.toDouble() / lessons.size
+        }
+        return (Theme.entries - recent.toSet()).minWith(compareBy({ it !in fallen }, { ladder(it).step }, ::accuracy))
     }
 
     private fun history(exercise: Exercise): List<Pair<LocalDate, Boolean>> =

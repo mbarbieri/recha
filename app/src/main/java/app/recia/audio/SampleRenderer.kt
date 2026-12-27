@@ -15,8 +15,8 @@ import kotlin.math.sin
 
 const val SAMPLE_RATE = 44_100
 
-/** Trasforma una [Score] in audio, usando le registrazioni di pianoforte più vicine a ogni nota. */
-class PianoRenderer(private val samples: Map<Int, ShortArray>) {
+/** Trasforma una [Score] in audio, usando le registrazioni dello strumento più vicine a ogni nota. */
+class SampleRenderer(private val instruments: Map<Instrument, Map<Int, ShortArray>>) {
 
     fun render(score: Score): ShortArray {
         val total = ((score.duration + RELEASE + 0.05) * SAMPLE_RATE).roundToInt()
@@ -27,6 +27,7 @@ class PianoRenderer(private val samples: Map<Int, ShortArray>) {
                 addClick(mix, (event.start * SAMPLE_RATE).roundToInt(), event.gain)
                 continue
             }
+            val samples = instruments.getValue(event.instrument)
             val base = samples.keys.minBy { abs(it - event.midi) }
             val sample = samples.getValue(base)
             val ratio = 2.0.pow((event.midi - base) / 12.0)
@@ -60,13 +61,17 @@ class PianoRenderer(private val samples: Map<Int, ShortArray>) {
         private const val CLICK_SECONDS = 0.08
         private const val RELEASE = 0.12
         private const val VOLUME = 1.6f
-        val SAMPLE_NOTES = 42..81 step 3
 
-        fun load(open: (String) -> InputStream) = PianoRenderer(
-            SAMPLE_NOTES.associateWith { midi ->
-                val bytes = open("piano/$midi.pcm").use { it.readBytes() }
-                ShortArray(bytes.size / 2).also {
-                    ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it)
+        /** Le note registrate: per il pianoforte ogni tre semitoni, per gli altri ogni sei. */
+        private fun notes(instrument: Instrument) = if (instrument == Instrument.PIANO) 42..81 step 3 else 42..84 step 6
+
+        fun load(open: (String) -> InputStream) = SampleRenderer(
+            Instrument.PITCHED.associateWith { instrument ->
+                notes(instrument).associateWith { midi ->
+                    val bytes = open("${instrument.folder}/$midi.pcm").use { it.readBytes() }
+                    ShortArray(bytes.size / 2).also {
+                        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it)
+                    }
                 }
             },
         )

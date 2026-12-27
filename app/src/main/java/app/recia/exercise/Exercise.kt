@@ -148,6 +148,11 @@ enum class Exercise(
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
     val tapping get() = this == TAP || this == TAP_RHYTHM
 
+    /** Dopo il percorso può farsi più lungo o più fine dell'ultimo gradino richiesto. */
+    val goesBeyond
+        get() = levels.size > required ||
+            this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
+
     /** A ogni gradino arrivano intervalli nuovi: prima di rispondere si riascoltano tutti. */
     val listensAtEveryLevel get() = stage == 5 && this != WIDER
 

@@ -1,11 +1,12 @@
 package app.recia
 
-import app.recia.audio.PianoRenderer
+import app.recia.audio.SampleRenderer
 import app.recia.audio.PitchDetector
 import app.recia.audio.SAMPLE_RATE
 import app.recia.exercise.Exercise
 import app.recia.exercise.QuestionFactory
 import app.recia.exercise.RANGE
+import app.recia.music.Instrument
 import app.recia.music.cadence
 import app.recia.music.melody
 import org.junit.Assert.assertEquals
@@ -23,8 +24,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-class PianoRendererTest {
-    private val renderer = PianoRenderer.load { File("src/main/assets", it).inputStream() }
+class SampleRendererTest {
+    private val renderer = SampleRenderer.load { File("src/main/assets", it).inputStream() }
 
     private fun energy(audio: ShortArray, frequency: Double): Double {
         val from = SAMPLE_RATE / 10
@@ -78,6 +79,23 @@ class PianoRendererTest {
         for (exercise in Exercise.entries.filter { it.stage >= 6 }) for (level in 1..3) repeat(6) {
             val peak = renderer.render(factory.question(exercise, level).aidedSound).maxOf { abs(it.toInt()) }
             assertTrue("$exercise $level: picco $peak", peak in 8000..32000)
+        }
+    }
+
+    @Test fun `anche gli altri strumenti sono intonati e non distorcono`() {
+        val factory = QuestionFactory(Random(2))
+        for (instrument in Instrument.PITCHED - Instrument.PIANO) {
+            for (midi in RANGE.first..RANGE.last step 3) {
+                val audio = renderer.render(melody(listOf(midi), noteSeconds = 1.4).played(instrument, 1.0))
+                val expected = 440 * 2.0.pow((midi - 69) / 12.0)
+                val best = (-30..30 step 5).maxBy { energy(audio, expected * 2.0.pow(it / 1200.0)) }
+                assertTrue("$instrument $midi: scarto $best centesimi", abs(best) <= 5)
+            }
+            for (exercise in Exercise.entries.filter { it.stage >= 6 || it.stage == 2 }) repeat(3) {
+                val score = factory.question(exercise, exercise.required, beyond = true).sound
+                val peak = renderer.render(score.played(instrument, 1.0)).maxOf { abs(it.toInt()) }
+                assertTrue("$instrument $exercise: picco $peak", peak in 5000..32500)
+            }
         }
     }
 

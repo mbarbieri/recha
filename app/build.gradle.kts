@@ -14,8 +14,8 @@ android {
         applicationId = "app.recia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9"
+        versionCode = 10
+        versionName = "0.10"
     }
 
     // Chiave di prova, uguale per tutti: serve solo ad aggiornare il prototipo senza disinstallarlo.

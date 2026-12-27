@@ -47,35 +47,40 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private var lastRhythm: Rhythm? = null
     private var lastStart: Int? = null
 
-    /** Una domanda sul gradino [level]. [forced] ripropone la risposta giusta di un errore precedente. */
-    fun question(exercise: Exercise, level: Int, forced: Any? = null, degrees: List<Degree> = Degree.TRIAD): Question {
+    /**
+     * Una domanda sul gradino [level]. [forced] ripropone la risposta giusta di un errore precedente.
+     * Con [beyond] si va oltre il percorso: al primo gradino facoltativo, se c'è, altrimenti con una nota o un accordo in più.
+     */
+    fun question(exercise: Exercise, level: Int, forced: Any? = null, degrees: List<Degree> = Degree.TRIAD, beyond: Boolean = false): Question {
+        if (beyond && exercise.levels.size > exercise.required) return question(exercise, exercise.required + 1, forced, degrees)
+        val extra = if (beyond && exercise.goesBeyond) 1 else 0
         val sequence = forced as? List<*>
         fun option() = forced as? Option ?: optionBags.getValue(exercise).next()
         return when (exercise) {
             Exercise.SAME -> same(level, option())
             Exercise.DIRECTION -> direction(level, option())
             Exercise.SHAPE -> shape(level, forced as? Shape)
-            Exercise.MEMORY -> memory(level, option())
-            Exercise.MELODY -> melody(level, option())
+            Exercise.MEMORY -> memory(level, option(), extra)
+            Exercise.MELODY -> melody(level, option(), extra)
             Exercise.ON_BEAT -> onBeat(level, option())
             Exercise.TAP -> tap(level)
             Exercise.RESOLVED -> resolved(level, option())
             Exercise.FIND_HOME -> findHome(level)
             Exercise.HOME_OR_NOT -> homeOrNot(level, option())
             Exercise.NUMBER -> number(level, forced as? Degree)
-            Exercise.REBUILD -> rebuild(level, degrees, sequence?.filterIsInstance<Degree>())
+            Exercise.REBUILD -> rebuild(level, degrees, sequence?.filterIsInstance<Degree>(), extra)
             Exercise.SING -> sing(level)
             Exercise.STEP -> step(level, option())
             Exercise.DEGREES -> degrees(level, forced as? Degree)
             Exercise.RHYTHM -> rhythm(level, sequence?.filterIsInstance<Figure>())
-            Exercise.DEGREE_MELODY -> degreeMelody(level, sequence?.filterIsInstance<Degree>())
+            Exercise.DEGREE_MELODY -> degreeMelody(level, sequence?.filterIsInstance<Degree>(), extra)
             Exercise.COMPOSE -> ComposeQuestion(bar(level), nextRhythm(MIXED_RHYTHMS, sequence?.filterIsInstance<Figure>()))
             Exercise.TAP_RHYTHM -> tapRhythm(level, sequence?.filterIsInstance<Figure>())
             Exercise.PULL -> pull(level, option())
             Exercise.SCALE_DEGREES -> scaleDegrees(level, forced as? Degree)
-            Exercise.CHANGED -> changed(level, forced as? Int)
+            Exercise.CHANGED -> changed(level, forced as? Int, extra)
             Exercise.MISSING -> missing(level, forced as? Degree)
-            Exercise.SCALE_MELODY -> scaleMelody(level, sequence?.filterIsInstance<Degree>())
+            Exercise.SCALE_MELODY -> scaleMelody(level, sequence?.filterIsInstance<Degree>(), extra)
             Exercise.WIDER -> wider(level, option())
             Exercise.INTERVALS_UP -> isolated(exercise, level, up = true, forced as? Interval)
             Exercise.INTERVALS_DOWN -> isolated(exercise, level, up = false, forced as? Interval)
@@ -86,14 +91,14 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.TOP_VOICE -> voice(level, Voice.TOP, option())
             Exercise.BASS_VOICE -> voice(level, Voice.BASS, option())
             Exercise.CHORDS, Exercise.COLOR_CHORDS -> chord(exercise, level, forced as? Harmony)
-            Exercise.BASS_LINE, Exercise.PROGRESSION -> progression(exercise, level, sequence?.filterIsInstance<Harmony>())
+            Exercise.BASS_LINE, Exercise.PROGRESSION -> progression(exercise, level, sequence?.filterIsInstance<Harmony>(), extra)
             Exercise.MODE -> mode(level, option())
             Exercise.MINOR_DEGREES ->
                 number(exercise, minorChoices(level), nextTonic(level), twoOctaves = false, forced as? Degree, Mode.MINOR)
             Exercise.CHORD_TYPES -> chordType(level, forced as? ChordType)
             Exercise.INVERSIONS -> inversion(level, option())
             Exercise.COMPLETE -> complete(level, forced as? Harmony)
-            Exercise.OUTSIDE -> outside(level, option())
+            Exercise.OUTSIDE -> outside(level, option(), extra)
             Exercise.CHROMATIC -> chromatic(level, forced as? Chromatic)
             Exercise.KEY_CHANGE -> keyChange(level, option())
             Exercise.NEW_KEY -> newKey(level, forced as? Degree)
@@ -129,10 +134,10 @@ class QuestionFactory(private val random: Random = Random.Default) {
         }
     }
 
-    private fun memory(level: Int, answer: Option): MemoryQuestion {
+    private fun memory(level: Int, answer: Option, extra: Int): MemoryQuestion {
         val distance = listOf(5, 3, 2)[level - 1]
         while (true) {
-            val notes = scaleNotes(level + 1)
+            val notes = scaleNotes(level + 1 + extra)
             if (notes.toSet().size < notes.size) continue
             if (answer == Option.YES) return MemoryQuestion(notes, notes.random(random))
             val strangers = RANGE.filter { note -> notes.minOf { abs(it - note) } == distance }
@@ -140,10 +145,10 @@ class QuestionFactory(private val random: Random = Random.Default) {
         }
     }
 
-    private fun melody(level: Int, answer: Option): MelodyQuestion {
+    private fun melody(level: Int, answer: Option, extra: Int): MelodyQuestion {
         while (true) {
             val tonic = nextTonic(2)
-            val notes = scaleNotes(level + 2, tonic)
+            val notes = scaleNotes(level + 2 + extra, tonic)
             if (answer == Option.SAME_MELODY) return MelodyQuestion(notes, notes)
             val i = notes.indices.random(random)
             val changed = notes.toMutableList().also { it[i] = tonic + scale((0..7).random(random)) }
@@ -245,8 +250,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
         distances.all { it in 1..4 } && distances.count { it > 2 } <= 2
     }
 
-    private fun changed(level: Int, answer: Int?): ChangedQuestion {
-        val length = level + 2
+    private fun changed(level: Int, answer: Int?, extra: Int): ChangedQuestion {
+        val length = level + 2 + extra
         val position = answer?.takeIf { it < length } ?: changedBags.getOrPut(length) { Bag { (0 until length).toList() } }.next()
         while (true) {
             val first = List(length) { (0..7).random(random) }
@@ -267,8 +272,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     /** Una melodia su tutta la scala. Con tre note c'è sempre il 6 o il 7, che sono la novità. */
-    private fun scaleMelody(level: Int, answer: List<Degree>?): RebuildQuestion {
-        val length = level + 2
+    private fun scaleMelody(level: Int, answer: List<Degree>?, extra: Int): RebuildQuestion {
+        val length = level + 2 + extra
         fun fits(notes: List<Degree>) = notes.size == length && singable(notes.map { it.step }) &&
             (level > 1 || Degree.SIX in notes || Degree.SEVEN in notes)
         var notes = answer?.takeIf(::fits)
@@ -286,10 +291,11 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     /** Una melodia sui primi cinque gradi: prima solo note vicine, poi almeno un salto, poi quattro note. */
-    private fun degreeMelody(level: Int, answer: List<Degree>?): RebuildQuestion {
+    private fun degreeMelody(level: Int, answer: List<Degree>?, extra: Int): RebuildQuestion {
+        val length = (if (level == 3) 4 else 3) + extra
         fun fits(notes: List<Degree>): Boolean {
             val distances = notes.zipWithNext { a, b -> abs(a.step - b.step) }
-            return notes.size == (if (level == 3) 4 else 3) && 0 !in distances && when (level) {
+            return notes.size == length && 0 !in distances && when (level) {
                 1 -> distances.all { it == 1 }
                 2 -> distances.any { it > 1 }
                 else -> true
@@ -297,7 +303,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
         }
         var notes = answer?.takeIf(::fits)
         while (notes == null) {
-            notes = List(if (level == 3) 4 else 3) { Degree.FIRST_FIVE.random(random) }.takeIf { fits(it) && it != lastSequence }
+            notes = List(length) { Degree.FIRST_FIVE.random(random) }.takeIf { fits(it) && it != lastSequence }
         }
         lastSequence = notes
         return RebuildQuestion(nextTonic(level), notes, Degree.FIRST_FIVE, Exercise.DEGREE_MELODY)
@@ -338,8 +344,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     /** [choices] si restringe nelle lezioni finché il 3 non è stato presentato. */
-    fun rebuild(level: Int, choices: List<Degree> = Degree.TRIAD, answer: List<Degree>? = null): RebuildQuestion {
-        val length = level + 1
+    fun rebuild(level: Int, choices: List<Degree> = Degree.TRIAD, answer: List<Degree>? = null, extra: Int = 0): RebuildQuestion {
+        val length = level + 1 + extra
         var sequence = answer?.takeIf { it.size == length && choices.containsAll(it) }
         while (sequence == null) {
             val candidate = List(length) { choices.random(random) }
@@ -449,8 +455,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
         else -> Voicing(harmony, harmony.tops.random(random))
     }
 
-    private fun progression(exercise: Exercise, level: Int, answer: List<Harmony>?): ProgressionQuestion {
-        val length = if (exercise == Exercise.BASS_LINE) (if (level == 3) 4 else 3) else if (level == 1) 3 else 4
+    private fun progression(exercise: Exercise, level: Int, answer: List<Harmony>?, extra: Int): ProgressionQuestion {
+        val length = extra + if (exercise == Exercise.BASS_LINE) (if (level == 3) 4 else 3) else if (level == 1) 3 else 4
         fun fits(chords: List<Harmony>) = chords.size == length && chords.zipWithNext().all { (a, b) -> a != b }
         var chords = answer?.takeIf(::fits)
         while (chords == null) chords = List(length) { Harmony.MAIN.random(random) }.takeIf { fits(it) && it != lastProgression }
@@ -515,9 +521,9 @@ class QuestionFactory(private val random: Random = Random.Default) {
         }
     }
 
-    private fun outside(level: Int, answer: Option): OutsideQuestion {
+    private fun outside(level: Int, answer: Option, extra: Int): OutsideQuestion {
         val tonic = nextTonic(level)
-        if (level > 1) return strangerInMelody(level * 2).let { (inside, outside, index) -> OutsideQuestion(tonic, inside, outside, index, answer) }
+        if (level > 1) return strangerInMelody(level * 2 + extra).let { (inside, outside, index) -> OutsideQuestion(tonic, inside, outside, index, answer) }
         val stranger = Chromatic.entries.random(random)
         val near = listOf(stranger.lower, stranger.upper).random(random)
         return OutsideQuestion(tonic, listOf(near.semitones), listOf(stranger.semitones), 0, answer)
