@@ -19,6 +19,7 @@ import app.recha.resources.figtree_700
 import app.recha.resources.fredoka_600
 import app.recha.resources.noto_music
 import app.recha.text.Language
+import app.recha.ui.DialogHost
 import app.recha.ui.RechaApp
 import app.recha.ui.RechaTheme
 import app.recha.ui.listenForBack
@@ -44,7 +45,7 @@ fun main() {
             }
         }
         if (ready && null !in fonts) {
-            RechaTheme { RechaApp(model) }
+            RechaTheme { DialogHost { RechaApp(model) } }
             LaunchedEffect(Unit) { Bridge.ready() }
         }
     }

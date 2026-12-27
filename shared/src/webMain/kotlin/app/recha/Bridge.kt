@@ -40,5 +40,7 @@ external object Bridge : JsAny {
 
     /** Vero in Safari su iPhone e iPad, prima di aggiungere Recha alla schermata Home. */
     fun needsInstall(): Boolean
+    /** Lo spazio della barra in fondo allo schermo degli iPhone, in punti. */
+    fun bottomInset(): Double
     fun ready()
 }

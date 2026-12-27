@@ -14,9 +14,11 @@
     <link rel="apple-touch-icon" href="icone/apple-180.png">
     <style>
         html, body { margin: 0; height: 100%; overflow: hidden; background: #F2F5FC; overscroll-behavior: none; }
+        /* Da qui il programma legge lo spazio della barra in fondo allo schermo. */
+        html { padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
         body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
         /* Su uno schermo largo l'app resta grande come su un telefono. */
-        #app { position: fixed; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); left: 50%; translate: -50%; width: min(100%, 480px); touch-action: none; }
+        #app { position: fixed; top: env(safe-area-inset-top); bottom: 0; left: 50%; translate: -50%; width: min(100%, 480px); touch-action: none; }
         #attesa { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; font: 17px system-ui, sans-serif; color: #55607A; text-align: center; padding: 24px; }
         #attesa img { width: 180px; height: 180px; }
     </style>

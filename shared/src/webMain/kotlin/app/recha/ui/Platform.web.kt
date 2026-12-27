@@ -1,10 +1,13 @@
 package app.recha.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.recha.Bridge
 import app.recha.audio.WebMicrophone
 import app.recha.text.tr
@@ -47,6 +50,8 @@ actual fun rememberMicrophoneRequest(onResult: (Boolean) -> Unit): () -> Unit {
 actual fun uptimeMillis() = Bridge.uptimeMillis().toLong()
 
 actual fun installHint() = if (!Bridge.needsInstall()) null else tr(
-    "Tocca Condividi in Safari e scegli «Aggiungi alla schermata Home»: Recha si apre come un’app e funziona anche senza rete. Fallo prima di cominciare: i progressi fatti qui in Safari non passano all’app.",
-    "Tap Share in Safari and choose “Add to Home Screen”: Recha opens like an app and works offline too. Do it before you start: progress you make here in Safari doesn’t carry over to the app.",
+    "Tocca Condividi in Safari, poi «Aggiungi alla schermata Home». Fallo prima di cominciare: i progressi fatti in Safari non passano all’app.",
+    "Tap Share in Safari, then “Add to Home Screen”. Do it before you start: progress made in Safari doesn’t carry over to the app.",
 )
+
+actual fun Modifier.bottomInsetPadding() = padding(bottom = Bridge.bottomInset().dp)

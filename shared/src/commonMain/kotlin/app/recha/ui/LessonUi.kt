@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,7 +22,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -150,7 +148,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
             if (feedback != null) {
                 FeedbackPanel(feedback, playing, model)
             } else {
-                Column(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
+                Column(Modifier.bottomInsetPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
                     if (content !is Asking) PrimaryButton(tr("Continua", "Continue"), model::next)
                 }
             }
@@ -215,9 +213,8 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
         }
     }
     if (leaving) {
-        AlertDialog(
-            onDismissRequest = { leaving = false },
-            containerColor = Palette.background,
+        ModalDialog(
+            onDismiss = { leaving = false },
             title = { Text(tr("Vuoi uscire?", "Do you want to leave?"), style = display(24.sp)) },
             text = { Text(screen.leavingNote, style = body()) },
             confirmButton = { TextButton(model::goHome) { Text(tr("Esci", "Leave"), style = display(16.sp, Palette.blue)) } },
@@ -1164,7 +1161,7 @@ private fun FeedbackPanel(feedback: Feedback, playing: Playing?, model: AppViewM
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp, 28.dp))
             .background(if (feedback.correct) Palette.goodBackground else Palette.badBackground)
-            .navigationBarsPadding()
+            .bottomInsetPadding()
             .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

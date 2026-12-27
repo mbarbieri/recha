@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -68,7 +67,7 @@ private fun Welcome(model: AppViewModel) {
     ScreenLayout(
         bottom = {
             Column(
-                Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp),
+                Modifier.bottomInsetPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PrimaryButton(tr("Parto da zero", "Start from scratch"), model::startFromZero)
@@ -85,7 +84,8 @@ private fun Welcome(model: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(Res.drawable.fennec), tr("Il fennec, la mascotte", "The fennec, our mascot"), Modifier.size(if (hint == null) 250.dp else 130.dp))
+            Image(painterResource(Res.drawable.fennec), tr("Il fennec, la mascotte", "The fennec, our mascot"), Modifier.size(if (hint == null) 250.dp else 110.dp))
+            hint?.let { InfoCard(Icons.home, tr("Usala come un’app", "Use it as an app"), it) }
             Text(
                 tr("Impara a riconoscere le note a orecchio", "Learn to recognize notes by ear"), style = display(32.sp), textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
@@ -94,7 +94,6 @@ private fun Welcome(model: AppViewModel) {
                 tr("Cinque minuti al giorno, dai primi suoni alla musica vera. Gratis, per sempre.", "Five minutes a day, from your first sounds to real music. Free, forever."),
                 style = body(18.sp, Palette.muted), textAlign = TextAlign.Center,
             )
-            hint?.let { InfoCard(Icons.home, tr("Usala come un’app", "Use it as an app"), it) }
         }
     }
 }
@@ -145,7 +144,7 @@ private fun Tabs(selected: Tab, onSelect: (Tab) -> Unit) {
             .fillMaxWidth()
             .background(Color.White)
             .drawBehind { drawLine(Palette.line, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
-            .navigationBarsPadding()
+            .bottomInsetPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -207,7 +206,7 @@ private fun End(screen: EndScreen, model: AppViewModel) {
     BackHandler(onBack = model::goHome)
     ScreenLayout(
         bottom = {
-            Column(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
+            Column(Modifier.bottomInsetPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
                 PrimaryButton(tr("Fine", "Done"), model::goHome)
             }
         },

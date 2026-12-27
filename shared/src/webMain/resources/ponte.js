@@ -132,6 +132,7 @@ globalThis.ponte = (() => {
             const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
             return apple && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
         },
+        bottomInset: () => parseFloat(getComputedStyle(document.documentElement).paddingBottom) || 0,
         ready() {
             document.getElementById("attesa")?.remove();
             // Chiede al browser di non cancellare i progressi quando lo spazio scarseggia.

@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -268,9 +267,8 @@ private fun TrialSection(model: AppViewModel) {
 /** Un elenco in cui un tocco basta per scegliere. */
 @Composable
 private fun ChoiceDialog(title: String, text: String, choices: List<String>, selected: Int, onDismiss: () -> Unit, onChoose: (Int) -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.background,
+    ModalDialog(
+        onDismiss = onDismiss,
         title = { Text(title, style = display(24.sp)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -399,9 +397,8 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
         exercise == Exercise.TAP -> tr("Cinque domande. Da quale gradino parti?", "Five questions. Which stage do you want to start from?")
         else -> tr("Dieci domande. Da quale gradino parti?", "Ten questions. Which stage do you want to start from?")
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.background,
+    ModalDialog(
+        onDismiss = onDismiss,
         title = { Text(exercise.title, style = display(24.sp)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -677,9 +674,8 @@ private fun SkillRow(skill: Skill, today: LocalDate) {
 
 @Composable
 private fun Credits(onClose: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        containerColor = Palette.background,
+    ModalDialog(
+        onDismiss = onClose,
         title = { Text(tr("Crediti", "Credits"), style = display(24.sp)) },
         text = {
             Text(
