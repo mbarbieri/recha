@@ -1,13 +1,15 @@
 package app.recia.lesson
 
 import app.recia.exercise.Exercise
+import java.time.LocalDate
+import kotlin.random.Random
 
 sealed interface Step {
     val phase: String
 }
 
 /** Esempi da ascoltare senza rispondere. */
-data object GuidedListening : Step {
+data class GuidedListening(val exercise: Exercise) : Step {
     override val phase = "Ascolto guidato"
 }
 
@@ -19,36 +21,128 @@ data class Ask(
     val forced: Any? = null,
 ) : Step
 
-object LessonPlan {
-    const val MIXED = "Domande miste"
+/** Sceglie che cosa fare oggi in base ai progressi. */
+class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default) {
+    private val skills = all.filter { !it.exercise.optional && !(skipsTapping && it.exercise == Exercise.TAP) }
+    private val introduced = skills.filter { it.introduced }
+    private val inProgress = introduced.filter { !it.acquired }
+    private val due = introduced.filter { it.due != null && it.due <= today }.sortedBy { it.due }
 
-    /** Ripasso, ascolto guidato, novità con aiuti, poi domande miste senza aiuti: 12 domande. */
-    fun lesson(): List<Step> =
-        List(3) { Ask("Ripasso", Exercise.SHAPE) } +
-            GuidedListening +
-            List(3) { Ask("Novità", Exercise.NUMBER, aidVisible = true) } +
-            mixed()
+    /** Il livello 2 si apre quando nel livello 1 tutto è all'ultimo gradino richiesto, o fermo da tre lezioni. */
+    private val stageOneDone = skills.filter { it.exercise.stage == 1 }
+        .all { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
 
-    /** Un solo esercizio, 10 domande. Al primo gradino le prime tre hanno l'aiuto visibile. */
-    fun practice(exercise: Exercise, level: Int): List<Step> = List(10) { i ->
-        Ask(exercise.levels[level - 1], exercise, aidVisible = level == 1 && i < 3 && exercise != Exercise.REBUILD)
+    /** Prossimo esercizio mai incontrato, se il precedente ha già superato il primo gradino. */
+    private val next = skills.firstOrNull { !it.introduced && (it.exercise.stage == 1 || stageOneDone) }
+        ?.takeIf { next -> waitingFor(next) == null }
+
+    private fun waitingFor(next: Skill) = inProgress.firstOrNull {
+        it.exercise.stage == next.exercise.stage && it.exercise < next.exercise && it.level == 1 && !it.stuck
     }
 
-    /** Due domande per esercizio, mai due uguali di seguito. */
-    private fun mixed(): List<Step> {
-        val round = Exercise.entries.shuffled()
-        val second = Exercise.entries.shuffled().let { if (it.first() == round.last()) it.reversed() else it }
-        return (round + second).map { Ask(MIXED, it) }
+    /** L'esercizio al centro della lezione, o null quando tutto è acquisito. */
+    val focus: Exercise? = (
+        next
+            ?: skills.firstOrNull { !it.introduced }?.let(::waitingFor)
+            ?: inProgress.minWithOrNull(compareBy({ it.stuck }, { it.level.toDouble() / it.exercise.required }, { it.mastery }))
+        )?.exercise
+
+    /** Ripasso, esercizio di oggi con ascolto e aiuti se è nuovo, poi domande miste senza aiuti: 12 domande. */
+    fun lesson(): List<Step> {
+        val focus = focus ?: return ask(REVIEW, reviews(null)) + ask(MIXED, mixed(9, pool(null), null))
+        val reviews = reviews(focus)
+        // Alla prima lezione non c'è niente da ripassare: si incontrano due esercizi.
+        val second = if (reviews.isEmpty()) skills.map { it.exercise }.first { it != focus } else null
+        return ask(REVIEW, reviews) + novelty(focus) + second?.let(::novelty).orEmpty() +
+            ask(MIXED, mixed(6, if (second != null) listOf(focus, second) else pool(focus), focus))
+    }
+
+    private fun ask(phase: String, exercises: List<Exercise>) = exercises.map { Ask(phase, it) }
+
+    /**
+     * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
+     * tranne quando in «Che numero è?» arriva il 3.
+     */
+    private fun novelty(exercise: Exercise): List<Step> {
+        val level = skills.first { it.exercise == exercise }.level
+        if (level > 1 && !(exercise == Exercise.NUMBER && level == 2)) return List(3) { Ask(TODAY, exercise) }
+        return listOf(GuidedListening(exercise)) + List(3) { Ask("Novità", exercise, aidVisible = hasAid(exercise)) }
+    }
+
+    /** Prima i ripassi in scadenza, poi gli ultimi errori, poi il resto. */
+    private fun reviews(focus: Exercise?): List<Exercise> {
+        val others = introduced.filter { it.exercise != focus }
+        if (others.isEmpty()) return emptyList()
+        val ordered = due + others.filter { it.lastWrong }.shuffled(random) + others.shuffled(random)
+        return repeating(ordered.map { it.exercise }.filter { it != focus }.distinct(), 3)
+    }
+
+    private fun repeating(exercises: List<Exercise>, count: Int) = List(count) { exercises[it % exercises.size] }
+
+    /** Esercizi per le domande miste, i più urgenti per primi. Chi è fermo prova anche l'esercizio gemello. */
+    private fun pool(focus: Exercise?): List<Exercise> {
+        val known = introduced.map { it.exercise }
+        val active = inProgress.shuffled(random).sortedBy { it.stuck }.flatMap { skill ->
+            listOf(skill.exercise) + if (skill.stuck) listOf(skill.exercise.sibling).filter { it in known } else emptyList()
+        }
+        val rest = due.drop(3).map { it.exercise } + introduced.filter { it.acquired }.shuffled(random).map { it.exercise }
+        return (listOfNotNull(focus) + active + rest).distinct()
     }
 
     /**
-     * Dopo un errore ripropone una domanda simile più avanti, mai subito.
-     * Prende il posto di una domanda senza aiuti, così la lezione non si allunga.
+     * Metà delle domande è sull'esercizio [focus]: in tre lezioni bastano per salire di gradino.
+     * «Batti il tempo» dura molto più degli altri, quindi compare meno.
      */
-    fun requeue(steps: List<Step>, mistakeAt: Int, exercise: Exercise, answer: Any): List<Step> {
-        fun free(i: Int) = (steps[i] as? Ask)?.let { !it.aidVisible && it.forced == null && it.phase != "Ripasso" } == true
-        val later = (mistakeAt + 2..steps.lastIndex).filter(::free)
-        val slot = later.firstOrNull { (steps[it] as Ask).exercise == exercise } ?: later.firstOrNull() ?: return steps
-        return steps.toMutableList().also { it[slot] = (it[slot] as Ask).copy(exercise = exercise, forced = answer) }
+    private fun mixed(count: Int, pool: List<Exercise>, focus: Exercise?): List<Exercise> {
+        val times = when {
+            focus == null -> 0
+            focus != Exercise.TAP -> 3
+            else -> if (skills.first { it.exercise == focus }.level == 1) 2 else 1
+        }
+        val main = List(times) { focus!! }
+        val others = pool.filter { it != focus }.take(count - main.size)
+        val again = (pool - Exercise.TAP).ifEmpty { pool }.let { all -> (all - setOfNotNull(focus)).ifEmpty { all } }
+        return spread(main + others + repeating(again, count - main.size - others.size))
+    }
+
+    /** Mescola evitando, se si può, due domande uguali di seguito. */
+    private fun spread(exercises: List<Exercise>): List<Exercise> {
+        fun repeats(list: List<Exercise>) = list.zipWithNext().count { (a, b) -> a == b }
+        return List(40) { exercises.shuffled(random) }.minBy(::repeats)
+    }
+
+    /** Cinque domande miste senza aiuti sugli esercizi già incontrati; nessuna finché non se ne incontra uno. */
+    fun challenge(): List<Step> {
+        if (introduced.isEmpty()) return emptyList()
+        return ask(CHALLENGE, mixed(5, introduced.shuffled(random).map { it.exercise }, null))
+    }
+
+    companion object {
+        const val REVIEW = "Ripasso"
+        const val TODAY = "Esercizio di oggi"
+        const val MIXED = "Domande miste"
+        const val CHALLENGE = "Sfida del giorno"
+
+        fun hasAid(exercise: Exercise) = exercise != Exercise.REBUILD && exercise != Exercise.SING
+
+        /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */
+        fun practice(exercise: Exercise, level: Int, introduced: Boolean): List<Step> {
+            val count = if (exercise == Exercise.TAP || exercise == Exercise.SING) 5 else 10
+            val questions = List(count) { i ->
+                Ask(exercise.levels[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
+            }
+            return if (introduced) questions else listOf(GuidedListening(exercise)) + questions
+        }
+
+        /**
+         * Dopo un errore ripropone una domanda simile più avanti, mai subito.
+         * Prende il posto di una domanda senza aiuti, così la lezione non si allunga.
+         */
+        fun requeue(steps: List<Step>, mistakeAt: Int, exercise: Exercise, answer: Any): List<Step> {
+            fun free(i: Int) = (steps[i] as? Ask)?.let { !it.aidVisible && it.forced == null && it.phase != REVIEW && it.phase != TODAY } == true
+            val later = (mistakeAt + 2..steps.lastIndex).filter(::free)
+            val slot = later.firstOrNull { (steps[it] as Ask).exercise == exercise } ?: later.firstOrNull() ?: return steps
+            return steps.toMutableList().also { it[slot] = (it[slot] as Ask).copy(exercise = exercise, forced = answer) }
+        }
     }
 }

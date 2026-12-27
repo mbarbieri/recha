@@ -60,6 +60,22 @@ object Icons {
     val check = outline("M5 12.5L10 17.5L19.5 7")
     val target = outline("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0", "M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0")
     val shape = outline("M4 18L12 6L20 13", width = 2.8f)
+    val path = outline("M5 19L10 12L14 13L19 5", "M4 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0", "M18 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0")
+    val bars = outline("M6 18v-4", "M12 18V10", "M18 18V6", width = 2.6f)
+    val moon = outline("M19 14.5A7.5 7.5 0 0 1 9.5 5A7.5 7.5 0 1 0 19 14.5z")
+    val up = outline("M12 19V5", "M6 11l6-6l6 6", width = 2.8f)
+    val down = outline("M12 5v14", "M6 13l6 6l6-6", width = 2.8f)
+    val equal = outline("M6 9.5h12", "M6 14.5h12", width = 2.8f)
+    val notEqual = outline("M6 9.5h12", "M6 14.5h12", "M15.5 5L8.5 19", width = 2.8f)
+    val away = outline("M5 12h.1", "M12 12h.1", "M19 12h.1", width = 4f)
+    val note = outline("M6 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0", "M11 17.5V5l6 2.5")
+    val notes = outline("M4 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M14 15.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M8.6 17.5V7l10-2v10.5")
+    val metronome = outline("M9 4h6l3.5 16h-13z", "M12 15L17.5 7")
+    val tap = outline("M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2")
+    val search = outline("M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0", "M15 15l4.5 4.5")
+    val question = outline("M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3", "M12 18.5v.1", width = 2.6f)
+    val numbers = outline("M5 19v-4h4.5v-4H14V7h5v12z")
+    val microphone = outline("M9 7a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0z", "M5.5 11.5a6.5 6.5 0 0 0 13 0", "M12 18v3")
     val tiles = outline("M4 9h4.5v6H4z", "M10 9h4.5v6H10z", "M16 9h4.5v6H16z")
 }
 
@@ -178,9 +194,18 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
     }
 }
 
-/** Una melodia di tre note come linea spezzata. [heights] va da 0 (in basso) a 1; [active] è la nota che suona. */
+/**
+ * Note come punti alla loro altezza. [heights] va da 0 (in basso) a 1; [active] è la nota che suona.
+ * Con [connected] una linea le unisce.
+ */
 @Composable
-fun MelodyLine(heights: List<Float>, active: Int?, modifier: Modifier = Modifier, drawnUpTo: Int = heights.lastIndex) {
+fun MelodyLine(
+    heights: List<Float>,
+    active: Int?,
+    modifier: Modifier = Modifier,
+    drawnUpTo: Int = heights.lastIndex,
+    connected: Boolean = true,
+) {
     Box(
         modifier.drawBehind {
             val radius = 8.dp.toPx()
@@ -192,7 +217,7 @@ fun MelodyLine(heights: List<Float>, active: Int?, modifier: Modifier = Modifier
                 )
             }
             val visible = points.take(drawnUpTo + 1)
-            visible.zipWithNext { a, b -> drawLine(Palette.blue, a, b, 5.dp.toPx(), StrokeCap.Round) }
+            if (connected) visible.zipWithNext { a, b -> drawLine(Palette.blue, a, b, 5.dp.toPx(), StrokeCap.Round) }
             visible.forEachIndexed { i, point ->
                 if (i == active) {
                     drawCircle(Palette.yellow, radius * 1.4f, point)

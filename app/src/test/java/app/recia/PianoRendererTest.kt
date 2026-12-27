@@ -1,11 +1,15 @@
 package app.recia
 
 import app.recia.audio.PianoRenderer
+import app.recia.audio.PitchDetector
 import app.recia.audio.SAMPLE_RATE
+import app.recia.exercise.Exercise
 import app.recia.exercise.QuestionFactory
 import app.recia.exercise.RANGE
 import app.recia.music.cadence
 import app.recia.music.melody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -17,6 +21,7 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 class PianoRendererTest {
     private val renderer = PianoRenderer.load { File("src/main/assets", it).inputStream() }
@@ -56,5 +61,26 @@ class PianoRendererTest {
             assertTrue("tonica $tonic: picco $peak", peak in 8000..32000)
             assertTrue(audio.takeLast(500).all { abs(it.toInt()) < 40 })
         }
+    }
+
+    @Test fun `i brani di ritmo e le melodie con sottofondo non distorcono`() {
+        val factory = QuestionFactory(Random(2))
+        repeat(12) {
+            for (exercise in listOf(Exercise.ON_BEAT, Exercise.FIND_HOME)) {
+                val peak = renderer.render(factory.question(exercise, 1).aidedSound).maxOf { abs(it.toInt()) }
+                assertTrue("$exercise: picco $peak", peak in 8000..32000)
+            }
+        }
+    }
+
+    @Test fun `il microfono riconosce l'altezza delle note e il silenzio`() {
+        for (midi in 45..76) {
+            val audio = renderer.render(melody(listOf(midi), noteSeconds = 1.0))
+            val window = audio.copyOfRange(8000, 8000 + PitchDetector.SIZE)
+            assertEquals(midi.toDouble(), PitchDetector.detect(window)!!, 0.2)
+        }
+        assertNull(PitchDetector.detect(ShortArray(PitchDetector.SIZE)))
+        val noise = Random(1)
+        assertNull(PitchDetector.detect(ShortArray(PitchDetector.SIZE) { noise.nextInt(-8000, 8000).toShort() }))
     }
 }

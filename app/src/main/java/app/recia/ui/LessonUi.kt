@@ -1,9 +1,12 @@
 package app.recia.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -29,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,27 +43,48 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.recia.audio.Clip
 import app.recia.audio.Playing
+import app.recia.exercise.BeatQuestion
+import app.recia.exercise.DirectionQuestion
+import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
+import app.recia.exercise.FindHomeQuestion
+import app.recia.exercise.HomeOrNotQuestion
+import app.recia.exercise.MelodyQuestion
+import app.recia.exercise.MemoryQuestion
 import app.recia.exercise.NumberQuestion
+import app.recia.exercise.Option
+import app.recia.exercise.OptionQuestion
 import app.recia.exercise.RebuildQuestion
+import app.recia.exercise.ResolvedQuestion
+import app.recia.exercise.SameQuestion
 import app.recia.exercise.Shape
 import app.recia.exercise.ShapeQuestion
+import app.recia.exercise.SingQuestion
+import app.recia.exercise.TapQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Asking
+import app.recia.lesson.Examples
 import app.recia.lesson.Guided
 import app.recia.lesson.LessonScreen
 import app.recia.music.Degree
@@ -78,13 +105,13 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                 FeedbackPanel(feedback, playing, model)
             } else {
                 Column(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
-                    if (content is Guided) PrimaryButton("Continua", model::next)
+                    if (content !is Asking) PrimaryButton("Continua", model::next)
                 }
             }
         },
     ) {
         // Ogni domanda riparte dall'inizio dello scorrimento.
-        key(screen.number, content is Guided) {
+        key(screen.number, content !is Asking) {
             val scroll = rememberScrollState()
             // Sugli schermi piccoli il commento copre il disegno: lo si riporta in vista.
             LaunchedEffect((content as? Asking)?.feedback) {
@@ -101,7 +128,12 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                 )
                 when (content) {
                     is Guided -> GuidedContent(content, playing, model)
+                    is Examples -> ExamplesContent(content, playing, model)
                     is Asking -> when (val question = content.question) {
+                        is OptionQuestion -> OptionContent(content, question, playing, model)
+                        is TapQuestion -> TapContent(content, playing, model)
+                        is FindHomeQuestion -> FindHomeContent(content, question, playing, model)
+                        is SingQuestion -> SingContent(content, playing, model)
                         is ShapeQuestion -> ShapeContent(content, question, playing, model)
                         is NumberQuestion -> NumberContent(content, question, playing, model)
                         is RebuildQuestion -> RebuildContent(content, question, playing, model)
@@ -171,6 +203,274 @@ private fun GuidedContent(guided: Guided, playing: Playing?, model: AppViewModel
     Stairs(guided.degrees, playing?.cue, 270.dp, Modifier.padding(vertical = 24.dp), model::playDegree)
     Listen("Riascolta", playing, model)
     SecondaryButton("Sentili in un’altra tonalità", model::changeKey, Modifier.fillMaxWidth().padding(top = 12.dp))
+}
+
+private val Exercise.explanation
+    get() = when (this) {
+        Exercise.SAME -> "Due note possono essere identiche, oppure una può essere più alta dell’altra."
+        Exercise.DIRECTION -> "Se la seconda nota è più acuta il suono sale, se è più grave scende."
+        Exercise.SHAPE -> "Tre note disegnano una forma: conta solo se il suono sale o scende."
+        Exercise.MEMORY -> "Senti una breve melodia, poi una nota da sola. A volte era nella melodia, a volte no."
+        Exercise.MELODY -> "Senti due brevi melodie. Sono identiche, oppure cambia una nota."
+        Exercise.ON_BEAT -> "Un clic accompagna la musica. A tempo cade insieme alla pulsazione, fuori tempo arriva prima o dopo."
+        Exercise.TAP -> "La pulsazione è il battito regolare che fa muovere il piede. Nel primo esempio la segna il clic."
+        Exercise.RESOLVED -> "Casa è la nota su cui la melodia si riposa. Se si ferma altrove resta sospesa, come una frase a metà."
+        Exercise.FIND_HOME -> "Ogni melodia ha una nota di riposo, la sua casa. Ascolta la melodia, poi la nota."
+        Exercise.HOME_OR_NOT -> "Gli accordi fanno sentire dov’è casa. L’ultima nota può essere casa, oppure volerci arrivare."
+        Exercise.SING -> "Prima ascolta dove si riposa una melodia. Poi sentirai melodie sospese e canterai tu la nota di casa."
+        // Hanno il loro ascolto guidato, con i gradini della scala.
+        Exercise.NUMBER, Exercise.REBUILD -> ""
+    }
+
+@Composable
+private fun ExamplesContent(examples: Examples, playing: Playing?, model: AppViewModel) {
+    Title(examples.exercise.title, 30)
+    Text("${examples.exercise.explanation} Qui non devi rispondere.", style = body(17.sp, Palette.muted))
+    Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        examples.items.forEachIndexed { i, (name, _) ->
+            val lit = playing?.cue == i
+            SecondaryButton(
+                name, { model.playExample(i) }, Modifier.fillMaxWidth().heightIn(min = 64.dp), Icons.sound,
+                edge = if (lit) Palette.ink else Palette.line,
+            )
+        }
+    }
+    Listen("Riascolta tutto", playing, model)
+}
+
+private class Wording(val title: String, val listen: String)
+
+private val Exercise.wording
+    get() = when (this) {
+        Exercise.SAME -> Wording("Le due note sono uguali?", "Ascolta le due note")
+        Exercise.DIRECTION -> Wording("La seconda nota sale o scende?", "Ascolta le due note")
+        Exercise.MEMORY -> Wording("L’ultima nota c’era nella melodia?", "Melodia e nota")
+        Exercise.MELODY -> Wording("Le due melodie sono uguali?", "Ascolta le due melodie")
+        Exercise.ON_BEAT -> Wording("Il clic va a tempo?", "Musica e clic")
+        Exercise.RESOLVED -> Wording("La melodia è tornata a casa?", "Ascolta la melodia")
+        Exercise.HOME_OR_NOT -> Wording("L’ultima nota è casa?", "Tonalità e nota")
+        else -> Wording(title, "Ascolta")
+    }
+
+private val Option.icon
+    get() = when (this) {
+        Option.UP -> Icons.up
+        Option.DOWN -> Icons.down
+        Option.RESOLVED, Option.HOME -> Icons.home
+        Option.SAME, Option.SAME_MELODY -> Icons.equal
+        Option.DIFFERENT, Option.DIFFERENT_MELODY -> Icons.notEqual
+        Option.YES, Option.ON_TIME -> Icons.check
+        Option.NO, Option.OFF_TIME -> Icons.close
+        Option.SUSPENDED, Option.NOT_HOME -> Icons.away
+    }
+
+@Composable
+private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Playing?, model: AppViewModel) {
+    val wording = question.exercise.wording
+    Title(wording.title)
+    Listen(wording.listen, playing, model)
+    val answered = asking.feedback != null
+    if (asking.aidVisible) OptionAid(question, answered, playing, model)
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        question.options.forEach { option ->
+            val corner = RoundedCornerShape(22.dp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 112.dp)
+                    .clip(corner)
+                    .background(if (option == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .border(3.dp, optionBorder(option, asking, Palette.line), corner)
+                    .selectable(option == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(option) }
+                    .padding(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            ) {
+                Icon(option.icon, null, Modifier.size(32.dp), tint = Palette.blue)
+                Text(option.label, style = display(21.sp), textAlign = TextAlign.Center)
+            }
+        }
+    }
+    // Sotto le risposte, così non si spostano mentre le si tocca.
+    if (answered && !asking.aidVisible) OptionAid(question, true, playing, model)
+}
+
+/** Ciò che aiuta a vedere quello che si sente. Dopo la risposta compare sempre. */
+@Composable
+private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Playing?, model: AppViewModel) {
+    when (question) {
+        is SameQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing, connected = false)
+        is DirectionQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing)
+        is MemoryQuestion -> NoteDrawing(question.notes + question.probe, answered, playing, connected = false)
+        is MelodyQuestion -> if (answered) {
+            NoteDrawing(question.first + question.second, true, playing, split = question.first.size)
+        } else {
+            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf("Solo la prima", "Solo la seconda").forEachIndexed { i, text ->
+                    SecondaryButton(text, { model.playVersion(i) }, Modifier.weight(1f), Icons.sound)
+                }
+            }
+        }
+        is BeatQuestion -> if (!answered) Pulse(playing, 64.dp, Modifier.padding(top = 18.dp))
+        is ResolvedQuestion -> if (!answered) AidText("Dopo la melodia senti la nota di casa: è la stessa su cui si era fermata?")
+        is HomeOrNotQuestion -> if (!answered) AidText("Dopo la nota senti la strada fino a casa. Se era già casa, si ripete soltanto.")
+    }
+}
+
+@Composable
+private fun AidText(text: String) =
+    Text(text, style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp))
+
+/** Le note alla loro altezza. Prima della risposta compaiono man mano che si sentono. [split] le divide in due melodie. */
+@Composable
+private fun NoteDrawing(notes: List<Int>, complete: Boolean, playing: Playing?, connected: Boolean = true, split: Int = notes.size) {
+    val cue = playing?.cue
+    var reached by remember(notes) { mutableIntStateOf(-1) }
+    LaunchedEffect(cue) { if (cue != null) reached = maxOf(reached, cue) }
+    // Anche una differenza minima resta visibile, ma non sembra un salto enorme.
+    val span = maxOf(notes.max() - notes.min(), 5)
+    val middle = (notes.max() + notes.min()) / 2f
+    val heights = notes.map { 0.5f + (it - middle) / span }
+    val last = if (complete) notes.lastIndex else reached
+    Row(
+        Modifier.padding(top = 14.dp).fillMaxWidth().height(96.dp).clip(RoundedCornerShape(18.dp)).background(Palette.line)
+            .padding(horizontal = 20.dp).semantics { contentDescription = "Le note alla loro altezza" },
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        heights.chunked(split).forEachIndexed { i, part ->
+            val from = i * split
+            MelodyLine(
+                part, cue?.minus(from)?.takeIf { it in part.indices }, Modifier.weight(1f).fillMaxHeight(),
+                drawnUpTo = last - from, connected = connected,
+            )
+        }
+    }
+}
+
+/** Luce che si accende a ogni battito della musica. */
+@Composable
+private fun Pulse(playing: Playing?, size: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
+    val on = playing?.cue != null
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(size).clip(CircleShape).background(if (on) Palette.yellow else Palette.line)
+                .border(4.dp, if (on) Palette.yellowDark else Palette.lineStrong, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    }
+}
+
+@Composable
+private fun TapContent(asking: Asking, playing: Playing?, model: AppViewModel) {
+    val taps = (asking.selection as? List<*>)?.size ?: 0
+    val listening = playing?.clip == Clip.QUESTION
+    Title("Batti il tempo con la musica")
+    Listen("Ricomincia la musica", playing, model)
+    val answered = asking.feedback != null
+    Box(
+        Modifier
+            .padding(top = 18.dp)
+            .fillMaxWidth()
+            .height(if (answered) 180.dp else 320.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color.White)
+            .border(3.dp, Palette.line, RoundedCornerShape(28.dp))
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Batti qui a ogni pulsazione"
+                role = Role.Button
+                onClick { model.tap(SystemClock.uptimeMillis()); true }
+            }
+            .pointerInput(model) {
+                // Conta l'istante in cui il dito tocca, non quello in cui si alza.
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    model.tap(down.uptimeMillis)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Senza aiuto il cerchio resta fermo.
+        Pulse(playing.takeIf { asking.aidVisible || answered }, 150.dp) {
+            Text(if (taps == 0) "Batti qui" else "$taps", style = display(if (taps == 0) 24.sp else 44.sp))
+        }
+    }
+    if (!answered) {
+        Text(
+            if (listening || taps == 0) "Ascolta, poi tocca a ogni pulsazione per ${TapQuestion.TAPS} volte." else "La musica è finita. Tocca per ricominciare.",
+            style = body(15.sp, Palette.muted), textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+        )
+        TextButton(model::skipTapping, Modifier.fillMaxWidth()) {
+            Text("Non posso battere il tempo", style = body(15.sp, Palette.muted, FontWeight.SemiBold))
+        }
+    }
+}
+
+@Composable
+private fun FindHomeContent(asking: Asking, question: FindHomeQuestion, playing: Playing?, model: AppViewModel) {
+    Title("Quale nota è casa?")
+    Listen("Melodia e tre note", playing, model)
+    Text(
+        if (asking.aidVisible && asking.feedback == null) "In sottofondo senti sempre la nota di casa: quale delle tre è la stessa?"
+        else "Dopo la melodia le tre note si accendono una alla volta.",
+        style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
+    )
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf("Prima", "Seconda", "Terza").forEachIndexed { i, label ->
+            val corner = RoundedCornerShape(22.dp)
+            val lit = playing?.cue == i
+            Column(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 120.dp)
+                    .clip(corner)
+                    .background(if (lit) Palette.yellow else Color.White)
+                    .border(3.dp, optionBorder(i, asking, if (lit) Palette.yellowDark else Palette.line), corner)
+                    .selectable(i == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(i) }
+                    .padding(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            ) {
+                val home = asking.feedback != null && i == question.answer
+                Icon(if (home) Icons.home else Icons.note, null, Modifier.size(32.dp), tint = if (lit) Palette.ink else Palette.blue)
+                Text(label, style = display(17.sp), textAlign = TextAlign.Center, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SingContent(asking: Asking, playing: Playing?, model: AppViewModel) {
+    val voice = model.voice
+    Title("Canta la nota di casa")
+    Listen("Ascolta la melodia", playing, model)
+    Text(
+        when {
+            asking.feedback != null -> "La linea gialla è casa, quella blu è la tua voce."
+            voice.listening -> "Ora tocca a te: canta casa e tieni la nota, nell’ottava che preferisci."
+            else -> "La melodia resta sospesa. Quando finisce, canta la nota su cui si riposerebbe."
+        },
+        style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
+    )
+    Box(
+        Modifier.padding(top = 14.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)
+            .border(3.dp, if (voice.listening && asking.feedback == null) Palette.blue else Palette.line, RoundedCornerShape(22.dp))
+            .semantics { contentDescription = "Altezza della voce rispetto a casa" }
+            .drawBehind {
+                fun y(semitones: Double) = (size.height / 2 - semitones / 7 * size.height / 2).toFloat()
+                // La fascia chiara è la tolleranza di mezzo semitono.
+                drawRect(Color(0xFFFFF0D2), Offset(0f, y(0.5)), Size(size.width, y(-0.5) - y(0.5)))
+                drawLine(Palette.yellow, Offset(0f, y(0.0)), Offset(size.width, y(0.0)), 3.dp.toPx())
+                val step = size.width / 130
+                voice.distances.forEachIndexed { i, distance ->
+                    if (distance != null) drawCircle(Palette.blue, 3.5.dp.toPx(), Offset(i * step, y(distance)))
+                }
+            },
+    )
+    if (asking.feedback == null) {
+        TextButton(model::skip, Modifier.fillMaxWidth()) { Text("Salta", style = body(16.sp, Palette.blue, FontWeight.SemiBold)) }
+    }
 }
 
 /** Bordo di un'opzione: scelta, giusta o sbagliata. */
@@ -339,8 +639,8 @@ private fun FeedbackPanel(feedback: Feedback, playing: Playing?, model: AppViewM
         if (!feedback.correct) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 fun edge(clip: Clip) = if (playing?.clip == clip) Palette.ink else Palette.badLine
-                SecondaryButton("La tua", { model.listenMine() }, Modifier.weight(1f), Icons.sound, edge(Clip.MINE))
-                SecondaryButton("Quella giusta", { model.listenRight() }, Modifier.weight(1f), Icons.sound, edge(Clip.RIGHT))
+                SecondaryButton(feedback.mineLabel, { model.listenMine() }, Modifier.weight(1f), Icons.sound, edge(Clip.MINE))
+                SecondaryButton(feedback.rightLabel, { model.listenRight() }, Modifier.weight(1f), Icons.sound, edge(Clip.RIGHT))
             }
             PrimaryButton("Continua", model::next)
         }

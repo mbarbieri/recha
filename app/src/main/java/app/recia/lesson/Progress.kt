@@ -4,51 +4,175 @@ import android.content.Context
 import androidx.core.content.edit
 import app.recia.exercise.Exercise
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
-enum class LevelChange { UP, DOWN }
+enum class LevelChange { UP, DOWN, ACQUIRED }
 
-/** Gradini raggiunti, giorni di esercizio e ultimi risultati, salvati solo sul telefono. */
-class Progress(context: Context, private val today: () -> LocalDate = LocalDate::now) {
+/** Come sta andando un esercizio. [mastery] conta le risposte giuste tra le ultime 20 all'ultimo gradino richiesto. */
+data class Skill(
+    val exercise: Exercise,
+    val level: Int,
+    val introduced: Boolean,
+    val mastery: Int,
+    val acquired: Boolean,
+    /** Giorno del prossimo ripasso, solo per le abilità acquisite. */
+    val due: LocalDate?,
+    /** Tre lezioni sullo stesso gradino senza salire. */
+    val stuck: Boolean,
+    val lastWrong: Boolean,
+)
+
+enum class DayState { PRACTISED, REST, EMPTY }
+
+/** Gradini raggiunti, ripassi, giorni di esercizio e risultati, salvati solo sul telefono. */
+class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
     private val store = context.getSharedPreferences("progressi", Context.MODE_PRIVATE)
 
-    fun level(exercise: Exercise) = store.getInt("gradino_${exercise.name}", 1)
+    fun level(exercise: Exercise) = store.getInt("gradino_${exercise.name}", 1).coerceIn(1, exercise.levels.size)
 
     fun setLevel(exercise: Exercise, level: Int) = store.edit {
         putInt("gradino_${exercise.name}", level)
         remove("risposte_${exercise.name}")
+        remove("lezioni_${exercise.name}")
     }
 
+    fun skill(exercise: Exercise): Skill {
+        val name = exercise.name
+        val due = store.getString("ripasso_$name", null)?.let(LocalDate::parse)
+        // Le chiavi «gradino» e «risposte» esistono già nei progressi salvati dalla versione 0.2.
+        val introduced = store.contains("incontrato_$name") || store.contains("gradino_$name") || store.contains("risposte_$name")
+        return Skill(
+            exercise = exercise,
+            level = level(exercise),
+            introduced = introduced,
+            mastery = history(exercise).count { it.second },
+            acquired = due != null,
+            due = due,
+            stuck = due == null && store.getInt("lezioni_$name", 0) >= STUCK_LESSONS,
+            lastWrong = store.getString("risposte_$name", "")!!.endsWith("0"),
+        )
+    }
+
+    fun skills() = Exercise.entries.map(::skill)
+
+    /** L'esercizio è stato incontrato, anche solo rispondendo con un aiuto. */
+    fun markIntroduced(exercise: Exercise) = store.edit { putBoolean("incontrato_${exercise.name}", true) }
+
     /**
-     * Registra una risposta data senza aiuti. Ogni dieci risposte sullo stesso gradino:
-     * si sale con almeno 8 giuste, si scende con meno di 6.
+     * Registra una risposta data senza aiuti al gradino attuale. Si sale con almeno 8 giuste sulle ultime 10,
+     * si scende con meno di 6; il cambio arriva appena l'esito è certo.
+     * L'abilità è acquisita con 17 giuste su 20 all'ultimo gradino richiesto, in almeno due giorni diversi.
      */
     fun record(exercise: Exercise, correct: Boolean): LevelChange? {
-        val key = "risposte_${exercise.name}"
-        val recent = (store.getString(key, "") + if (correct) "1" else "0").takeLast(WINDOW)
-        store.edit { putString(key, recent) }
-        if (recent.length < WINDOW) return null
-        val right = recent.count { it == '1' }
+        val name = exercise.name
         val level = level(exercise)
-        return when {
-            right >= 8 && level < exercise.levels.size -> LevelChange.UP.also { setLevel(exercise, level + 1) }
-            right < 6 && level > 1 -> LevelChange.DOWN.also { setLevel(exercise, level - 1) }
-            else -> null
+        val recent = (store.getString("risposte_$name", "") + if (correct) "1" else "0").takeLast(WINDOW)
+        store.edit { putString("risposte_$name", recent) }
+        val due = skill(exercise).due
+        if (due != null) review(exercise, due, correct)
+
+        if (recent.count { it == '0' } > WINDOW - 6 && level > 1) {
+            setLevel(exercise, level - 1)
+            if (level - 1 < exercise.required) store.edit { remove("storico_$name"); remove("ripasso_$name"); remove("intervallo_$name") }
+            return LevelChange.DOWN
+        }
+        if (level < exercise.required) {
+            if (recent.count { it == '1' } < 8) return null
+            setLevel(exercise, level + 1)
+            return LevelChange.UP
+        }
+        val history = (history(exercise) + (today() to correct)).takeLast(MASTERY_WINDOW)
+        store.edit { putString("storico_$name", history.joinToString(",") { (day, right) -> "$day:${if (right) 1 else 0}" }) }
+        if (due == null && history.count { it.second } >= MASTERY && history.map { it.first }.toSet().size >= 2) {
+            schedule(exercise, 0)
+            return LevelChange.ACQUIRED
+        }
+        return null
+    }
+
+    private fun history(exercise: Exercise): List<Pair<LocalDate, Boolean>> =
+        store.getString("storico_${exercise.name}", "")!!.split(",").filter { it.isNotEmpty() }
+            .map { LocalDate.parse(it.substringBefore(":")) to it.endsWith("1") }
+
+    /** Un errore riporta al ripasso del giorno dopo; una risposta giusta conta solo se il ripasso è in scadenza. */
+    private fun review(exercise: Exercise, due: LocalDate, correct: Boolean) {
+        if (!correct) {
+            schedule(exercise, 0)
+        } else if (due <= today()) {
+            schedule(exercise, (store.getInt("intervallo_${exercise.name}", 0) + 1).coerceAtMost(INTERVALS.lastIndex))
         }
     }
+
+    private fun schedule(exercise: Exercise, interval: Int) = store.edit {
+        putInt("intervallo_${exercise.name}", interval)
+        putString("ripasso_${exercise.name}", today().plusDays(INTERVALS[interval]).toString())
+    }
+
+    /** Una lezione finita sull'esercizio senza cambiare gradino. */
+    fun countLesson(exercise: Exercise) = store.edit {
+        putInt("lezioni_${exercise.name}", store.getInt("lezioni_${exercise.name}", 0) + 1)
+    }
+
+    /** Chi non può battere il tempo completa il livello con «A tempo o no?». */
+    var skipsTapping: Boolean
+        get() = store.getBoolean("senza_battere", false)
+        set(value) = store.edit { putBoolean("senza_battere", value) }
 
     fun markToday() {
         val days = days() + today()
         store.edit { putStringSet("giorni", days.map { it.toString() }.toSet()) }
     }
 
-    /** Giorni consecutivi fino a oggi, o fino a ieri se oggi non ci si è ancora esercitati. */
-    fun streak(): Int {
+    private data class Streak(val count: Int, val rests: Set<LocalDate>)
+
+    /**
+     * Si contano i giorni di esercizio all'indietro da oggi. Un giorno saltato non interrompe la serie
+     * se il giorno prima ci si era esercitati e se non ce n'è un altro negli stessi sette giorni.
+     */
+    private fun computeStreak(): Streak {
         val days = days()
-        val last = if (today() in days) today() else today().minusDays(1)
-        return generateSequence(last) { it.minusDays(1) }.takeWhile { it in days }.count()
+        var day = if (today() in days) today() else today().minusDays(1)
+        val rests = mutableListOf<LocalDate>()
+        var count = 0
+        while (true) {
+            if (day in days) {
+                count++
+            } else {
+                val allowed = rests.isEmpty() || ChronoUnit.DAYS.between(day, rests.last()) >= 7
+                if (!allowed || day.minusDays(1) !in days) break
+                rests += day
+            }
+            day = day.minusDays(1)
+        }
+        return Streak(count, rests.toSet())
     }
 
+    fun streak() = computeStreak().count
+
+    fun practisedToday() = today() in days()
+
+    /** Ieri si è saltato: esercitandosi oggi la serie resta intatta. */
+    fun canRepair() = !practisedToday() && today().minusDays(1) in computeStreak().rests
+
+    /** Gli ultimi sette giorni, oggi compreso. */
+    fun week(): List<Pair<LocalDate, DayState>> {
+        val days = days()
+        val rests = computeStreak().rests
+        return lastWeek().map { day ->
+            day to if (day in days) DayState.PRACTISED else if (day in rests) DayState.REST else DayState.EMPTY
+        }
+    }
+
+    private fun lastWeek() = (6L downTo 0L).map { today().minusDays(it) }
+
     private fun days() = store.getStringSet("giorni", emptySet()).orEmpty().map(LocalDate::parse).toSet()
+
+    /** Risposte giuste nella sfida di un giorno, o null se non è stata fatta. */
+    fun challenge(day: LocalDate): Int? = store.getInt("sfida_$day", -1).takeIf { it >= 0 }
+
+    fun saveChallenge(right: Int) = store.edit { putInt("sfida_${today()}", right) }
+
+    fun challengeWeek(): List<Pair<LocalDate, Int?>> = lastWeek().map { it to challenge(it) }
 
     /** Restituisce il risultato della volta precedente e salva quello nuovo. */
     fun saveResult(mode: String, right: Int): Int? {
@@ -59,5 +183,9 @@ class Progress(context: Context, private val today: () -> LocalDate = LocalDate:
 
     private companion object {
         const val WINDOW = 10
+        const val MASTERY_WINDOW = 20
+        const val MASTERY = 17
+        const val STUCK_LESSONS = 3
+        val INTERVALS = listOf(1L, 3L, 7L, 14L, 30L)
     }
 }

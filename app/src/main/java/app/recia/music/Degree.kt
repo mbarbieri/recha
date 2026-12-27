@@ -5,8 +5,10 @@ enum class Degree(val semitones: Int, val step: Int) {
     ONE(0, 0), THREE(4, 2), FIVE(7, 4)
 }
 
-/** Semitoni sopra la tonica dei primi cinque gradi della scala maggiore. */
-val MAJOR_STEPS = listOf(0, 2, 4, 5, 7)
+private val MAJOR = listOf(0, 2, 4, 5, 7, 9, 11)
+
+/** Semitoni sopra casa di un gradino della scala maggiore: 0 = casa, -1 = il 7 sotto, 7 = l'ottava. */
+fun scale(step: Int) = Math.floorDiv(step, 7) * 12 + MAJOR[Math.floorMod(step, 7)]
 
 /**
  * Come si chiamano i gradi nell'app. Per passare a do, mi, sol basta cambiare [DegreeNames.current].
