@@ -24,11 +24,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recia.R
 import app.recia.exercise.Exercise
+import app.recia.exercise.Track
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Daily
 import app.recia.lesson.DayState
@@ -128,6 +132,14 @@ private val Exercise.icon
         Exercise.NEW_KEY -> Icons.move
         Exercise.CHANGED_BAR -> Icons.notEqual
         Exercise.TRANSCRIBE -> Icons.write
+        Exercise.BLUES_SEVENTH -> Icons.seventh
+        Exercise.BLUES_CHORDS -> Icons.chord
+        Exercise.TWELVE_BARS -> Icons.bars12
+        Exercise.FIND_NOTE -> Icons.fretboard
+        Exercise.BLUE_NOTE -> Icons.blue
+        Exercise.PENTATONIC -> Icons.scale
+        Exercise.BENDING -> Icons.bend
+        Exercise.LICK -> Icons.guitar
     }
 
 @Composable
@@ -142,6 +154,7 @@ fun PathTab(screen: HomeScreen, model: AppViewModel) {
         }
         StagePath(screen.skills.filter { it.exercise.stage == i + 1 }, screen) { chosen = it }
     }
+    GuitarSection(screen, model) { chosen = it }
     if (screen.daily == null) TrialSection(model)
     Text(
         "La ${if (screen.daily == null) "lezione" else "sessione"} di oggi sceglie da sola che cosa fare. Se vuoi, tocca un esercizio per provarlo da solo.",
@@ -209,6 +222,46 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
             choosing = false
             model.chooseTheme(Theme.entries[it])
         }
+    }
+}
+
+private val BLUES_STAGES = listOf(9 to "Il giro", 10 to "Le note")
+
+/** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende. */
+@Composable
+private fun GuitarSection(screen: HomeScreen, model: AppViewModel, onChoose: (Exercise) -> Unit) {
+    val guitar = screen.guitar
+    StageHeader("Percorso chitarra, facoltativo", "Blues", Icons.guitar, null)
+    SwitchCard(
+        "Blues nelle lezioni",
+        when {
+            !guitar.available -> "Si può accendere quando il livello 6 è completo. Intanto puoi provare gli esercizi qui sotto."
+            screen.daily != null -> "Quattro domande di blues nella sessione di ogni giorno."
+            else -> "Resta una lezione al giorno: una volta il percorso normale, una volta il blues. Se lo spegni, i progressi restano."
+        },
+        guitar.on, guitar.available, model::setGuitar,
+    )
+    SwitchCard("Tastiera per mancini", "Specchia i tasti da destra a sinistra.", guitar.leftHanded, true, model::setLeftHanded)
+    BLUES_STAGES.forEachIndexed { i, (stage, name) ->
+        Text("Tappa ${i + 1}: ${name.lowercase()}", style = display(20.sp), modifier = Modifier.semantics { heading() })
+        StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
+    }
+}
+
+@Composable
+private fun SwitchCard(title: String, text: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Palette.line, shape)
+            .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(16.dp, 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = body(17.sp, weight = FontWeight.Bold))
+            Text(text, style = body(15.sp, Palette.muted))
+        }
+        Switch(on, null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Palette.blue, uncheckedBorderColor = Palette.muted, uncheckedThumbColor = Palette.muted))
     }
 }
 
@@ -526,7 +579,7 @@ fun ProgressTab(screen: HomeScreen) {
     }
     Card {
         Text("Le tue abilità", style = display(21.sp))
-        val known = screen.skills.filter { it.introduced }
+        val known = screen.skills.filter { it.introduced && (it.exercise.track == Track.MAIN || screen.guitar.on) }
         if (known.isEmpty()) {
             Text("Qui vedrai come vanno gli esercizi, dopo la prima lezione.", style = body(15.sp, Palette.muted))
         } else {
@@ -641,7 +694,8 @@ private fun Credits(onClose: () -> Unit) {
             Text(
                 "Suoni di pianoforte: Salamander Grand Piano V3 di Alexander Holm, licenza CC BY 3.0 " +
                     "(creativecommons.org/licenses/by/3.0). Le registrazioni sono state accorciate, accordate e portate allo stesso volume.\n\n" +
-                    "Chitarra, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT.\n\n" +
+                    "Chitarra classica, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT.\n\n" +
+                    "Chitarra elettrica: Electric Guitar FSBS di FreePats, pubblico dominio (CC0).\n\n" +
                     "Caratteri: Fredoka e Figtree, SIL Open Font License 1.1.",
                 style = body(16.sp),
             )

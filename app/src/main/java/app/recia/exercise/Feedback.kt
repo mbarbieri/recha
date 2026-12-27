@@ -1,5 +1,6 @@
 package app.recia.exercise
 
+import app.recia.music.BluesChord
 import app.recia.music.ChordType
 import app.recia.music.Chromatic
 import app.recia.music.Degree
@@ -8,6 +9,7 @@ import app.recia.music.Figure
 import app.recia.music.Harmony
 import app.recia.music.Interval
 import app.recia.music.Mode
+import app.recia.music.Position
 import app.recia.music.Rhythm
 import app.recia.music.Score
 import app.recia.music.Voice
@@ -31,7 +33,7 @@ data class Feedback(
     val rightLabel: String = "Quella giusta",
 )
 
-private val names get() = DegreeNames.current
+internal val names get() = DegreeNames.current
 
 fun Question.check(given: Any): Feedback = when (this) {
     is SameQuestion -> checkSame(given)
@@ -75,10 +77,18 @@ fun Question.check(given: Any): Feedback = when (this) {
     is NewKeyQuestion -> checkNewKey(given as Degree)
     is ChangedBarQuestion -> checkChangedBar(given as Int)
     is TranscribeQuestion -> checkTranscribe((given as List<*>).filterIsInstance<Degree>())
+    is SeventhQuestion -> checkSeventh(given)
+    is BluesChordQuestion -> checkBluesChord(given as BluesChord)
+    is TwelveBarQuestion -> checkTwelveBars(given as Int)
+    is FindNoteQuestion -> checkFindNote(given as Position)
+    is BlueNoteQuestion -> checkBlueNote(given)
+    is PentatonicQuestion -> checkPentatonic(given)
+    is BendingQuestion -> checkBending(given)
+    is LickQuestion -> checkLick((given as List<*>).filterIsInstance<Position>())
 }
 
-private const val RIGHT = "Giusto!"
-private val ORDINALS = listOf("prima", "seconda", "terza", "quarta", "quinta", "sesta", "settima", "ottava")
+internal const val RIGHT = "Giusto!"
+internal val ORDINALS = listOf("prima", "seconda", "terza", "quarta", "quinta", "sesta", "settima", "ottava")
 
 private fun SameQuestion.checkSame(given: Any): Feedback {
     val higher = if (second > first) "più alta" else "più bassa"
@@ -685,4 +695,4 @@ private fun TranscribeQuestion.checkTranscribe(given: List<Degree>): Feedback {
     return compareSequences(given, answer, play(given), play(answer)).let { it.copy(text = "${it.text} Il brano è «${fragment.tune.title}».") }
 }
 
-private fun String.cap() = replaceFirstChar { it.uppercase() }
+internal fun String.cap() = replaceFirstChar { it.uppercase() }

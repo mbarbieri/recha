@@ -2,13 +2,19 @@ package app.recia.music
 
 /** [folder] contiene i campioni; il clic invece è calcolato. */
 enum class Instrument(val folder: String?) {
-    PIANO("piano"), GUITAR("guitar"), VIBRAPHONE("vibraphone"), CLARINET("clarinet"), CLICK(null);
+    PIANO("piano"), GUITAR("guitar"), VIBRAPHONE("vibraphone"), CLARINET("clarinet"), ELECTRIC_GUITAR("electric"), CLICK(null);
 
     companion object {
         /** Quelli che suonano una nota. */
         val PITCHED = entries.filter { it.folder != null }
+
+        /** Quelli tra cui varia la sessione quotidiana: la chitarra elettrica è del percorso blues. */
+        val VARIED = PITCHED - ELECTRIC_GUITAR
     }
 }
+
+/** Una corda tirata: la nota resta ferma per [after] secondi, poi sale di [semitones] in [rise] secondi. */
+data class Bend(val semitones: Int, val after: Double = 0.3, val rise: Double = 0.3)
 
 /** Una nota da suonare. Con [gain] 0 è muta e serve solo a dare il [cue].
  * [cue] dice allo schermo che cosa evidenziare mentre si sente. */
@@ -19,6 +25,7 @@ data class SoundEvent(
     val gain: Float = 1f,
     val cue: Int? = null,
     val instrument: Instrument = Instrument.PIANO,
+    val bend: Bend? = null,
 ) {
     val end get() = start + duration
 }

@@ -1,5 +1,6 @@
 package app.recia.audio
 
+import app.recia.music.Bend
 import app.recia.music.Instrument
 import app.recia.music.Score
 import java.io.InputStream
@@ -7,6 +8,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.pow
@@ -34,18 +36,23 @@ class SampleRenderer(private val instruments: Map<Instrument, Map<Int, ShortArra
             val start = (event.start * SAMPLE_RATE).roundToInt()
             val hold = (event.duration * SAMPLE_RATE).roundToInt()
             val release = (RELEASE * SAMPLE_RATE).roundToInt()
-            val length = min(hold + release, min(total - start, ((sample.size - 2) / ratio).toInt()))
+            val length = min(hold + release, total - start)
+            var position = 0.0
             for (i in 0 until length) {
-                val position = i * ratio
+                if (position >= sample.size - 2) break
                 val index = position.toInt()
                 val fraction = (position - index).toFloat()
                 val value = sample[index] + (sample[index + 1] - sample[index]) * fraction
                 val envelope = if (i < hold) 1f else 1f - (i - hold).toFloat() / release
                 mix[start + i] += value * envelope * event.gain * VOLUME
+                position += if (event.bend == null) ratio else ratio * 2.0.pow(event.bend.at(i.toDouble() / SAMPLE_RATE) / 12)
             }
         }
         return ShortArray(total) { mix[it].coerceIn(-32767f, 32767f).toInt().toShort() }
     }
+
+    /** Di quanti semitoni la corda è già salita dopo [seconds]. Parte e arriva con dolcezza, come un dito che tira. */
+    private fun Bend.at(seconds: Double) = semitones * (0.5 - 0.5 * cos(PI * ((seconds - after) / rise).coerceIn(0.0, 1.0)))
 
     /** Clic secco, simile a un blocchetto di legno. */
     private fun addClick(mix: FloatArray, start: Int, gain: Float) {
@@ -62,8 +69,12 @@ class SampleRenderer(private val instruments: Map<Instrument, Map<Int, ShortArra
         private const val RELEASE = 0.12
         private const val VOLUME = 1.6f
 
-        /** Le note registrate: per il pianoforte ogni tre semitoni, per gli altri ogni sei. */
-        private fun notes(instrument: Instrument) = if (instrument == Instrument.PIANO) 42..81 step 3 else 42..84 step 6
+        /** Le note registrate: per il pianoforte ogni tre semitoni, per la chitarra elettrica quelle disponibili, per gli altri ogni sei. */
+        private fun notes(instrument: Instrument): Iterable<Int> = when (instrument) {
+            Instrument.PIANO -> 42..81 step 3
+            Instrument.ELECTRIC_GUITAR -> listOf(41, 45, 48, 52, 55, 59, 64, 67, 71, 74, 77)
+            else -> 42..84 step 6
+        }
 
         fun load(open: (String) -> InputStream) = SampleRenderer(
             Instrument.PITCHED.associateWith { instrument ->

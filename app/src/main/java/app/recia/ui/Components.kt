@@ -102,6 +102,14 @@ object Icons {
     val question = outline("M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3", "M12 18.5v.1", width = 2.6f)
     val numbers = outline("M5 19v-4h4.5v-4H14V7h5v12z")
     val microphone = outline("M9 7a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0z", "M5.5 11.5a6.5 6.5 0 0 0 13 0", "M12 18v3")
+    val guitar = outline("M20 4l-7.5 7.5", "M18 3l3 3", "M12.8 9.2a3 3 0 0 0-4.3-.2c-.9.9-.6 1.9-1.6 2.6c-1 .6-2 .4-2.8 1.3a4.3 4.3 0 0 0 6 6c.9-.8.7-1.8 1.3-2.8c.7-1 1.7-.7 2.6-1.6a3 3 0 0 0-.2-4.3", "M9 15h.1", width = 2f)
+    val play = outline("M9 6.5v11l8-5.5z", width = 3f)
+    val seventh = outline("M7 5h10l-6 14", width = 2.8f)
+    val bars12 = outline("M3.5 5h17v14h-17z", "M3.5 9.7h17", "M3.5 14.4h17", "M7.7 5v14", "M12 5v14", "M16.3 5v14", width = 1.8f)
+    val fretboard = outline("M4 6h16", "M4 12h16", "M4 18h16", "M9 4v16", "M15 4v16", width = 1.8f)
+    val blue = outline("M4 14h.1", "M12 9.5a2.5 2.5 0 1 0 .1 0", "M20 14h.1", width = 3f)
+    val bend = outline("M4 18h5c5 0 6-4 6-12", "M11 9.5L15 5l4 4.5", width = 2.6f)
+    val halfBend = outline("M5 16h5c4 0 5-2 5-6", "M11.5 12.5L15 9l3.5 3.5", width = 2.6f)
     val tiles = outline("M4 9h4.5v6H4z", "M10 9h4.5v6H10z", "M16 9h4.5v6H16z")
 }
 

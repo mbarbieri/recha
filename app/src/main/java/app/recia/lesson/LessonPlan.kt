@@ -2,6 +2,7 @@ package app.recia.lesson
 
 import app.recia.exercise.Exercise
 import app.recia.exercise.Option
+import app.recia.exercise.Track
 import java.time.LocalDate
 import kotlin.random.Random
 
@@ -28,31 +29,58 @@ internal fun spread(exercises: List<Exercise>, random: Random): List<Exercise> {
     return List(40) { exercises.shuffled(random) }.minBy(::repeats)
 }
 
-/** Sceglie che cosa fare oggi in base ai progressi. */
-class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default) {
-    private val skills = all.filter { !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
+/**
+ * Sceglie che cosa fare oggi in base ai progressi. Con [guitar] ripassi e domande miste comprendono anche il blues;
+ * con [bluesDay] è un esercizio di blues a stare al centro della lezione, se ne resta uno da imparare.
+ */
+class LessonPlan(
+    all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default,
+    guitar: Boolean = false, bluesDay: Boolean = false,
+) {
+    private val main = all.filter { it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
+    private val blues = if (guitar) all.filter { it.exercise.track == Track.BLUES } else emptyList()
+    private val skills = main + blues
     private val introduced = skills.filter { it.introduced }
     private val inProgress = introduced.filter { !it.acquired }
     private val due = introduced.filter { it.due != null && it.due <= today }.sortedBy { it.due }
 
-    /** Un livello si apre quando in quelli prima tutto è all'ultimo gradino richiesto, o fermo da tre lezioni. */
-    private val openStage = skills.filterNot { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
+    /** L'ultimo livello aperto: si apre quando in quelli prima tutto è all'ultimo gradino richiesto, o fermo da tre lezioni. */
+    private val openStage = main.filterNot { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
         .minOfOrNull { it.exercise.stage } ?: Exercise.stages.size
 
-    /** Prossimo esercizio mai incontrato, se il precedente ha già superato il primo gradino. */
-    private val next = skills.firstOrNull { !it.introduced && it.exercise.stage <= openStage }
-        ?.takeIf { next -> waitingFor(next) == null }
+    /** Le note sulla tastiera arrivano presto: basta riconoscere gli accordi del blues, senza aspettare tutta la prima tappa. */
+    private val openBluesStage = if (blues.any { it.exercise == Exercise.BLUES_CHORDS && (it.acquired || it.stuck) }) 10 else 9
 
     private fun waitingFor(next: Skill) = inProgress.firstOrNull {
         it.exercise.stage == next.exercise.stage && it.exercise < next.exercise && it.level == 1 && !it.stuck
     }
 
+    /** Prima un esercizio mai incontrato, se il precedente ha già superato il primo gradino; poi quello più indietro. */
+    private fun focus(track: List<Skill>, openStage: Int): Exercise? {
+        val unknown = track.firstOrNull { !it.introduced }
+        val waiting = unknown?.let(::waitingFor)
+        val next = unknown?.takeIf { waiting == null && it.exercise.stage <= openStage }
+        val started = inProgress.filter { it in track }
+        return (next ?: waiting ?: started.minWithOrNull(compareBy({ it.stuck }, { it.level.toDouble() / it.exercise.required }, { it.mastery })))?.exercise
+    }
+
+    private val mainFocus = focus(main, openStage)
+
+    /** L'esercizio di blues da imparare, se la chitarra è accesa. */
+    val bluesFocus = focus(blues, openBluesStage)
+
+    /** Vero quando negli otto livelli non resta niente da imparare. */
+    val pathFinished = mainFocus == null
+
     /** L'esercizio al centro della lezione, o null quando tutto è acquisito. */
-    val focus: Exercise? = (
-        next
-            ?: skills.firstOrNull { !it.introduced }?.let(::waitingFor)
-            ?: inProgress.minWithOrNull(compareBy({ it.stuck }, { it.level.toDouble() / it.exercise.required }, { it.mastery }))
-        )?.exercise
+    val focus: Exercise? = if (bluesDay) bluesFocus ?: mainFocus else mainFocus ?: bluesFocus
+
+    /** Le quattro domande di blues della sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza chitarra. */
+    fun bluesSteps(): List<Step> {
+        val known = (due + introduced.shuffled(random)).filter { it.exercise.track == Track.BLUES }.map { it.exercise }.distinct()
+        val focus = bluesFocus ?: return ask(BLUES, if (known.isEmpty()) emptyList() else repeating(known, 4))
+        return novelty(focus) + Ask(BLUES, known.firstOrNull { it != focus } ?: focus)
+    }
 
     /** Ripasso, esercizio di oggi con ascolto e aiuti se è nuovo, poi domande miste senza aiuti: 12 domande. */
     fun lesson(): List<Step> {
@@ -123,7 +151,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
     }
 
     /** Il primo livello non ancora completo: è quello che il test può far saltare. Null quando tutto è acquisito. */
-    val testStage: Int? = skills.filter { !it.acquired }.minOfOrNull { it.exercise.stage }
+    val testStage: Int? = main.filter { !it.acquired }.minOfOrNull { it.exercise.stage }
 
     /**
      * Dodici domande miste su un livello, da porre all'ultimo gradino richiesto. «Batti il tempo» compare una volta sola,
@@ -132,7 +160,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
      * Nei livelli 6 e 7 si ascoltano gli accordi, nell'8 le note fuori scala. I nomi degli intervalli invece sono quelli di sempre.
      */
     fun test(stage: Int): List<Step> {
-        val exercises = skills.map { it.exercise }.filter { it.stage == stage }
+        val exercises = main.map { it.exercise }.filter { it.stage == stage }
         val tapping = exercises.filter { it == Exercise.TAP }
         val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
         val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size), random))
@@ -158,6 +186,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         const val TODAY = "Esercizio di oggi"
         const val MIXED = "Domande miste"
         const val CHALLENGE = "Sfida del giorno"
+        const val BLUES = "Blues"
 
         /** Le domande che un errore precedente non può sostituire. */
         private val KEPT_PHASES = setOf(REVIEW, TODAY, SessionPlan.REAL)
@@ -166,9 +195,13 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         private val NEW_DEGREE_AT_TWO = setOf(
             Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES, Exercise.CHORDS, Exercise.MINOR_DEGREES,
             Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.COMPLETE, Exercise.CHROMATIC, Exercise.NEW_KEY,
+            Exercise.BLUES_CHORDS, Exercise.FIND_NOTE,
         )
 
-        fun hasAid(exercise: Exercise) = exercise !in setOf(Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY)
+        /** Sulla tastiera l'aiuto sono i numeri, che ai primi gradini ci sono sempre. */
+        fun hasAid(exercise: Exercise) = exercise !in setOf(
+            Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY, Exercise.FIND_NOTE, Exercise.LICK,
+        )
 
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */
         fun practice(exercise: Exercise, level: Int, introduced: Boolean): List<Step> {
