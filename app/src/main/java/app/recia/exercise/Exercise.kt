@@ -5,6 +5,7 @@ import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.Figure
 import app.recia.music.Instrument
+import app.recia.music.Interval
 import app.recia.music.Rhythm
 import app.recia.music.Score
 import app.recia.music.SoundEvent
@@ -12,6 +13,7 @@ import app.recia.music.Tune
 import app.recia.music.cadence
 import app.recia.music.drone
 import app.recia.music.melody
+import app.recia.music.pair
 import app.recia.music.phrase
 import app.recia.music.scale
 import app.recia.music.walk
@@ -21,7 +23,7 @@ import kotlin.math.abs
  * Gli esercizi nell'ordine del percorso, con i nomi dei loro gradini di difficoltà.
  * I progressi sono salvati con il nome della costante: non va cambiato.
  *
- * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore.
+ * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
@@ -56,6 +58,14 @@ enum class Exercise(
     CHANGED(4, "Quale nota cambia?", listOf("Tre note", "Quattro note", "Cinque note")),
     MISSING(4, "Quale nota manca?", listOf("La scala sale", "La scala scende", "Solo un pezzo di scala")),
     SCALE_MELODY(4, "Ricostruisci la melodia", listOf("Tre note", "Quattro note", "Cinque note")),
+    WIDER(5, "Qual è più ampio?", listOf("Differenza grande", "Differenza media", "Un tono di differenza")),
+    INTERVALS_UP(5, "Intervalli in salita", INTERVAL_LEVELS + "Tutti e dodici (facoltativo)", required = 4),
+    INTERVALS_DOWN(5, "Intervalli in discesa", INTERVAL_LEVELS + "Tutti e dodici (facoltativo)", required = 4),
+    INTERVALS_IN_KEY(5, "Intervalli nella scala", listOf("Partendo da casa", "Da ogni gradino", "In salita e in discesa")),
+    FIND_INTERVAL(5, "Trova l’intervallo", listOf("Ampiezze lontane", "Ampiezze vicine", "Mezzo tono di differenza")),
+    INTERVALS_TOGETHER(
+        5, "Due note insieme", INTERVAL_LEVELS.dropLast(1) + listOf("Intervalli ampi (facoltativo)", "Tutti e dodici (facoltativo)"), required = 3,
+    ),
     ;
 
     /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
@@ -85,17 +95,29 @@ enum class Exercise(
             CHANGED -> SCALE_MELODY
             MISSING -> SCALE_DEGREES
             SCALE_MELODY -> CHANGED
+            WIDER -> INTERVALS_UP
+            INTERVALS_UP -> FIND_INTERVAL
+            INTERVALS_DOWN -> FIND_INTERVAL
+            INTERVALS_IN_KEY -> INTERVALS_UP
+            FIND_INTERVAL -> INTERVALS_UP
+            INTERVALS_TOGETHER -> FIND_INTERVAL
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
     val tapping get() = this == TAP || this == TAP_RHYTHM
 
+    /** A ogni gradino arrivano intervalli nuovi: prima di rispondere si riascoltano tutti. */
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER
+
     companion object {
         /** Gli esercizi che entrano in lezioni, ripassi e sfide. */
         val path = entries.filter { !it.optional }
-        val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore")
+        val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore", "Intervalli")
     }
 }
+
+/** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
+private val INTERVAL_LEVELS = listOf("Tre intervalli", "Cinque intervalli", "Intervalli stretti", "Intervalli ampi")
 
 enum class Shape(val label: String, val first: Int, val second: Int) {
     UP("Sale", 1, 1),
@@ -114,6 +136,7 @@ enum class Option(val label: String) {
     RESOLVED("A casa"), SUSPENDED("Sospesa"),
     HOME("Casa"), NOT_HOME("Non casa"),
     STEP("Passo"), LEAP("Salto"),
+    FIRST("Il primo"), SECOND("Il secondo"),
     ;
 
     companion object {
@@ -128,6 +151,7 @@ enum class Option(val label: String) {
             Exercise.HOME_OR_NOT -> listOf(HOME, NOT_HOME)
             Exercise.STEP -> listOf(STEP, LEAP)
             Exercise.PULL -> listOf(UP, DOWN)
+            Exercise.WIDER -> listOf(FIRST, SECOND)
             else -> null
         }
     }
@@ -354,6 +378,67 @@ data class MissingQuestion(val tonic: Int, val steps: List<Int>, override val an
     val choices get() = Degree.entries - Degree.ONE
     fun without(degree: Degree) = (steps - degree.step).let { left -> melody(left.map { tonic + scale(it) }, 0.5, left) }
     override val sound get() = cadence(tonic).then(without(answer), PAUSE_AFTER_CADENCE)
+}
+
+/** Due intervalli nella stessa direzione, da due note di partenza diverse. */
+data class WiderQuestion(val starts: List<Int>, val intervals: List<Interval>, val up: Boolean) : OptionQuestion {
+    override val exercise get() = Exercise.WIDER
+    override val answer get() = if (intervals[0].semitones > intervals[1].semitones) Option.FIRST else Option.SECOND
+    val notes get() = starts.zip(intervals).flatMap { (start, interval) -> listOf(start, start + if (up) interval.semitones else -interval.semitones) }
+
+    /** Il cue del secondo intervallo continua dopo quello del primo. */
+    fun play(i: Int, start: Int = starts[i]) = pair(start, intervals[i], up, cues = listOf(i * 2, i * 2 + 1))
+    override val sound get() = play(0).then(play(1), 0.7)
+}
+
+/** Si risponde con il nome dell'intervallo tra due note. */
+sealed interface IntervalQuestion : Question {
+    override val answer: Interval
+    val choices: List<Interval>
+}
+
+/** Due note senza tonalità, in fila oppure insieme. */
+data class IsolatedIntervalQuestion(
+    override val exercise: Exercise,
+    val first: Int,
+    override val answer: Interval,
+    val up: Boolean,
+    override val choices: List<Interval>,
+) : IntervalQuestion {
+    val together get() = exercise == Exercise.INTERVALS_TOGETHER
+    val notes get() = play(answer).events.map { it.midi }
+
+    /** Un intervallo a partire dalla stessa nota della domanda. */
+    fun play(interval: Interval, cues: List<Int?> = listOf(0, 1)) = pair(first, interval, up, together, cues)
+
+    /** Le due note insieme e poi una alla volta. */
+    fun split(interval: Interval, cues: List<Int?> = listOf(0, 1)) = play(interval, cues).then(pair(first, interval, up, cues = cues), 0.3)
+    override val sound get() = play(answer)
+    override val aidedSound get() = if (together) split(answer) else sound
+}
+
+/** Due note della scala, dopo la cadenza. [from] e [to] sono gradini da 0 a 7. */
+data class KeyIntervalQuestion(val tonic: Int, val from: Int, val to: Int, override val choices: List<Interval>) : IntervalQuestion {
+    override val exercise get() = Exercise.INTERVALS_IN_KEY
+    override val answer get() = Interval.of(scale(to) - scale(from))
+    override val sound
+        get() = cadence(tonic).then(melody(listOf(from, to).map { tonic + scale(it) }, cues = listOf(from, to)), PAUSE_AFTER_CADENCE)
+}
+
+/** Tre coppie con la stessa prima nota. [answer] è la posizione di quella che contiene [target]. */
+data class FindIntervalQuestion(
+    val first: Int,
+    val up: Boolean,
+    val candidates: List<Interval>,
+    override val answer: Int,
+    /** Da dove si sente l'intervallo chiesto, come aiuto. */
+    val referenceStart: Int,
+) : Question {
+    override val exercise get() = Exercise.FIND_INTERVAL
+    val target get() = candidates[answer]
+    val reference get() = pair(referenceStart, target, up, cues = listOf(null, null))
+    fun candidate(i: Int) = pair(first, candidates[i], up, cues = listOf(i, i))
+    override val sound get() = candidates.indices.map(::candidate).reduce { all, next -> all.then(next, 0.5) }
 }
 
 /** I tocchi come clic, per riascoltarsi. */

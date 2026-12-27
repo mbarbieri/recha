@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -71,7 +72,11 @@ import app.recia.exercise.DirectionQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
 import app.recia.exercise.FindHomeQuestion
+import app.recia.exercise.FindIntervalQuestion
 import app.recia.exercise.HomeOrNotQuestion
+import app.recia.exercise.IntervalQuestion
+import app.recia.exercise.IsolatedIntervalQuestion
+import app.recia.exercise.KeyIntervalQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MemoryQuestion
 import app.recia.exercise.MissingQuestion
@@ -89,6 +94,7 @@ import app.recia.exercise.SingQuestion
 import app.recia.exercise.StepQuestion
 import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
+import app.recia.exercise.WiderQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Asking
 import app.recia.lesson.Examples
@@ -98,6 +104,7 @@ import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
+import app.recia.music.Interval
 
 private val names get() = DegreeNames.current
 
@@ -151,6 +158,8 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is TapRhythmQuestion -> TapRhythmContent(content, question, playing, model)
                         is ChangedQuestion -> ChangedContent(content, question, playing, model)
                         is MissingQuestion -> MissingContent(content, question, playing, model)
+                        is IntervalQuestion -> IntervalContent(content, question, playing, model)
+                        is FindIntervalQuestion -> FindIntervalContent(content, question, playing, model)
                     }
                 }
                 if (content is Asking && content.aidAvailable && !content.aidVisible && content.feedback == null) {
@@ -245,6 +254,12 @@ private val Exercise.explanation
         -> ""
         Exercise.PULL -> "Alcune note non sono di riposo e tendono verso quella accanto. Dopo ogni nota senti dove si ferma."
         Exercise.CHANGED -> "Senti due volte la stessa melodia, ma la seconda volta una nota è diversa. Conta in che punto si trova."
+        Exercise.WIDER -> "Un intervallo è la distanza tra due note. Più le note sono lontane, più l’intervallo è ampio."
+        Exercise.INTERVALS_UP -> "Ogni intervallo ha un nome. Una canzone che contiene quel salto aiuta a ricordarlo."
+        Exercise.INTERVALS_DOWN -> "Gli stessi intervalli, ma dalla nota alta a quella bassa. In discesa cambiano anche le canzoni."
+        Exercise.INTERVALS_IN_KEY -> "Il nome dice quanti gradini si contano, compresi i due estremi: dall’1 al 5 è una quinta."
+        Exercise.FIND_INTERVAL -> "Senti tre coppie che partono dalla stessa nota. Una sola contiene l’intervallo che cerchi: ripassa come suonano."
+        Exercise.INTERVALS_TOGETHER -> "Le due note suonano insieme. Dopo ogni coppia le senti anche una alla volta."
         Exercise.STEP -> "Un passo porta al gradino accanto della scala. Un salto ne scavalca almeno uno."
         Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM ->
             "Quattro clic danno il tempo, poi arrivano le note. Una semiminima dura un battito; due crome si dividono un battito."
@@ -289,6 +304,7 @@ private val Exercise.wording
         Exercise.HOME_OR_NOT -> Wording("L’ultima nota è casa?", "Tonalità e nota")
         Exercise.STEP -> Wording("Tra le due note c’è un passo o un salto?", "Tonalità e due note")
         Exercise.PULL -> Wording("L’ultima nota vuole salire o scendere?", "Tonalità e nota")
+        Exercise.WIDER -> Wording("Quale intervallo è più ampio?", "Ascolta i due intervalli")
         else -> Wording(title, "Ascolta")
     }
 
@@ -304,6 +320,7 @@ private val Option.icon
         Option.SUSPENDED, Option.NOT_HOME -> Icons.away
         Option.STEP -> Icons.step
         Option.LEAP -> Icons.leap
+        Option.FIRST, Option.SECOND -> Icons.interval
     }
 
 @Composable
@@ -351,6 +368,7 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
         }
         is BeatQuestion -> if (!answered) Pulse(playing, 64.dp, Modifier.padding(top = 18.dp))
         is ResolvedQuestion -> if (!answered) AidText("Dopo la melodia senti la nota di casa: è la stessa su cui si era fermata?")
+        is WiderQuestion -> NoteDrawing(question.notes, answered, playing, split = 2)
         is StepQuestion -> NoteDrawing(listOf(question.note(question.first), question.note(question.second)), answered, playing)
         is PullQuestion -> if (!answered) AidText("Dopo la nota senti il passo che la porta a fermarsi: va in su o in giù?")
         is HomeOrNotQuestion -> if (!answered) AidText("Dopo la nota senti la strada fino a casa. Se era già casa, si ripete soltanto.")
@@ -587,8 +605,14 @@ private fun FindHomeContent(asking: Asking, question: FindHomeQuestion, playing:
         else "Dopo la melodia le tre note si accendono una alla volta.",
         style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
+    ThreeChoices(listOf("Prima", "Seconda", "Terza"), asking, playing, Icons.home, model)
+}
+
+/** Tre suoni in fila, da scegliere per posizione. Si accende quello che suona; dopo la risposta quello giusto mostra [rightIcon]. */
+@Composable
+private fun ThreeChoices(labels: List<String>, asking: Asking, playing: Playing?, rightIcon: ImageVector, model: AppViewModel) {
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("Prima", "Seconda", "Terza").forEachIndexed { i, label ->
+        labels.forEachIndexed { i, label ->
             val corner = RoundedCornerShape(22.dp)
             val lit = playing?.cue == i
             Column(
@@ -603,8 +627,8 @@ private fun FindHomeContent(asking: Asking, question: FindHomeQuestion, playing:
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {
-                val home = asking.feedback != null && i == question.answer
-                Icon(if (home) Icons.home else Icons.note, null, Modifier.size(32.dp), tint = if (lit) Palette.ink else Palette.blue)
+                val right = asking.feedback != null && i == asking.question.answer
+                Icon(if (right) rightIcon else Icons.note, null, Modifier.size(32.dp), tint = if (lit) Palette.ink else Palette.blue)
                 Text(label, style = display(17.sp), textAlign = TextAlign.Center, maxLines = 1)
             }
         }
@@ -783,6 +807,89 @@ private fun ChangedContent(asking: Asking, question: ChangedQuestion, playing: P
         NoteDrawing(question.notes, true, playing, split = question.first.size)
     } else if (asking.aidVisible) {
         VersionButtons(model)
+    }
+}
+
+@Composable
+private fun IntervalContent(asking: Asking, question: IntervalQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    Title("Che intervallo è?")
+    Listen(
+        when (question) {
+            is KeyIntervalQuestion -> "Tonalità e due note"
+            is IsolatedIntervalQuestion -> if (question.together) "Ascolta le note insieme" else "Ascolta le due note"
+        },
+        playing, model,
+    )
+    if (question is KeyIntervalQuestion && (answered || asking.aidVisible)) {
+        Stairs(Degree.entries, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
+    }
+    IntervalChoices(question.choices, asking, model)
+    if (question is IsolatedIntervalQuestion) {
+        if (answered) {
+            NoteDrawing(question.notes, true, playing, connected = !question.together)
+        } else if (asking.aidVisible && question.together) {
+            AidText("Dopo le due note insieme le senti anche una alla volta.")
+        } else if (asking.aidVisible) {
+            AidText("Confronta con gli intervalli che conosci, dalla stessa nota:")
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                question.choices.forEach { interval ->
+                    SecondaryButton(
+                        "${interval.label}: ${interval.hint(question.up)}", { model.playReference(interval) }, Modifier.fillMaxWidth(), Icons.sound,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** I nomi degli intervalli, tre per riga: un tocco basta. */
+@Composable
+private fun IntervalChoices(choices: List<Interval>, asking: Asking, model: AppViewModel) {
+    Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { interval ->
+                    val corner = RoundedCornerShape(22.dp)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 76.dp)
+                            .clip(corner)
+                            .background(if (interval == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                            .border(3.dp, optionBorder(interval, asking, Palette.line), corner)
+                            .selectable(interval == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(interval) }
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        // «Terza» grande e «minore» sotto: il numero si legge prima.
+                        val words = interval.label.split(" ")
+                        Text(words.first(), style = display(18.sp), maxLines = 1)
+                        if (words.size > 1) Text(words.last(), style = body(14.sp, Palette.muted, FontWeight.SemiBold), maxLines = 1)
+                    }
+                }
+                repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FindIntervalContent(asking: Asking, question: FindIntervalQuestion, playing: Playing?, model: AppViewModel) {
+    val direction = if (question.up) "in salita" else "in discesa"
+    Title("Quale coppia è ${question.target.indefinite} $direction?")
+    Listen("Ascolta le tre coppie", playing, model)
+    Text(
+        "Partono tutte dalla stessa nota e si accendono una alla volta.",
+        style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
+    )
+    ThreeChoices(List(3) { "Coppia ${it + 1}" }, asking, playing, Icons.check, model)
+    if (asking.aidVisible && asking.feedback == null) {
+        SecondaryButton(
+            "Riascolta ${question.target.definite}, da un’altra nota", { model.playReference(question.target) },
+            Modifier.fillMaxWidth().padding(top = 14.dp), Icons.sound,
+        )
     }
 }
 

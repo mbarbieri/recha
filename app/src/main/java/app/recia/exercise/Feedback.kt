@@ -3,10 +3,12 @@ package app.recia.exercise
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
+import app.recia.music.Interval
 import app.recia.music.Rhythm
 import app.recia.music.Score
 import app.recia.music.melody
 import app.recia.music.onsets
+import app.recia.music.scale
 import app.recia.music.walk
 import app.recia.music.walkHome
 import kotlin.math.abs
@@ -49,6 +51,10 @@ fun Question.check(given: Any): Feedback = when (this) {
     is PullQuestion -> checkPull(given)
     is ChangedQuestion -> checkChanged(given as Int)
     is MissingQuestion -> checkMissing(given as Degree)
+    is WiderQuestion -> checkWider(given)
+    is IsolatedIntervalQuestion -> checkInterval(given as Interval)
+    is KeyIntervalQuestion -> checkInterval(given as Interval)
+    is FindIntervalQuestion -> checkFindInterval(given as Int)
 }
 
 private const val RIGHT = "Giusto!"
@@ -412,6 +418,62 @@ private fun MissingQuestion.checkMissing(given: Degree): Feedback {
     return Feedback(
         false, "Mancava ${names.withArticle(answer)}", "$text Senti dove la scala salta un gradino.",
         without(given), without(answer), "Senza ${names.withArticle(given)}", "Senza ${names.withArticle(answer)}",
+    )
+}
+
+private fun WiderQuestion.checkWider(given: Any): Feedback {
+    val text = "Il primo è ${intervals[0].indefinite}, il secondo ${intervals[1].indefinite}."
+    if (given == answer) return Feedback(true, RIGHT, text)
+    // Dalla stessa nota si sente subito quale arriva più lontano.
+    val (mine, right) = if (answer == Option.FIRST) 1 to 0 else 0 to 1
+    return Feedback(
+        false, "Era più ampio ${answer.label.lowercase()}", "$text Ascoltali dalla stessa nota.",
+        play(mine, starts[0]), play(right, starts[0]), Option.of(exercise)!![mine].label, answer.label,
+    )
+}
+
+/** «È la distanza dall’1 al 5.» In discesa i due gradi si scambiano. */
+private fun Interval.inScale(up: Boolean): String {
+    if (this == Interval.OCTAVE) return "È la distanza da una casa all’altra."
+    val high = if (to.step < from.step) " in alto" else ""
+    return if (up) "È la distanza ${names.from(from)} ${names.to(to)}$high." else "È la distanza ${names.from(to)}$high ${names.to(from)}."
+}
+
+private fun IsolatedIntervalQuestion.checkInterval(given: Interval): Feedback {
+    if (given == answer) return Feedback(true, "Giusto, è ${answer.indefinite}!", answer.inScale(up))
+    // La nota data non è nel disegno: lì si accende solo la prima.
+    val mine = listOf(0, null)
+    return Feedback(
+        false, "Era ${answer.indefinite}", "È ${answer.compare(given)}. ${answer.inScale(up)}",
+        if (together) split(given, mine) else play(given, mine), if (together) split(answer) else play(answer), given.label, answer.label,
+    )
+}
+
+private val NUMBERS = listOf("due", "tre", "quattro", "cinque", "sei", "sette", "otto")
+private val FAMILIES = listOf("una seconda", "una terza", "una quarta", "una quinta", "una sesta", "una settima", "un’ottava")
+
+private fun KeyIntervalQuestion.checkInterval(given: Interval): Feedback {
+    fun high(step: Int) = if (step == 7) " in alto" else ""
+    val number = abs(to - from) + 1
+    val count = "${names.from(Degree.at(from)).cap()}${high(from)} ${names.to(Degree.at(to))}${high(to)} si contano ${NUMBERS[number - 2]} gradini"
+    if (given == answer) return Feedback(true, "Giusto, è ${answer.indefinite}!", "$count.")
+    // Se il numero è giusto resta da sentire se è maggiore o minore.
+    val quality = if (given.number == number) " È ${answer.compare(given)}." else ""
+    val first = tonic + scale(from)
+    val second = first + if (to > from) given.semitones else -given.semitones
+    return Feedback(
+        false, "Era ${answer.indefinite}", "$count, compresi i due estremi: è ${FAMILIES[number - 2]}.$quality",
+        melody(listOf(first, second), cues = listOf(from, null)), walk(tonic, from, to), given.label, "${answer.label}, a passi",
+    )
+}
+
+private fun FindIntervalQuestion.checkFindInterval(given: Int): Feedback {
+    if (given == answer) return Feedback(true, RIGHT, target.inScale(up))
+    val chosen = candidates[given]
+    return Feedback(
+        // «La seconda» e «la terza» sono anche nomi di intervalli: le coppie si chiamano per numero.
+        false, "Era la coppia ${answer + 1}", "La coppia ${given + 1} era ${chosen.indefinite}, ${chosen.compare(target)}.",
+        candidate(given), candidate(answer), "Coppia ${given + 1}", "Coppia ${answer + 1}",
     )
 }
 

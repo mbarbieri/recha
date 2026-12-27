@@ -17,6 +17,9 @@ import app.recia.audio.Player
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
+import app.recia.exercise.FindIntervalQuestion
+import app.recia.exercise.IsolatedIntervalQuestion
+import app.recia.exercise.KeyIntervalQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MissingQuestion
 import app.recia.exercise.NumberQuestion
@@ -35,10 +38,12 @@ import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
+import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Score
 import app.recia.music.cadence
 import app.recia.music.melody
+import app.recia.music.pair
 import app.recia.music.phrase
 import app.recia.music.scale
 import app.recia.music.tonalMelody
@@ -157,7 +162,9 @@ class AppViewModel(
     private var right = 0
     private var keysHeard = mutableSetOf<Int>()
     private var degreesHeard = mutableSetOf<Degree>()
-    private var confusions = mutableListOf<Set<Degree>>()
+
+    /** Coppie di risposte scambiate tra loro, già pronte da leggere: «il 3 e il 5». */
+    private var confusions = mutableListOf<String>()
     private var changes = mutableListOf<Pair<Exercise, LevelChange>>()
 
     private fun plan() = LessonPlan(progress.skills(), progress.today(), progress.skipsTapping)
@@ -340,6 +347,12 @@ class AppViewModel(
                     ),
                 )
             }
+            exercise.listensAtEveryLevel -> intervalExamples(exercise)
+            exercise == Exercise.WIDER -> {
+                val first = factory.nextTonic(2)
+                val sizes = listOf("Stretto" to Interval.MAJOR_SECOND, "Più ampio" to Interval.FIFTH, "Molto ampio" to Interval.OCTAVE)
+                Examples(exercise, sizes.map { (name, interval) -> name to pair(first, interval, up = true) })
+            }
             options != null -> Examples(exercise, options.map { example(it.label, it) })
             exercise == Exercise.SHAPE -> Examples(exercise, Shape.entries.map { example(it.label, it) })
             exercise == Exercise.TAP -> {
@@ -353,6 +366,48 @@ class AppViewModel(
                 Examples(exercise, listOf("Una melodia" to phrase(steps.map { tonic + scale(it) }), "La sua casa" to home))
             }
         }
+    }
+
+    /** Gli intervalli del gradino, ognuno con la sua canzone se si sentono due note in fila. */
+    private fun intervalExamples(exercise: Exercise): Examples {
+        val intervals = QuestionFactory.intervals(exercise, level(exercise))
+        val up = exercise != Exercise.INTERVALS_DOWN
+        // Tutti dalla stessa nota, così cambia solo l'ampiezza.
+        val tonic = factory.nextTonic(2)
+        return Examples(
+            exercise,
+            intervals.mapIndexed { i, interval ->
+                when (exercise) {
+                    Exercise.INTERVALS_TOGETHER ->
+                        interval.label to pair(tonic, interval, up, together = true).then(pair(tonic, interval, up), 0.3)
+                    Exercise.INTERVALS_IN_KEY -> {
+                        val steps = listOf(interval.from.step, interval.from.step + interval.number - 1)
+                        val notes = melody(steps.map { tonic + scale(it) })
+                        val high = if (steps.last() == 7) " in alto" else ""
+                        "${interval.label}: ${DegreeNames.current.from(interval.from)} ${DegreeNames.current.to(interval.to)}$high" to
+                            if (i == 0) cadence(tonic).then(notes, 0.4) else notes
+                    }
+                    // Qui le canzoni sono già sparite.
+                    Exercise.FIND_INTERVAL -> interval.label to pair(tonic, interval, up)
+                    else -> "${interval.label}: ${interval.hint(up)}" to reference(if (up) tonic else tonic + 12, interval, up)
+                }
+            },
+        )
+    }
+
+    private fun reference(first: Int, interval: Interval, up: Boolean): Score {
+        val notes = pair(first, interval, up)
+        return interval.song(up)?.let { notes.then(it.score(first), 0.4) } ?: notes
+    }
+
+    /** Aiuto degli intervalli: quello scelto dalla stessa nota della domanda, seguito dalla sua canzone. */
+    fun playReference(interval: Interval) {
+        val score = when (val question = asking?.question) {
+            is IsolatedIntervalQuestion -> reference(question.first, interval, question.up)
+            is FindIntervalQuestion -> question.reference
+            else -> return
+        }
+        player.play(Clip.SINGLE to score.withCue(null))
     }
 
     private val lesson get() = screen as? LessonScreen
@@ -421,6 +476,7 @@ class AppViewModel(
             is Asking -> when (val question = content.question) {
                 is NumberQuestion -> question.home
                 is MissingQuestion -> question.tonic
+                is KeyIntervalQuestion -> question.tonic
                 else -> return
             }
             else -> return
@@ -560,7 +616,12 @@ class AppViewModel(
                 degreesHeard += question.answer
             }
         } else {
-            if (question is NumberQuestion) confusions += setOf(question.answer, asking.selection as Degree)
+            when (val given = asking.selection) {
+                is Degree -> if (question is NumberQuestion) {
+                    confusions += listOf(question.answer, given).sorted().joinToString(" e ", transform = DegreeNames.current::withArticle)
+                }
+                is Interval -> confusions += listOf(question.answer as Interval, given).sorted().joinToString(" e ") { it.definite }
+            }
             mistakes += question.exercise
             // La sfida è di cinque domande diverse: gli errori tornano nelle lezioni.
             if (mode != CHALLENGE && mode != TEST) steps = LessonPlan.requeue(steps, index, question.exercise, question.answer)
@@ -621,8 +682,7 @@ class AppViewModel(
         val names = DegreeNames.current
         val notes = buildList {
             confusions.groupingBy { it }.eachCount().maxByOrNull { it.value }?.let { (pair, times) ->
-                val (a, b) = pair.sorted()
-                add("Hai scambiato ${names.withArticle(a)} e ${names.withArticle(b)}" + if (times == 1) " una volta" else ": $times volte")
+                add("Hai scambiato $pair" + if (times == 1) " una volta" else ": $times volte")
             }
             lastChanges.forEach { (exercise, change) ->
                 val level = exercise.levels[progress.level(exercise) - 1].lowercase()
