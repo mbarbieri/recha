@@ -233,8 +233,8 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
         get() = store.getBoolean("chitarra", false)
         set(value) = store.edit { putBoolean("chitarra", value) }
 
-    /** L'esercizio al centro dell'ultima lezione era di blues: la prossima tocca agli otto livelli. */
-    var lastWasBlues: Boolean
+    /** L'esercizio al centro dell'ultima lezione era del percorso chitarra: la prossima tocca agli otto livelli. */
+    var lastWasGuitar: Boolean
         get() = store.getBoolean("ultima_blues", false)
         set(value) = store.edit { putBoolean("ultima_blues", value) }
 

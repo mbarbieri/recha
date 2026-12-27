@@ -32,6 +32,7 @@ import app.recia.exercise.Exercise
 import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.FindIntervalQuestion
 import app.recia.exercise.FindNoteQuestion
+import app.recia.exercise.GuitarModeQuestion
 import app.recia.exercise.IntervalQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
 import app.recia.exercise.LickQuestion
@@ -153,7 +154,8 @@ class AppTest {
         is BluesChordQuestion -> question.choices.first { it != question.answer }
         is TwelveBarQuestion -> question.answer % (if (question.rows) 3 else 12) + 1
         is FindNoteQuestion -> (question.marked ?: question.board.positions(BluesNote.entries)).first { question.board.note(it) != question.answer }
-        is LickQuestion -> question.positions.dropLast(1) + question.marked.first { it != question.positions.last() }
+        is GuitarModeQuestion -> question.choices.first { it != question.answer }
+        is LickQuestion -> question.positions.dropLast(1) + question.marked.first { it.midi != question.positions.last().midi }
     }
 
     private fun right(asking: Asking): Any = when (val question = asking.question) {
@@ -291,23 +293,27 @@ class AppTest {
     @Test fun percorsoChitarra() {
         progress.markWelcomed()
         compose.setContent { ReciaTheme { ReciaApp(model) } }
-        // Prima del livello 6 gli esercizi si provano, ma il blues non entra nelle lezioni.
+        // Prima del livello 6 gli esercizi si provano, ma la chitarra non entra nelle lezioni.
         model.show(Tab.PATH)
-        compose.onNodeWithText("Blues nelle lezioni").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Chitarra nelle lezioni").performScrollTo().assertIsNotEnabled()
         shot("chitarra_chiusa")
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
         model.show(Tab.PATH)
-        compose.onNodeWithText("Blues nelle lezioni").performScrollTo().performClick()
+        compose.onNodeWithText("Chitarra nelle lezioni").performScrollTo().performClick()
         assertTrue(progress.guitar)
-        compose.onNodeWithText("Tappa 1: il giro").performScrollTo()
+        compose.onNodeWithText("Tappa 1: blues, il giro").performScrollTo()
         shot("chitarra_accesa")
         compose.onNodeWithText("Trova la nota").performScrollTo()
         shot("chitarra_accesa_2")
+        compose.onNodeWithText("Che modo è?").performScrollTo()
+        shot("chitarra_accesa_modi")
+        compose.onNodeWithText("Tutti i modi").performScrollTo()
+        shot("chitarra_accesa_modi_2")
         // Le lezioni si alternano.
         val tracks = List(4) {
             model.goHome()
             model.startLesson()
-            val exercise = (model.screen as LessonScreen).let { _ -> progress.lastWasBlues }
+            val exercise = (model.screen as LessonScreen).let { _ -> progress.lastWasGuitar }
             while (model.screen is LessonScreen) {
                 val content = (model.screen as LessonScreen).content
                 if (content is Asking) { answer(right(content)); passTime(5_000) } else model.next()
@@ -362,7 +368,7 @@ class AppTest {
             val content = (model.screen as LessonScreen).content
             if (content is Asking) {
                 asked += content.question.exercise
-                if (content.question.exercise in Exercise.blues) {
+                if (content.question.exercise in Exercise.guitar) {
                     val question = player.played.last { it.first == Clip.QUESTION }.second
                     assertTrue(question.events.all { it.instrument == Instrument.ELECTRIC_GUITAR })
                 }
@@ -370,7 +376,7 @@ class AppTest {
             } else model.next()
         }
         assertEquals(12, asked.size)
-        assertEquals(4, asked.count { it in Exercise.blues })
+        assertEquals(4, asked.count { it in Exercise.guitar })
         shot("quotidiana_con_blues_fine")
         model.goHome()
         model.show(Tab.PROGRESS)

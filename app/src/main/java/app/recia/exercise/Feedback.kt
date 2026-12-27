@@ -6,6 +6,7 @@ import app.recia.music.Chromatic
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
+import app.recia.music.GuitarMode
 import app.recia.music.Harmony
 import app.recia.music.Interval
 import app.recia.music.Mode
@@ -84,6 +85,7 @@ fun Question.check(given: Any): Feedback = when (this) {
     is BlueNoteQuestion -> checkBlueNote(given)
     is PentatonicQuestion -> checkPentatonic(given)
     is BendingQuestion -> checkBending(given)
+    is GuitarModeQuestion -> checkGuitarMode(given as GuitarMode)
     is LickQuestion -> checkLick((given as List<*>).filterIsInstance<Position>())
 }
 

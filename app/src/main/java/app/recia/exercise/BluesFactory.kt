@@ -8,10 +8,11 @@ import kotlin.random.Random
 
 /** Genera le domande del percorso chitarra. */
 internal class BluesFactory(private val random: Random) {
-    private val optionBags = Exercise.blues.associateWith { exercise -> Bag(random) { Option.of(exercise).orEmpty() } }
+    private val optionBags = Exercise.guitar.associateWith { exercise -> Bag(random) { Option.of(exercise).orEmpty() } }
     private val bags = mutableMapOf<List<Any>, Bag<Any>>()
     private var board: Fretboard? = null
     private var questionsOnBoard = 0
+    private val modes = ModeFactory(random, ::nextBoard)
     private var lastLick: List<Int>? = null
     private var lastRiff: List<RiffNote>? = null
 
@@ -26,7 +27,7 @@ internal class BluesFactory(private val random: Random) {
             Exercise.PENTATONIC -> pentatonic(level, option())
             Exercise.BENDING -> bending(level, option())
             Exercise.LICK -> lick(level, (forced as? List<*>)?.filterIsInstance<Int>())
-            else -> error("$exercise non è del percorso chitarra")
+            else -> modes.question(exercise, level, forced)
         }
     }
 

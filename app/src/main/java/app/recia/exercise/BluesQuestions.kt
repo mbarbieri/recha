@@ -8,6 +8,7 @@ import app.recia.music.Score
 import app.recia.music.barsOf
 import app.recia.music.bent
 import app.recia.music.bluesCadence
+import app.recia.music.overGround
 import app.recia.music.picked
 import app.recia.music.shuffleBar
 import app.recia.music.shuffleChord
@@ -69,15 +70,21 @@ data class TwelveBarQuestion(val tonic: Int, val rows: Boolean, val from: Int, o
 /** Quanto aiuta la tastiera. L'1 si vede sempre. */
 enum class BoardHelp { NUMBERS, DOTS, EMPTY }
 
-/** I7–IV7–V7–I7, poi una nota da trovare sulla tastiera. Il grado vale in ogni ottava; [target] è dove suonava. */
+/** Che cosa fa sentire dov'è casa: nel blues la cadenza, nei modi la scala sopra la nota di fondo. */
+private fun introduced(board: Fretboard, melody: Score): Score {
+    val mode = board.mode ?: return bluesCadence(board.tonic).then(melody, PAUSE_AFTER_CADENCE)
+    return overGround(board.tonic, picked((0..7).map { board.tonic + 12 + mode.semitones(it) }, 0.32, last = 0.6).then(melody, 0.5))
+}
+
+/** Una nota da trovare sulla tastiera, nel blues o in un modo. Il grado vale in ogni ottava; [target] è dove suonava. */
 data class FindNoteQuestion(val board: Fretboard, val target: Position, val choices: List<BluesNote>, val help: BoardHelp, val strings: Int) : Question {
-    override val exercise get() = Exercise.FIND_NOTE
+    override val exercise get() = if (board.mode == null) Exercise.FIND_NOTE else Exercise.MODE_NOTE
     override val answer get() = board.note(target)
 
     /** I punti segnati, gli unici da toccare. Null se la tastiera è vuota. */
     val marked get() = if (help == BoardHelp.EMPTY) null else board.positions(choices, strings)
     fun walk(from: Position) = board.walkHome(from).let { way -> picked(way.map { it.midi }, cues = way.map { it.cue }) }
-    override val sound get() = bluesCadence(board.tonic).then(picked(listOf(target.midi)), PAUSE_AFTER_CADENCE)
+    override val sound get() = introduced(board, picked(listOf(target.midi), last = if (board.mode == null) 1.1 else 1.6))
 }
 
 /** Una nota di una frase: semitoni sopra la casa di mezzo e durata, in ottavi. */
@@ -157,7 +164,7 @@ data class BendingQuestion(
 
 /** Un lick da ripetere sulla tastiera. [answer] sono semitoni sopra la casa grave: conta l'altezza esatta. La prima nota è data. */
 data class LickQuestion(val board: Fretboard, override val answer: List<Int>, val help: BoardHelp, val scale: List<BluesNote>) : TileQuestion {
-    override val exercise get() = Exercise.LICK
+    override val exercise get() = if (board.mode == null) Exercise.LICK else Exercise.MODE_PHRASE
     val positions get() = answer.map(board::at)
     override val given get() = positions.take(1)
 
@@ -165,5 +172,5 @@ data class LickQuestion(val board: Fretboard, override val answer: List<Int>, va
     val marked get() = board.positions(scale, 4)
     override fun tile(tile: Any) = (tile as Position).let { picked(listOf(it.midi), cues = listOf(it.cue)) }
     fun play(positions: List<Position>) = picked(positions.map { it.midi }, 0.5, positions.map { it.cue })
-    override val sound get() = bluesCadence(board.tonic).then(play(positions).withCue(null), PAUSE_AFTER_CADENCE)
+    override val sound get() = introduced(board, play(positions).withCue(null))
 }

@@ -31,7 +31,7 @@ import kotlin.math.abs
  * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli, 6 = Accordi, 7 = Minore e colori,
  * 8 = Musica reale.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
- * Il percorso [Track.BLUES] è facoltativo e ha due tappe: 9 = Il giro, 10 = Le note.
+ * Il percorso [Track.GUITAR] è facoltativo e ha quattro tappe: 9 = Il giro, 10 = Le note, 11 = Dorico e misolidio, 12 = Frigio, lidio e locrio.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -92,14 +92,20 @@ enum class Exercise(
     NEW_KEY(8, "Dove va casa?", listOf("Sul 4 o sul 5", "Sul 4, sul 5 o sul 6", "Dal 2 al 6")),
     CHANGED_BAR(8, "Quale battuta cambia?", listOf("Due battute", "Tre battute", "Quattro battute")),
     TRANSCRIBE(8, "Trascrivi il frammento", listOf("Cinque o sei note", "Sette o otto note", "Con l’accompagnamento")),
-    BLUES_SEVENTH(9, "Maggiore o settima?", listOf("Una nota alla volta", "Tutte insieme", "Dentro un ritmo shuffle"), track = Track.BLUES),
-    BLUES_CHORDS(9, "Quale accordo del blues?", listOf("I7 o IV7", "I7, IV7 o V7", "Dentro un ritmo shuffle"), track = Track.BLUES),
-    TWELVE_BARS(9, "A che punto sei?", listOf("Quale riga", "Partenza segnata", "Dall’inizio"), track = Track.BLUES),
-    FIND_NOTE(10, "Trova la nota", listOf("1, ♭3 o 4", "4, 5 o ♭7", "Tutte e cinque, senza numeri", "Tastiera vuota"), track = Track.BLUES),
-    BLUE_NOTE(10, "C’è la blue note?", listOf("Tenuta a lungo", "Di passaggio", "Frase di sei note"), track = Track.BLUES),
-    PENTATONIC(10, "Quale pentatonica?", listOf("La scala in fila", "Frase di sei note", "Frase di quattro note"), track = Track.BLUES),
-    BENDING(10, "Quanto sale il bending?", listOf("Si sente l’arrivo", "Solo il bending", "Dentro un lick"), track = Track.BLUES),
-    LICK(10, "Ripeti il lick", listOf("Tre note", "Quattro note", "Cinque note con il ♭5"), track = Track.BLUES),
+    BLUES_SEVENTH(9, "Maggiore o settima?", listOf("Una nota alla volta", "Tutte insieme", "Dentro un ritmo shuffle"), track = Track.GUITAR),
+    BLUES_CHORDS(9, "Quale accordo del blues?", listOf("I7 o IV7", "I7, IV7 o V7", "Dentro un ritmo shuffle"), track = Track.GUITAR),
+    TWELVE_BARS(9, "A che punto sei?", listOf("Quale riga", "Partenza segnata", "Dall’inizio"), track = Track.GUITAR),
+    FIND_NOTE(10, "Trova la nota", listOf("1, ♭3 o 4", "4, 5 o ♭7", "Tutte e cinque, senza numeri", "Tastiera vuota"), track = Track.GUITAR),
+    BLUE_NOTE(10, "C’è la blue note?", listOf("Tenuta a lungo", "Di passaggio", "Frase di sei note"), track = Track.GUITAR),
+    PENTATONIC(10, "Quale pentatonica?", listOf("La scala in fila", "Frase di sei note", "Frase di quattro note"), track = Track.GUITAR),
+    BENDING(10, "Quanto sale il bending?", listOf("Si sente l’arrivo", "Solo il bending", "Dentro un lick"), track = Track.GUITAR),
+    LICK(10, "Ripeti il lick", listOf("Tre note", "Quattro note", "Cinque note con il ♭5"), track = Track.GUITAR),
+    MODE_COLOR(11, "La nota che cambia", listOf("6 o ♭6", "7 o ♭7", "Dentro una frase"), track = Track.GUITAR),
+    MODES(11, "Che modo è?", listOf("Dorico o misolidio", "Anche maggiore e minore", "Una frase"), track = Track.GUITAR),
+    MODE_NOTE(11, "Trova la nota del modo", listOf("Nel dorico", "Nel misolidio", "Tutti e due, senza numeri", "Tastiera vuota"), track = Track.GUITAR),
+    MORE_COLORS(12, "Altre note che cambiano", listOf("2 o ♭2", "4 o ♯4", "5 o ♭5", "Dentro una frase"), track = Track.GUITAR),
+    ALL_MODES(12, "Tutti i modi", listOf("Frigio o lidio", "Quattro modi", "Anche il locrio", "Tutti e sette (facoltativo)"), required = 3, track = Track.GUITAR),
+    MODE_PHRASE(12, "Ripeti la frase", listOf("Tre note, dorico o misolidio", "Quattro note, frigio o lidio", "Cinque note, tutti i modi"), track = Track.GUITAR),
     ;
 
     /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
@@ -161,6 +167,12 @@ enum class Exercise(
             PENTATONIC -> BLUE_NOTE
             BENDING -> FIND_NOTE
             LICK -> FIND_NOTE
+            MODE_COLOR -> MODES
+            MODES -> MODE_COLOR
+            MODE_NOTE -> MODE_COLOR
+            MORE_COLORS -> ALL_MODES
+            ALL_MODES -> MORE_COLORS
+            MODE_PHRASE -> MODE_NOTE
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -171,21 +183,21 @@ enum class Exercise(
         get() = levels.size > required ||
             this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
 
-    /** A ogni gradino arrivano intervalli nuovi: prima di rispondere si riascoltano tutti. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER
+    /** A ogni gradino arrivano intervalli o modi nuovi: prima di rispondere si riascoltano tutti. */
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || stage > 10
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
         val path = entries.filter { !it.optional && it.track == Track.MAIN }
 
         /** Gli esercizi del percorso chitarra, che ci entrano solo se lo si accende. */
-        val blues = entries.filter { it.track == Track.BLUES }
+        val guitar = entries.filter { it.track == Track.GUITAR }
         val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore", "Intervalli", "Accordi", "Minore e colori", "Musica reale")
     }
 }
 
 /** Il percorso di tutti e quello facoltativo per chi suona la chitarra. */
-enum class Track { MAIN, BLUES }
+enum class Track { MAIN, GUITAR }
 
 /** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
 private val INTERVAL_LEVELS = listOf("Tre intervalli", "Cinque intervalli", "Intervalli stretti", "Intervalli ampi")

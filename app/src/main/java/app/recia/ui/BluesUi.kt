@@ -53,24 +53,24 @@ import app.recia.music.TWELVE_BARS
 private val WRONG = Color(0xFFB23A12)
 
 /**
- * Il colore del grado. Le note abbassate sono metà del grado sotto e metà di quello sopra, come nel livello 8.
+ * Il colore del grado. Le note alterate sono metà del grado sotto e metà di quello sopra, come nel livello 8.
  * Le altre hanno un colore pieno: su Android 8 una sfumatura tra due colori uguali mostra una riga.
  */
-private val BluesNote.brush
-    get() = if (!flat) SolidColor(lower.color) else Brush.horizontalGradient(0f to lower.color, 0.5f to lower.color, 0.5f to upper.color, 1f to upper.color)
+internal val BluesNote.brush
+    get() = if (!altered) SolidColor(lower.color) else Brush.horizontalGradient(0f to lower.color, 0.5f to lower.color, 0.5f to upper.color, 1f to upper.color)
 
 /** Come appare un punto della tastiera. */
-private enum class Mark { NOTHING, DOT, NUMBER, START, RIGHT, WRONG }
+internal enum class Mark { NOTHING, DOT, NUMBER, START, RIGHT, WRONG }
 
 private val STRING_NAMES = listOf("mi sottile", "si", "sol", "re", "la", "mi grave")
 private val STRING_WIDTHS = listOf(1f, 1.5f, 2f, 2.5f, 3.5f, 4f)
 
 /**
- * Quattro tasti per sei corde, con la più sottile in alto come nelle intavolature. Ogni punto è alto almeno 48 dp.
+ * Quattro tasti (cinque per i modi) per sei corde, con la più sottile in alto come nelle intavolature. Ogni punto è alto almeno 48 dp.
  * [active] è il punto che suona, [enabled] dice quali si possono toccare.
  */
 @Composable
-private fun Board(
+internal fun Board(
     board: Fretboard, active: Int?, leftHanded: Boolean, enabled: (Position) -> Boolean, onTap: (Position) -> Unit, mark: (Position) -> Mark,
 ) {
     val frets = board.frets.toList().let { if (leftHanded) it.reversed() else it }
@@ -130,12 +130,13 @@ private fun litPoint(playing: Playing?) = playing?.takeIf { it.clip != Clip.QUES
 
 @Composable
 internal fun GuidedBoardContent(guided: GuidedBoard, playing: Playing?, model: AppViewModel) {
-    Title(if (guided.exercise == Exercise.LICK) "Le note di un lick" else "Ascolta le note sulla tastiera", 30)
+    val mode = guided.board.mode
     val list = guided.notes.map { it.withArticle }
-    val text = if (guided.exercise == Exercise.LICK) {
-        "Un lick è una breve frase. Ne sentirai uno e lo ripeterai qui, una nota alla volta."
-    } else {
-        "Qui ci sono ${list.dropLast(1).joinToString(", ")} e ${list.last()}. L’1 è casa, e il disegno resta uguale anche quando la mano si sposta."
+    Title(if (mode != null) "Il modo ${mode.label.lowercase()}" else if (guided.exercise == Exercise.LICK) "Le note di un lick" else "Ascolta le note sulla tastiera", 30)
+    val text = when {
+        mode != null -> "${mode.description} La nota di fondo è sempre l’1."
+        guided.exercise == Exercise.LICK -> "Un lick è una breve frase. Ne sentirai uno e lo ripeterai qui, una nota alla volta."
+        else -> "Qui ci sono ${list.dropLast(1).joinToString(", ")} e ${list.last()}. L’1 è casa, e il disegno resta uguale anche quando la mano si sposta."
     }
     Text("$text Tocca i punti per sentirli: non devi rispondere.", style = body(17.sp, Palette.muted))
     val marked = guided.board.positions(guided.notes, guided.strings)
@@ -147,10 +148,12 @@ internal fun GuidedBoardContent(guided: GuidedBoard, playing: Playing?, model: A
 internal fun FindNoteContent(asking: Asking, question: FindNoteQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
     val board = question.board
-    val scale = board.positions(BluesNote.MINOR_PENTATONIC)
+    val scale = board.positions(board.scale)
     val marked = question.marked
+    val mode = board.mode
     Title("Dov’è l’ultima nota?")
-    Listen("Tonalità e nota", playing, model)
+    Listen(if (mode == null) "Tonalità e nota" else "Scala e nota", playing, model)
+    if (mode != null) AidText("Modo ${mode.label.lowercase()}: prima senti la scala, poi la nota.")
     Board(board, litPoint(playing), asking.leftHanded, { answered || marked == null || it in marked }, model::touch) { position ->
         when {
             answered && position == question.target -> Mark.RIGHT
@@ -177,15 +180,19 @@ internal fun LickContent(asking: Asking, question: LickQuestion, playing: Playin
     val placed = (asking.selection as? List<*>).orEmpty().filterIsInstance<Position>()
     val right = question.positions
     val shown = if (answered && playing?.clip == Clip.RIGHT) right else placed
-    val firstWrong = if (answered) right.indices.firstOrNull { placed[it] != right[it] } else null
-    Title("Ripeti il lick")
-    Listen("Tonalità e lick", playing, model)
+    // Nei modi la stessa nota sta in due punti: conta l'altezza.
+    fun isRight(i: Int) = placed[i].midi == right[i].midi
+    val firstWrong = if (answered) right.indices.firstOrNull { !isRight(it) } else null
+    val mode = board.mode
+    Title(if (mode == null) "Ripeti il lick" else "Ripeti la frase")
+    Listen(if (mode == null) "Tonalità e lick" else "Scala e frase", playing, model)
+    if (mode != null) AidText("Modo ${mode.label.lowercase()}: prima senti la scala, poi la frase.")
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         right.indices.forEach { i ->
             val note = shown.getOrNull(i)?.let(board::note)
             val corner = RoundedCornerShape(18.dp)
             val edge = when {
-                answered && shown === placed -> if (placed[i] == right[i]) Palette.good else WRONG
+                answered && shown === placed -> if (isRight(i)) Palette.good else WRONG
                 note != null -> Color.Transparent
                 i == placed.size -> Palette.blue
                 else -> Palette.lineStrong

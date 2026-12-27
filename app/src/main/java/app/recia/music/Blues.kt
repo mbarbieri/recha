@@ -2,21 +2,28 @@ package app.recia.music
 
 /**
  * I dodici gradi come si chiamano nel blues. Quelli abbassati stanno tra due gradi della scala maggiore, [lower] e [upper].
- * A differenza di [Chromatic], qui la nota tra il 4 e il 5 si chiama ♭5.
+ * A differenza di [Chromatic], qui la nota tra il 4 e il 5 si chiama ♭5; solo nel modo lidio è il ♯4.
  */
 enum class BluesNote(val lower: Degree, val upper: Degree = lower) {
     ONE(Degree.ONE), FLAT_TWO(Degree.ONE, Degree.TWO), TWO(Degree.TWO), FLAT_THREE(Degree.TWO, Degree.THREE), THREE(Degree.THREE),
     FOUR(Degree.FOUR), FLAT_FIVE(Degree.FOUR, Degree.FIVE), FIVE(Degree.FIVE), FLAT_SIX(Degree.FIVE, Degree.SIX), SIX(Degree.SIX),
-    FLAT_SEVEN(Degree.SIX, Degree.SEVEN), SEVEN(Degree.SEVEN);
+    FLAT_SEVEN(Degree.SIX, Degree.SEVEN), SEVEN(Degree.SEVEN), SHARP_FOUR(Degree.FOUR, Degree.FIVE);
 
-    val flat get() = lower != upper
-    val label get() = (if (flat) "♭" else "") + DegreeNames.current.short(upper)
-    val withArticle get() = if (flat) "il $label" else DegreeNames.current.withArticle(upper)
-    val from get() = if (flat) "dal $label" else DegreeNames.current.from(upper)
-    val to get() = if (flat) "al $label" else DegreeNames.current.to(upper)
+    /** Sta tra due gradi della scala maggiore. */
+    val altered get() = lower != upper
+    val semitones get() = if (this == SHARP_FOUR) FLAT_FIVE.ordinal else ordinal
+    val label
+        get() = when {
+            this == SHARP_FOUR -> "♯" + DegreeNames.current.short(lower)
+            altered -> "♭" + DegreeNames.current.short(upper)
+            else -> DegreeNames.current.short(upper)
+        }
+    val withArticle get() = if (altered) "il $label" else DegreeNames.current.withArticle(upper)
+    val from get() = if (altered) "dal $label" else DegreeNames.current.from(upper)
+    val to get() = if (altered) "al $label" else DegreeNames.current.to(upper)
 
     /** «del ♭3», «dell’1» */
-    val of get() = if (flat) "del $label" else DegreeNames.current.from(upper).replaceFirst("da", "de")
+    val of get() = if (altered) "del $label" else DegreeNames.current.from(upper).replaceFirst("da", "de")
 
     companion object {
         /** Il grado di una nota a questi semitoni da casa, in qualsiasi ottava. */
@@ -39,27 +46,40 @@ data class Position(val string: Int, val fret: Int) {
     }
 }
 
-/** La zona di quattro tasti dove sta la mano. [homeFret] è il tasto dell'1 sulla corda più grave: la forma della scala non cambia mai. */
-data class Fretboard(val homeFret: Int) {
+/**
+ * La zona di quattro tasti dove sta la mano. [homeFret] è il tasto dell'1 sulla corda più grave: la forma della scala non cambia mai.
+ * Con un [mode] si aggiunge il tasto sotto l'1: in cinque tasti ci sta tutto il modo, e una nota si trova in due punti.
+ */
+data class Fretboard(val homeFret: Int, val mode: GuitarMode? = null) {
     val tonic = Position.OPEN_STRINGS.last() + homeFret
-    val frets = homeFret until homeFret + 4
+    val frets = homeFret - (if (mode == null) 0 else 1) until homeFret + 4
+
+    /** Le note tra cui ci si muove: quelle del modo o, nel blues, la pentatonica minore. */
+    val scale get() = mode?.notes ?: BluesNote.MINOR_PENTATONIC
 
     fun semitones(position: Position) = position.midi - tonic
-    fun note(position: Position) = BluesNote.at(semitones(position))
+    fun note(position: Position) = note(semitones(position))
+
+    /** Il nome di una nota; se è del modo, quello che ha nel modo. */
+    fun note(semitones: Int) = BluesNote.at(semitones).let { note -> mode?.notes?.firstOrNull { it.semitones == note.semitones } ?: note }
 
     /** I punti dove sta una di queste note, dalla più grave, sulle [strings] corde più sottili. */
     fun positions(notes: Collection<BluesNote>, strings: Int = 6) =
         (0 until strings).flatMap { string -> frets.map { Position(string, it) } }.filter { note(it) in notes }.sortedBy { it.midi }
 
-    /** Il punto con questa altezza. In quattro tasti ce n'è al massimo uno. */
+    /** Le stesse note, ognuna in un punto solo. */
+    fun line(notes: Collection<BluesNote>, strings: Int = 6) = positions(notes, strings).distinctBy { it.midi }
+
+    /** Il punto con questa altezza, sulla corda più sottile se ce ne sono due. */
     fun at(semitones: Int) = Position.OPEN_STRINGS.indices.firstNotNullOf { string ->
         Position(string, tonic + semitones - Position.OPEN_STRINGS[string]).takeIf { it.fret in frets }
     }
 
-    /** Dalla nota si scende per la pentatonica minore fino al primo 1. */
+    /** Dalla nota si scende per la scala fino al primo 1. Sotto l'1 più grave si sale. */
     fun walkHome(from: Position): List<Position> {
-        val below = positions(BluesNote.MINOR_PENTATONIC).filter { it.midi < from.midi }.reversed()
         if (note(from) == BluesNote.ONE) return listOf(from)
+        if (from.midi < tonic) return listOf(from, at(0))
+        val below = line(scale).filter { it.midi < from.midi }.reversed()
         return listOf(from) + below.take(below.indexOfFirst { note(it) == BluesNote.ONE } + 1)
     }
 
