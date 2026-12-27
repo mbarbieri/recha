@@ -17,4 +17,4 @@ The folder is called `docs` because GitHub Pages can serve it directly. The repo
 1. In Settings > Pages choose "Deploy from a branch", then `main` and `/docs`.
 2. The site appears at https://mbarbieri.github.io/recia/. From then on, every change to `docs` on `main` updates it. At a different address, update the `hreflang` and `og:` lines in the two pages.
 
-The download button points to the file `recia.apk` of the latest GitHub release, so every release must include an APK with that exact name. Do not release an APK signed with `app/prototipo.keystore`: its password is public, so anyone could sign an "update".
+The download button points to the file `recia.apk` of the latest GitHub release, so every release must include an APK with that exact name. Sign it with the private key of the official app: Android accepts updates only from the same key.
