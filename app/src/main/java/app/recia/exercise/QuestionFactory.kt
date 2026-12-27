@@ -5,6 +5,7 @@ import app.recia.music.BEATS_PER_BAR
 import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.Figure
+import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Rhythm
 import app.recia.music.Tune
@@ -24,6 +25,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val optionBags = Exercise.entries.associateWith { exercise -> Bag { Option.of(exercise).orEmpty() } }
     private val degreeBags = mutableMapOf<List<Degree>, Bag<Degree>>()
     private val changedBags = mutableMapOf<Int, Bag<Int>>()
+    private val intervalBags = mutableMapOf<List<Interval>, Bag<Interval>>()
+    private val pairPositions = Bag { listOf(0, 1, 2) }
     private var tonic: Int? = null
     private var questionsInKey = 0
     private var lastSequence: List<Degree>? = null
@@ -59,6 +62,12 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.CHANGED -> changed(level, forced as? Int)
             Exercise.MISSING -> missing(level, forced as? Degree)
             Exercise.SCALE_MELODY -> scaleMelody(level, sequence?.filterIsInstance<Degree>())
+            Exercise.WIDER -> wider(level, option())
+            Exercise.INTERVALS_UP -> isolated(exercise, level, up = true, forced as? Interval)
+            Exercise.INTERVALS_DOWN -> isolated(exercise, level, up = false, forced as? Interval)
+            Exercise.INTERVALS_TOGETHER -> isolated(exercise, level, up = true, forced as? Interval)
+            Exercise.INTERVALS_IN_KEY -> inKey(level, forced as? Interval)
+            Exercise.FIND_INTERVAL -> findInterval(level)
         }
     }
 
@@ -309,6 +318,56 @@ class QuestionFactory(private val random: Random = Random.Default) {
         return RebuildQuestion(nextTonic(level), sequence, choices)
     }
 
+    private fun wider(level: Int, answer: Option): WiderQuestion {
+        val differences = listOf(6..10, 3..5, 2..2)[level - 1]
+        val (narrow, wide) = Interval.entries.flatMap { a -> Interval.entries.map { a to it } }
+            .filter { (a, b) -> b.semitones - a.semitones in differences }.random(random)
+        val intervals = if (answer == Option.FIRST) listOf(wide, narrow) else listOf(narrow, wide)
+        // All'inizio si sale sempre; ogni partenza va bene per entrambi, così nel confronto possono averla uguale.
+        val up = level == 1 || random.nextBoolean()
+        val reach = if (up) wide.semitones else -wide.semitones
+        return WiderQuestion(List(2) { start(reach) }, intervals, up)
+    }
+
+    private fun nextInterval(choices: List<Interval>, answer: Interval? = null) =
+        answer?.takeIf { it in choices } ?: intervalBags.getOrPut(choices) { Bag { choices } }.next()
+
+    private fun isolated(exercise: Exercise, level: Int, up: Boolean, answer: Interval?): IsolatedIntervalQuestion {
+        val choices = intervals(exercise, level)
+        val interval = nextInterval(choices, answer)
+        return IsolatedIntervalQuestion(exercise, start(if (up) interval.semitones else -interval.semitones), interval, up, choices)
+    }
+
+    /** Prima da casa in su, poi da ogni gradino, poi anche in discesa. */
+    private fun inKey(level: Int, answer: Interval?): KeyIntervalQuestion {
+        val choices = intervals(Exercise.INTERVALS_IN_KEY, level)
+        val interval = nextInterval(choices, answer)
+        val low = (if (level == 1) 0..0 else 0..6).flatMap { from -> (from + 1..7).map { from to it } }
+            .filter { (from, to) -> scale(to) - scale(from) == interval.semitones }.random(random)
+        val down = level == 3 && random.nextBoolean()
+        return KeyIntervalQuestion(nextTonic(level), if (down) low.second else low.first, if (down) low.first else low.second, choices)
+    }
+
+    /** Le altre due coppie sono sempre più vicine a quella giusta; all'ultimo gradino una dista mezzo tono. */
+    private fun findInterval(level: Int): FindIntervalQuestion {
+        val choices = intervals(Exercise.FIND_INTERVAL, level)
+        val target = nextInterval(choices)
+        fun distance(a: Interval, b: Interval) = abs(a.semitones - b.semitones)
+        val others = if (level == 1) {
+            (choices - target).shuffled(random)
+        } else {
+            val near = Interval.entries.filter { distance(it, target) in if (level == 2) 2..4 else 1..2 }
+            near.flatMap { a -> near.map { a to it } }
+                .filter { (a, b) -> if (level == 2) distance(a, b) >= 2 else a != b && (distance(a, target) == 1 || distance(b, target) == 1) }
+                .random(random).toList()
+        }
+        val answer = pairPositions.next()
+        val candidates = others.toMutableList().also { it.add(answer, target) }
+        val up = level == 1 || random.nextBoolean()
+        val reach = candidates.maxOf { it.semitones }.let { if (up) it else -it }
+        return FindIntervalQuestion(start(reach), up, candidates, answer, referenceStart = start(reach))
+    }
+
     /** Al primo gradino la tonalità cambia ogni quattro domande, poi a ogni domanda. */
     fun nextTonic(level: Int): Int {
         val current = tonic
@@ -341,6 +400,17 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     companion object {
+        /** Gli intervalli tra cui scegliere, o da trovare, a ogni gradino. */
+        fun intervals(exercise: Exercise, level: Int): List<Interval> = when {
+            exercise == Exercise.INTERVALS_IN_KEY && level == 1 -> Interval.GROUPS[1]
+            exercise == Exercise.INTERVALS_IN_KEY && level == 2 -> Interval.GROUPS[2]
+            exercise == Exercise.INTERVALS_IN_KEY -> listOf(
+                Interval.MINOR_THIRD, Interval.MAJOR_THIRD, Interval.FOURTH, Interval.FIFTH, Interval.MAJOR_SIXTH, Interval.OCTAVE,
+            )
+            exercise == Exercise.FIND_INTERVAL && level == 3 -> Interval.entries - Interval.TRITONE
+            else -> Interval.GROUPS[level - 1]
+        }
+
         val TONICS = (56..66).toList()
 
         fun knownDegrees(numberLevel: Int): List<Degree> =

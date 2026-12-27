@@ -63,10 +63,13 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
     /**
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
      * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7».
+     * Con gli intervalli resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
      */
     private fun novelty(exercise: Exercise): List<Step> {
         val level = skills.first { it.exercise == exercise }.level
-        if (level > 1 && !(level == 2 && exercise in NEW_DEGREE_AT_TWO)) return List(3) { Ask(TODAY, exercise) }
+        if (level > 1 && !(level == 2 && exercise in NEW_DEGREE_AT_TWO)) {
+            return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel }) + List(3) { Ask(TODAY, exercise) }
+        }
         return listOf(GuidedListening(exercise)) + List(3) { Ask("Novità", exercise, aidVisible = hasAid(exercise)) }
     }
 
@@ -124,14 +127,15 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
     /**
      * Dodici domande miste su un livello, da porre all'ultimo gradino richiesto. «Batti il tempo» compare una volta sola,
      * perché dura molto; le domande in più vanno agli esercizi in cui è più difficile indovinare a caso.
-     * Dal livello 2 si comincia ascoltando i gradi, perché chi sa già la musica può non conoscere questi nomi.
+     * Dal livello 2 al 4 si comincia ascoltando i gradi, perché chi sa già la musica può non conoscere questi nomi.
+     * I nomi degli intervalli invece sono quelli di sempre.
      */
     fun test(stage: Int): List<Step> {
         val exercises = skills.map { it.exercise }.filter { it.stage == stage }
         val tapping = exercises.filter { it == Exercise.TAP }
         val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
         val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size)))
-        val degrees = when (stage) { 1 -> null; 2 -> Exercise.NUMBER; 3 -> Exercise.DEGREES; else -> Exercise.SCALE_DEGREES }
+        val degrees = when (stage) { 1, 5 -> null; 2 -> Exercise.NUMBER; 3 -> Exercise.DEGREES; else -> Exercise.SCALE_DEGREES }
         return listOfNotNull(degrees?.let(::GuidedListening)) + questions
     }
 
@@ -157,7 +161,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
             val questions = List(count) { i ->
                 Ask(exercise.levels[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
             }
-            return if (introduced) questions else listOf(GuidedListening(exercise)) + questions
+            return if (introduced && !exercise.listensAtEveryLevel) questions else listOf(GuidedListening(exercise)) + questions
         }
 
         /**

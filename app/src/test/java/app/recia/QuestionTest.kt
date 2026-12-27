@@ -6,7 +6,11 @@ import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.DirectionQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.FindHomeQuestion
+import app.recia.exercise.FindIntervalQuestion
 import app.recia.exercise.HomeOrNotQuestion
+import app.recia.exercise.IntervalQuestion
+import app.recia.exercise.IsolatedIntervalQuestion
+import app.recia.exercise.KeyIntervalQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MemoryQuestion
 import app.recia.exercise.MissingQuestion
@@ -26,12 +30,14 @@ import app.recia.exercise.SingQuestion
 import app.recia.exercise.StepQuestion
 import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
+import app.recia.exercise.WiderQuestion
 import app.recia.exercise.check
 import app.recia.lesson.Ask
 import app.recia.lesson.LessonPlan
 import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.Instrument
+import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Rhythm
 import app.recia.music.onsets
@@ -301,7 +307,7 @@ class QuestionTest {
     }
 
     @Test fun `un errore torna con la stessa risposta, se il gradino la prevede ancora`() {
-        for (exercise in listOf(Exercise.DEGREE_MELODY, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM, Exercise.CHANGED, Exercise.MISSING, Exercise.SCALE_MELODY)) for (from in 1..3) for (to in 1..3) repeat(20) {
+        for (exercise in listOf(Exercise.DEGREE_MELODY, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM, Exercise.CHANGED, Exercise.MISSING, Exercise.SCALE_MELODY, Exercise.INTERVALS_UP, Exercise.INTERVALS_IN_KEY)) for (from in 1..3) for (to in 1..3) repeat(20) {
             val answer = factory.question(exercise, from).answer
             val again = factory.question(exercise, to, answer).answer
             if (from == to) assertEquals(answer, again)
@@ -408,5 +414,109 @@ class QuestionTest {
         assertEquals(Degree.entries, q.choices)
         assertTrue(q.answer.zipWithNext { a, b -> abs(a.step - b.step) }.all { it in 1..4 })
         if (level == 1) assertTrue(q.answer.any { it.step > 4 })
+    }
+
+    @Test fun `canzoni e gradi della scala corrispondono all'intervallo`() {
+        for (interval in Interval.entries) {
+            interval.upSong?.let { assertEquals(it.title, interval.semitones, it.semitones) }
+            interval.downSong?.let { assertEquals(it.title, -interval.semitones, it.semitones) }
+            val top = interval.from.step + interval.number - 1
+            assertEquals(interval.to, Degree.at(top))
+            assertEquals(interval.semitones, scale(top) - scale(interval.from.step))
+            for (up in listOf(true, false)) assertTrue(interval.hint(up).isNotEmpty())
+        }
+        // La canzone comincia l'intervallo sulla nota chiesta.
+        val saints = Interval.MAJOR_THIRD.upSong!!.score(60).events.map { it.midi }
+        assertEquals(listOf(60, 64, 65, 67), saints)
+        val brahms = Interval.MINOR_THIRD.upSong!!.score(60).events.map { it.midi }
+        assertEquals(listOf(60, 60, 63), brahms)
+    }
+
+    @Test fun `gli intervalli si confrontano a toni`() {
+        assertEquals("un tono più ampia della quarta", Interval.FIFTH.compare(Interval.FOURTH))
+        assertEquals("mezzo tono più stretta della terza maggiore", Interval.MINOR_THIRD.compare(Interval.MAJOR_THIRD))
+        assertEquals("mezzo tono più stretto della quinta", Interval.TRITONE.compare(Interval.FIFTH))
+        assertEquals("due toni e mezzo più stretta dell’ottava", Interval.FIFTH.compare(Interval.OCTAVE))
+        assertEquals("cinque toni e mezzo più ampia della seconda minore", Interval.OCTAVE.compare(Interval.MINOR_SECOND))
+    }
+
+    @Test fun `l'intervallo piu ampio e quello della risposta, sempre meno evidente`() = each(400, Exercise.WIDER) { level, q ->
+        q as WiderQuestion
+        val sizes = q.notes.chunked(2).map { (a, b) -> abs(b - a) }
+        assertEquals(q.answer == Option.FIRST, sizes[0] > sizes[1])
+        assertTrue(abs(sizes[0] - sizes[1]) in listOf(6..10, 3..5, 2..2)[level - 1])
+        assertTrue(q.starts[0] != q.starts[1])
+        assertTrue(q.notes.all { it in RANGE })
+        q.check(q.options.first { it != q.answer }).let { feedback ->
+            assertTrue((feedback.mine!!.events + feedback.right!!.events).all { it.midi in RANGE })
+        }
+    }
+
+    @Test fun `gli intervalli suonati hanno l'ampiezza e la direzione giuste`() {
+        for (exercise in listOf(Exercise.INTERVALS_UP, Exercise.INTERVALS_DOWN, Exercise.INTERVALS_TOGETHER)) {
+            each(360, exercise) { level, q ->
+                q as IsolatedIntervalQuestion
+                assertEquals(Interval.GROUPS[level - 1], q.choices)
+                val (first, second) = q.sound.events
+                val direction = if (exercise == Exercise.INTERVALS_DOWN) -1 else 1
+                assertEquals(direction * q.answer.semitones, second.midi - first.midi)
+                assertEquals(exercise == Exercise.INTERVALS_TOGETHER, first.start == second.start)
+                assertTrue(q.notes.all { it in RANGE })
+            }
+        }
+    }
+
+    @Test fun `nella scala gli intervalli usano solo note della tonalita`() {
+        val starts = mutableMapOf<Int, MutableSet<Int>>()
+        each(360, Exercise.INTERVALS_IN_KEY) { level, q ->
+            q as KeyIntervalQuestion
+            assertTrue(q.answer in q.choices)
+            assertEquals(q.answer.semitones, abs(scale(q.to) - scale(q.from)))
+            assertEquals(q.answer.number, abs(q.to - q.from) + 1)
+            assertEquals(listOf(q.from, q.to), q.sound.events.mapNotNull { it.cue })
+            if (level == 1) assertEquals(0, q.from)
+            if (level < 3) assertTrue(q.to > q.from)
+            starts.getOrPut(level) { mutableSetOf() } += q.from
+        }
+        assertTrue(starts.getValue(2).size == 7)
+    }
+
+    @Test fun `una sola coppia contiene l'intervallo chiesto`() {
+        val nearest = mutableMapOf<Int, MutableSet<Int>>()
+        each(360, Exercise.FIND_INTERVAL) { level, q ->
+            q as FindIntervalQuestion
+            assertEquals(3, q.candidates.toSet().size)
+            nearest.getOrPut(level) { mutableSetOf() } += q.candidates.filter { it != q.target }.minOf { abs(it.semitones - q.target.semitones) }
+            assertTrue((q.sound.events + q.reference.events).all { it.midi in RANGE })
+            assertEquals(q.target.semitones, q.reference.events.let { abs(it[1].midi - it[0].midi) })
+            assertEquals(listOf(0, 0, 1, 1, 2, 2), q.sound.events.map { it.cue })
+        }
+        assertTrue(nearest.getValue(1).all { it >= 5 })
+        assertTrue(nearest.getValue(2).all { it >= 2 })
+        assertEquals(setOf(1), nearest.getValue(3))
+    }
+
+    @Test fun `un intervallo sbagliato si confronta dalla stessa nota`() {
+        val seen = sortedSetOf<String>()
+        for (exercise in Exercise.entries.filter { it.stage == 5 }) for (level in exercise.levels.indices) repeat(60) {
+            val q = factory.question(exercise, level + 1)
+            val choices: List<Any> = when (q) {
+                is IntervalQuestion -> q.choices
+                is FindIntervalQuestion -> listOf(0, 1, 2)
+                else -> (q as OptionQuestion).options
+            }
+            choices.forEach { given ->
+                val feedback = q.check(given)
+                assertEquals(given == q.answer, feedback.correct)
+                if (!feedback.correct) assertEquals(feedback.mine!!.events.first().midi, feedback.right!!.events.first().midi)
+                seen += "${exercise.name} ${if (feedback.correct) "OK" else "NO"}: ${feedback.title} | ${feedback.text}"
+            }
+        }
+        seen.groupBy { it.substringBefore(":") }.forEach { (_, texts) -> texts.shuffled(Random(1)).take(7).forEach(::println) }
+        val q = KeyIntervalQuestion(60, 1, 3, Interval.GROUPS[2])
+        assertEquals(
+            "Dal 2 al 4 si contano tre gradini, compresi i due estremi: è una terza. È mezzo tono più stretta della terza maggiore.",
+            q.check(Interval.MAJOR_THIRD).text,
+        )
     }
 }
