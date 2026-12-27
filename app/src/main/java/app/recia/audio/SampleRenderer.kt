@@ -48,7 +48,9 @@ class SampleRenderer(private val instruments: Map<Instrument, Map<Int, ShortArra
                 position += if (event.bend == null) ratio else ratio * 2.0.pow(event.bend.at(i.toDouble() / SAMPLE_RATE) / 12)
             }
         }
-        return ShortArray(total) { mix[it].coerceIn(-32767f, 32767f).toInt().toShort() }
+        // Se le voci sommate superano il massimo, si abbassa tutto il brano invece di tagliare i picchi.
+        val volume = min(1f, PEAK / mix.maxOf { abs(it) })
+        return ShortArray(total) { (mix[it] * volume).toInt().toShort() }
     }
 
     /** Di quanti semitoni la corda è già salita dopo [seconds]. Parte e arriva con dolcezza, come un dito che tira. */
@@ -68,6 +70,7 @@ class SampleRenderer(private val instruments: Map<Instrument, Map<Int, ShortArra
         private const val CLICK_SECONDS = 0.08
         private const val RELEASE = 0.12
         private const val VOLUME = 1.6f
+        private const val PEAK = 32_000f
 
         /** Le note registrate: per il pianoforte ogni tre semitoni, per la chitarra elettrica quelle disponibili, per gli altri ogni sei. */
         private fun notes(instrument: Instrument): Iterable<Int> = when (instrument) {
