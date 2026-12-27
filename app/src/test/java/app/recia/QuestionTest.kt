@@ -607,7 +607,7 @@ class QuestionTest {
             val q = factory.question(exercise, level + 1)
             val choices: List<Any> = when (q) {
                 is ChordQuestion -> q.choices
-                is ProgressionQuestion -> listOf(q.answer, q.answer.reversed(), q.answer.dropLast(1) + Harmony.entries.first { it != q.answer.last() })
+                is ProgressionQuestion -> listOf(q.answer, q.answer.reversed(), q.answer.dropLast(1) + Harmony.MAIN.first { it != q.answer.last() })
                 else -> (q as OptionQuestion).options
             }
             choices.forEach { given ->
@@ -618,7 +618,7 @@ class QuestionTest {
             }
         }
         seen.groupBy { it.substringBefore(":") }.forEach { (_, texts) -> texts.shuffled(Random(1)).take(7).forEach(::println) }
-        val q = ChordQuestion(60, Voicing.close(Harmony.SUBDOMINANT), Harmony.entries)
+        val q = ChordQuestion(60, Voicing.close(Harmony.SUBDOMINANT), Harmony.MAIN)
         assertEquals(
             "Il basso era il 4, non il 5. L’accordo IV si allontana da casa, senza fretta di tornarci.",
             q.check(Harmony.DOMINANT).text,

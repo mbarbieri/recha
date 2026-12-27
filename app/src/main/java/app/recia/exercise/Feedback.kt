@@ -1,10 +1,13 @@
 package app.recia.exercise
 
+import app.recia.music.ChordType
+import app.recia.music.Chromatic
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
 import app.recia.music.Harmony
 import app.recia.music.Interval
+import app.recia.music.Mode
 import app.recia.music.Rhythm
 import app.recia.music.Score
 import app.recia.music.Voice
@@ -62,10 +65,20 @@ fun Question.check(given: Any): Feedback = when (this) {
     is VoiceQuestion -> checkVoice(given)
     is ChordQuestion -> checkChord(given as Harmony)
     is ProgressionQuestion -> checkProgression((given as List<*>).filterIsInstance<Harmony>())
+    is ModeQuestion -> checkMode(given as Option)
+    is ChordTypeQuestion -> checkType(given as ChordType)
+    is InversionQuestion -> checkInversion(given as Option)
+    is CompleteQuestion -> checkComplete(given as Harmony)
+    is OutsideQuestion -> checkOutside(given)
+    is ChromaticQuestion -> checkChromatic(given as Chromatic)
+    is KeyChangeQuestion -> checkKeyChange(given)
+    is NewKeyQuestion -> checkNewKey(given as Degree)
+    is ChangedBarQuestion -> checkChangedBar(given as Int)
+    is TranscribeQuestion -> checkTranscribe((given as List<*>).filterIsInstance<Degree>())
 }
 
 private const val RIGHT = "Giusto!"
-private val ORDINALS = listOf("prima", "seconda", "terza", "quarta", "quinta")
+private val ORDINALS = listOf("prima", "seconda", "terza", "quarta", "quinta", "sesta", "settima", "ottava")
 
 private fun SameQuestion.checkSame(given: Any): Feedback {
     val higher = if (second > first) "più alta" else "più bassa"
@@ -272,6 +285,9 @@ private fun compareSteps(low: Degree, high: Degree): String {
     return "${names.from(low).cap()} $first, ${names.from(high)} $verb${if (opposite) " in su" else ""}."
 }
 
+/** I gradi che in minore si abbassano di mezzo tono. */
+private val LOWERED = listOf(Degree.THREE, Degree.SIX, Degree.SEVEN)
+
 private fun NumberQuestion.checkNumber(given: Degree): Feedback {
     if (given == answer) {
         val text = when (answer) {
@@ -282,7 +298,7 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
             Degree.FIVE -> "Quattro passi sopra casa."
             Degree.SIX -> "Salendo di due passi sei a casa."
             Degree.SEVEN -> "Salendo di un passo sei a casa."
-        }
+        } + if (mode == Mode.MINOR && answer in LOWERED) " In minore è mezzo tono più basso." else ""
         return Feedback(true, "Giusto, è ${names.withArticle(answer)}!", text)
     }
     val pair = setOf(given, answer)
@@ -298,14 +314,16 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
     }
     // Il 6 e il 7 si confrontano nell'ottava più vicina alla nota sentita, che può essere sotto casa.
     val homes = if (given.homeStep == 7) listOf(home - 12, home) else listOf(home)
-    val givenHome = homes.minBy { abs(it + given.semitones - home - answer.semitones) }
+    val givenHome = homes.minBy { abs(it + scale(given.step, mode) - home - scale(answer.step, mode)) }
     return Feedback(
         false, "Era ${names.withArticle(answer)}", text,
-        mine = walkHome(givenHome, given), right = walkHome(home, answer),
+        mine = walkHome(givenHome, given, mode), right = walkHome(home, answer, mode),
     )
 }
 
-private fun RebuildQuestion.checkSequence(given: List<Degree>): Feedback {
+private fun RebuildQuestion.checkSequence(given: List<Degree>) = compareSequences(given, answer, play(given), play(answer))
+
+private fun compareSequences(given: List<Degree>, answer: List<Degree>, mine: Score, right: Score): Feedback {
     val wrong = answer.indices.filter { given[it] != answer[it] }
     if (wrong.isEmpty()) return Feedback(true, "Giusto!", "Hai ricostruito ${answer.joinToString("–") { names.short(it) }}.")
     val where = if (wrong.first() == answer.lastIndex) "ultima" else ORDINALS[wrong.first()]
@@ -316,7 +334,7 @@ private fun RebuildQuestion.checkSequence(given: List<Degree>): Feedback {
         answer.size == 2 -> " L’altra è giusta."
         else -> " Le altre sono giuste."
     }
-    return Feedback(false, if (wrong.size == 1) "Quasi" else "Riascolta la differenza", detail + rest, play(given), play(answer))
+    return Feedback(false, if (wrong.size == 1) "Quasi" else "Riascolta la differenza", detail + rest, mine, right)
 }
 
 private fun StepQuestion.checkStep(given: Any): Feedback {
@@ -516,9 +534,13 @@ private fun VoiceQuestion.checkVoice(given: Any): Feedback {
 /** Che effetto fa un accordo dentro la tonalità. */
 private val Harmony.effect
     get() = when (this) {
-        Harmony.TONIC -> "è casa, l’accordo di riposo"
-        Harmony.SUBDOMINANT -> "si allontana da casa, senza fretta di tornarci"
+        Harmony.TONIC, Harmony.MINOR_TONIC -> "è casa, l’accordo di riposo"
+        Harmony.SUBDOMINANT, Harmony.MINOR_SUBDOMINANT -> "si allontana da casa, senza fretta di tornarci"
         Harmony.DOMINANT -> "è in tensione e vuole tornare a casa"
+        Harmony.SUPERTONIC -> "è minore e di solito prepara il V"
+        Harmony.SUBMEDIANT -> "è minore: somiglia a casa, ma più scuro"
+        Harmony.MINOR_SUBMEDIANT -> "è maggiore: porta luce in una tonalità minore"
+        Harmony.MINOR_SUBTONIC -> "è maggiore e sta un passo sotto casa, dove tende a salire"
     }
 
 private fun ChordQuestion.checkChord(given: Harmony): Feedback {
@@ -546,6 +568,121 @@ private fun ProgressionQuestion.checkProgression(given: List<Harmony>): Feedback
         false, if (wrong.size == 1) "Quasi" else "Riascolta la differenza", detail + rest,
         if (bassOnly) bassLine(mine) else play(mine), if (bassOnly) bassLine(chords) else play(chords),
     )
+}
+
+private fun ModeQuestion.checkMode(given: Option): Feedback {
+    val minor = answer == Option.MINOR
+    val text = if (minor) "Il 3 è mezzo tono più basso che in maggiore: tutto suona più scuro." else "Il 3 è mezzo tono più alto che in minore: tutto suona più luminoso."
+    if (given == answer) return Feedback(true, "Giusto, è ${answer.label.lowercase()}!", text)
+    return Feedback(
+        false, "Era ${answer.label.lowercase()}", "$text Ascolta la stessa musica nei due modi.",
+        play(given), play(answer), given.label, answer.label,
+    )
+}
+
+private fun ChordTypeQuestion.checkType(given: ChordType): Feedback {
+    val text = "${answer.withArticle.cap()} ${answer.description}."
+    if (given == answer) return Feedback(true, "Giusto, è ${answer.label.lowercase()}!", text)
+    val same = given.notes.zip(answer.notes).count { (a, b) -> a == b }
+    val difference = when {
+        given.notes.size != answer.notes.size && same == 3 -> " Le prime tre note sono uguali: cambia solo la quarta."
+        given.notes.size == answer.notes.size && same == given.notes.size - 1 -> " Cambia una nota sola."
+        else -> ""
+    }
+    return Feedback(false, "Era ${answer.withArticle}", text + difference, split(given), split(answer), given.label, answer.label)
+}
+
+private fun InversionQuestion.checkInversion(given: Option): Feedback {
+    val text = when (answer) {
+        Option.ROOT -> "Al basso c’è la nota che dà il nome all’accordo: suona fermo e stabile."
+        Option.THIRD -> "Al basso c’è la terza: l’accordo è più leggero e vuole muoversi."
+        else -> "Al basso c’è la quinta: l’accordo sembra restare in bilico."
+    }
+    if (given == answer) return Feedback(true, RIGHT, text)
+    return Feedback(
+        false, "Al basso c’era la ${answer.label.lowercase()}", "$text Le note sopra sono sempre le stesse.",
+        withBass(given), withBass(answer), "Con la ${given.label.lowercase()}", "Con la ${answer.label.lowercase()}",
+    )
+}
+
+private fun CompleteQuestion.checkComplete(given: Harmony): Feedback {
+    val chord = chords[missing]
+    val all = chords.joinToString("–") { it.harmony.label }
+    val inverted = "al basso c’era ${names.withArticle(chord.bassDegree)}, la sua terza"
+    if (given == answer) {
+        return Feedback(true, "Giusto, è ${answer.withArticle}!", if (chord.inversion > 0) "È un rivolto: $inverted." else "Il giro è $all.")
+    }
+    val bass = when {
+        chord.inversion > 0 -> "Era un rivolto: $inverted."
+        given.root == answer.root -> ""
+        else -> "Il basso stava ${names.on(answer.root)}, non ${names.on(given.root)}."
+    }
+    return Feedback(
+        false, "Era ${answer.withArticle}", "$bass L’accordo ${answer.label} ${answer.effect}.".trim(),
+        play(given), play(answer), "Con ${given.label}", "Con ${answer.label}",
+    )
+}
+
+private fun OutsideQuestion.checkOutside(given: Any): Feedback {
+    val place = "tra ${names.withArticle(stranger.lower)} e ${names.withArticle(stranger.upper)}"
+    val which = if (outside.size == 1) "Era" else "La ${ORDINALS[index]} nota era"
+    val outsideText = "$which ${stranger.withArticle}, che sta $place."
+    if (given == answer) return Feedback(true, RIGHT, if (answer == Option.OUTSIDE) outsideText else "Ogni nota sta su un gradino della scala.")
+    return if (answer == Option.OUTSIDE) {
+        Feedback(false, "Era fuori dalla scala", "$outsideText Ascolta come sarebbe nella scala.", play(Option.INSIDE), play(answer), "Nella scala", "Fuori scala")
+    } else {
+        Feedback(
+            false, "Era nella scala", "Ogni nota sta su un gradino della scala. Ascolta come sarebbe con una nota fuori.",
+            play(Option.OUTSIDE), play(answer), "Fuori scala", "Nella scala",
+        )
+    }
+}
+
+private fun ChromaticQuestion.checkChromatic(given: Chromatic): Feedback {
+    val text = "Sta tra ${names.withArticle(answer.lower)} e ${names.withArticle(answer.upper)}."
+    if (given == answer) return Feedback(true, "Giusto, è ${answer.withArticle}!", text)
+    return Feedback(
+        false, "Era ${answer.withArticle}", "$text Ascolta i due gradini e la nota in mezzo.",
+        between(given), between(answer), given.label, answer.label,
+    )
+}
+
+private fun KeyChangeQuestion.checkKeyChange(given: Any): Feedback {
+    val changed = answer == Option.NEW_KEY
+    val text = if (changed) {
+        "La casa nuova sta ${Interval.of(path.shift).indefinite} più in ${if (path.shift > 0) "alto" else "basso"}."
+    } else {
+        "La musica si riposa sulla stessa nota da cui era partita."
+    }
+    if (given == answer) return Feedback(true, RIGHT, text)
+    return Feedback(
+        false, if (changed) "La casa era cambiata" else "La casa era la stessa", "$text Confronta le due case.",
+        path.oldHome, path.newHome, "Casa all’inizio", "Casa alla fine",
+    )
+}
+
+private fun NewKeyQuestion.checkNewKey(given: Degree): Feedback {
+    val color = if (path.mode == Mode.MINOR) " e la tonalità è diventata minore" else ""
+    val text = "La casa nuova sta dove prima c’era ${names.withArticle(answer)}$color."
+    if (given == answer) return Feedback(true, "Giusto, ${names.on(answer)}!", text)
+    return Feedback(
+        false, "Era ${names.on(answer)}", "$text Senti quanti passi ci sono dalla casa vecchia.",
+        climb(given), climb(answer), "Fino ${names.to(given)}", "Fino ${names.to(answer)}",
+    )
+}
+
+private fun ChangedBarQuestion.checkChangedBar(given: Int): Feedback {
+    val note = changed.indices.first { changed[it] != first[answer][it] }
+    val before = names.withArticle(Degree.at(first[answer][note].step))
+    val after = names.withArticle(Degree.at(changed[note].step))
+    val text = "Nella ${ORDINALS[answer]} battuta $before è diventato $after."
+    if (given == answer) return Feedback(true, RIGHT, text)
+    return Feedback(false, "Cambiava la ${ORDINALS[answer]} battuta", "$text Ascolta solo quella.", bar(0), bar(1), "La prima volta", "La seconda")
+}
+
+private fun TranscribeQuestion.checkTranscribe(given: List<Degree>): Feedback {
+    if (given == answer) return Feedback(true, RIGHT, "Hai trascritto «${fragment.tune.title}».")
+    return compareSequences(given, answer, play(given), play(answer)).let { it.copy(text = "${it.text} Il brano è «${fragment.tune.title}».") }
 }
 
 private fun String.cap() = replaceFirstChar { it.uppercase() }

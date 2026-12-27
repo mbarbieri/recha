@@ -1,6 +1,6 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.8 contiene i livelli 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli) e 6 (Accordi), completi.
+App Android per allenare l'orecchio relativo. La versione 0.9 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale).
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
@@ -22,6 +22,10 @@ Alcuni esercizi:
 - **Segui la voce alta, segui il basso.** Due accordi: la voce indicata sale, resta o scende?
 - **Quale accordo è?** Cadenza, poi un accordo: I, IV o V?
 - **Ricostruisci il giro.** Cadenza, poi tre o quattro accordi da rimettere in fila seguendo il basso.
+- **Completa il giro.** Quattro accordi, in maggiore o in minore: ne manca uno, quale?
+- **Tra un grado e l'altro.** Cadenza, poi una nota fuori scala: è il ♭3, il ♯4 o il ♭7?
+- **Dove va casa?** La musica cambia tonalità: su quale grado della vecchia scala è la casa nuova?
+- **Trascrivi il frammento.** Da cinque a otto note di una melodia celebre, da scrivere con i numeri.
 
 ## Compilare
 
@@ -32,9 +36,9 @@ Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente q
 
 ## Com'è fatto
 
-- `music/`: gradi, melodie, cadenze, ritmi, accordi, intervalli con le loro canzoni (tutte di pubblico dominio). Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
+- `music/`: gradi, melodie, cadenze, ritmi, accordi, intervalli con le loro canzoni, melodie celebri da trascrivere (`Phrase.kt`). Tutti i brani sono di pubblico dominio. Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
 - `audio/`: `PianoRenderer` crea l'audio dai campioni, `Player` lo riproduce e dice quale nota sta suonando.
-- `exercise/`: elenco degli esercizi, generazione delle domande e spiegazioni degli errori.
+- `exercise/`: elenco degli esercizi (le domande dei livelli 7 e 8 sono in `MinorQuestions.kt` e `RealMusicQuestions.kt`), generazione delle domande e spiegazioni degli errori.
 - `lesson/`: `LessonPlan` sceglie che cosa fare oggi, `Progress` salva gradini, ripassi e giorni.
 - `audio/Microphone.kt`: altezza della voce per «Canta casa». L'audio non viene salvato.
 - Una risposta si conferma toccandola. Se è giusta si passa da soli alla domanda dopo (`CONFIRMATION_MILLIS`), se è sbagliata si resta a confrontare.

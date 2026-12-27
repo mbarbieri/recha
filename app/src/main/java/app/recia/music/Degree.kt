@@ -19,10 +19,33 @@ enum class Degree(val semitones: Int, val step: Int) {
     }
 }
 
-private val MAJOR = listOf(0, 2, 4, 5, 7, 9, 11)
+/** Il modo di una tonalità, con i semitoni dei gradini sopra casa. In minore il 3, il 6 e il 7 sono mezzo tono più bassi. */
+enum class Mode(val semitones: List<Int>) {
+    MAJOR(listOf(0, 2, 4, 5, 7, 9, 11)),
+    MINOR(listOf(0, 2, 3, 5, 7, 8, 10)),
+}
 
-/** Semitoni sopra casa di un gradino della scala maggiore: 0 = casa, -1 = il 7 sotto, 7 = l'ottava. */
-fun scale(step: Int) = Math.floorDiv(step, 7) * 12 + MAJOR[Math.floorMod(step, 7)]
+/** Semitoni sopra casa di un gradino della scala: 0 = casa, -1 = il 7 sotto, 7 = l'ottava. */
+fun scale(step: Int, mode: Mode = Mode.MAJOR) = Math.floorDiv(step, 7) * 12 + mode.semitones[Math.floorMod(step, 7)]
+
+/** Come [scale], ma il 7 appena sotto casa è sempre a mezzo tono: così anche una melodia in minore torna a casa con decisione. */
+fun melodicScale(step: Int, mode: Mode) = if (step == -1) -1 else scale(step, mode)
+
+/** Le note fuori dalla scala maggiore, con i due gradi tra cui stanno. */
+enum class Chromatic(val semitones: Int, val label: String, val lower: Degree, val upper: Degree) {
+    FLAT_TWO(1, "♭2", Degree.ONE, Degree.TWO),
+    FLAT_THREE(3, "♭3", Degree.TWO, Degree.THREE),
+    SHARP_FOUR(6, "♯4", Degree.FOUR, Degree.FIVE),
+    FLAT_SIX(8, "♭6", Degree.FIVE, Degree.SIX),
+    FLAT_SEVEN(10, "♭7", Degree.SIX, Degree.SEVEN);
+
+    val withArticle get() = "il $label"
+
+    companion object {
+        /** La nota fuori scala a questi semitoni da casa, in qualsiasi ottava; null se è della scala. */
+        fun of(semitones: Int) = entries.firstOrNull { it.semitones == Math.floorMod(semitones, 12) }
+    }
+}
 
 /**
  * Come si chiamano i gradi nell'app. Per passare a do, mi, sol basta cambiare [DegreeNames.current].
