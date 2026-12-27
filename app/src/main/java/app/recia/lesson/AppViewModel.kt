@@ -118,6 +118,9 @@ data class HomeScreen(
     val challengeToday get() = challenges.last().second
 }
 
+/** Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni. */
+data class SettingsScreen(val guitar: Guitar, val daily: Boolean, val tapping: Boolean) : Screen
+
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
 
@@ -238,20 +241,31 @@ class AppViewModel(
             tab, progress.skills(), plan().let { if (finished) it.bluesFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
-            Guitar(progress.guitar, progress.guitar || finished || levelSixDone(), progress.leftHanded),
+            guitar(),
         )
     }
 
+    private fun guitar() = Guitar(progress.guitar, progress.guitar || pathFinished() || levelSixDone(), progress.leftHanded)
+
     private fun levelSixDone() = plan().testStage.let { it == null || it > 6 }
+
+    fun openSettings() {
+        screen = SettingsScreen(guitar(), pathFinished(), !progress.skipsTapping)
+    }
 
     fun setGuitar(on: Boolean) {
         progress.guitar = on
-        screen = home()
+        openSettings()
     }
 
     fun setLeftHanded(on: Boolean) {
         progress.leftHanded = on
-        screen = home()
+        openSettings()
+    }
+
+    fun setTapping(on: Boolean) {
+        progress.skipsTapping = !on
+        openSettings()
     }
 
     fun startFromZero() {
