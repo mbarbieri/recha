@@ -45,6 +45,7 @@ import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
 import app.recia.music.Rhythm
+import app.recia.text.tr
 
 object Icons {
     private fun outline(vararg paths: String, width: Float = 2.2f): ImageVector =
@@ -206,7 +207,7 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
         for (step in 0..last) {
             val degree = degrees.firstOrNull { it == Degree.at(step) }
             val shape = if (whole) RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp) else RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)
-            val label = degree?.let { "Ascolta ${DegreeNames.current.withArticle(it)}" + if (step == 7) " in alto" else "" }
+            val label = degree?.let { tr("Ascolta ${DegreeNames.current.withArticle(it)}", "Listen to ${DegreeNames.current.withArticle(it)}") + if (step == 7) tr(" in alto", " up high") else "" }
             Row(
                 Modifier
                     .weight(1f)
@@ -309,7 +310,7 @@ fun FigureDrawing(figure: Figure, modifier: Modifier = Modifier, color: Color = 
 /** Una battuta: un riquadro per battito, con quello che suona acceso. */
 @Composable
 fun RhythmDrawing(rhythm: Rhythm, active: Int?, modifier: Modifier = Modifier, height: Dp = 60.dp) {
-    val label = rhythm.joinToString(", ") { if (it == Figure.QUARTER) "una nota" else "due note" }
+    val label = rhythm.joinToString(", ") { if (it == Figure.QUARTER) tr("una nota", "one note") else tr("due note", "two notes") }
     Row(modifier.semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         rhythm.forEachIndexed { i, figure ->
             Box(

@@ -74,10 +74,12 @@ import app.recia.lesson.Ladder
 import app.recia.lesson.Skill
 import app.recia.lesson.Theme
 import app.recia.lesson.ThemeProgress
+import app.recia.text.Language
+import app.recia.text.midSentence
+import app.recia.text.tr
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 private val Exercise.icon
     get() = when (this) {
@@ -151,16 +153,16 @@ fun PathTab(screen: HomeScreen, model: AppViewModel) {
     val streak = screen.streak.takeIf { it > 0 }
     if (screen.daily != null) DailySection(screen.daily, streak, model)
     Exercise.stages.forEachIndexed { i, name ->
-        StageHeader("Livello ${i + 1} di 8", name, STAGE_ICONS[i], streak.takeIf { i == 0 && screen.daily == null })
+        StageHeader(tr("Livello ${i + 1} di 8", "Level ${i + 1} of 8"), name, STAGE_ICONS[i], streak.takeIf { i == 0 && screen.daily == null })
         if (screen.testStage == i + 1) {
-            InfoCard(Icons.target, "Sai già queste cose?", "Fai il test: 12 domande per saltare il livello ${i + 1}.", model::startTest)
+            InfoCard(Icons.target, tr("Sai già queste cose?", "Know this already?"), tr("Fai il test: 12 domande per saltare il livello ${i + 1}.", "Take the test: 12 questions to skip level ${i + 1}."), model::startTest)
         }
         StagePath(screen.skills.filter { it.exercise.stage == i + 1 }, screen) { chosen = it }
     }
     GuitarSection(screen) { chosen = it }
     if (screen.daily == null) TrialSection(model)
     Text(
-        "La ${if (screen.daily == null) "lezione" else "sessione"} di oggi sceglie da sola che cosa fare. Se vuoi, tocca un esercizio per provarlo da solo.",
+        tr("La ${if (screen.daily == null) "lezione" else "sessione"} di oggi sceglie da sola che cosa fare. Se vuoi, tocca un esercizio per provarlo da solo.", "Today’s ${if (screen.daily == null) "lesson" else "session"} picks what to do for you. If you like, tap an exercise to try it on its own."),
         style = body(15.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
     )
     chosen?.let { exercise ->
@@ -212,14 +214,14 @@ private val Theme.icon
 private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val (theme, chosen) = daily.week
-    StageHeader("Ogni giorno", "Sessione quotidiana", Icons.sun, streak)
+    StageHeader(tr("Ogni giorno", "Every day"), tr("Sessione quotidiana", "Daily session"), Icons.sun, streak)
     InfoCard(
-        theme.icon, "Tema della settimana: ${theme.label.lowercase()}",
-        (if (chosen) "L’hai scelto tu." else "Suggerito dai tuoi punti deboli.") + " Tocca per cambiarlo.",
+        theme.icon, tr("Tema della settimana: ${theme.label.midSentence()}", "Theme of the week: ${theme.label.midSentence()}"),
+        (if (chosen) tr("L’hai scelto tu.", "You chose it.") else tr("Suggerito dai tuoi punti deboli.", "Suggested by your weak spots.")) + tr(" Tocca per cambiarlo.", " Tap to change it."),
     ) { choosing = true }
     if (choosing) {
         ChoiceDialog(
-            "Tema della settimana", "Quattro domande al giorno, fino a domenica.",
+            tr("Tema della settimana", "Theme of the week"), tr("Quattro domande al giorno, fino a domenica.", "Four questions a day, until Sunday."),
             Theme.entries.map { it.label }, selected = theme.ordinal, { choosing = false },
         ) {
             choosing = false
@@ -228,22 +230,22 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     }
 }
 
-private val GUITAR_STAGES = listOf(9 to "Blues, il giro", 10 to "Blues, le note", 11 to "Modi, dorico e misolidio", 12 to "Modi, frigio, lidio e locrio")
+private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 12 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
 @Composable
 private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
     val guitar = screen.guitar
-    StageHeader("Percorso chitarra, facoltativo", "Blues e modi", Icons.guitar, null)
+    StageHeader(tr("Percorso chitarra, facoltativo", "Guitar path, optional"), tr("Blues e modi", "Blues and modes"), Icons.guitar, null)
     if (!guitar.on) {
         Text(
-            if (guitar.available) "Per averlo anche nelle lezioni, accendilo nelle Impostazioni."
-            else "Quando il livello 6 è completo puoi aggiungerlo alle lezioni, dalle Impostazioni. Intanto prova gli esercizi.",
+            if (guitar.available) tr("Per averlo anche nelle lezioni, accendilo nelle Impostazioni.", "To have it in your lessons too, turn it on in Settings.")
+            else tr("Quando il livello 6 è completo puoi aggiungerlo alle lezioni, dalle Impostazioni. Intanto prova gli esercizi.", "When level 6 is complete you can add it to your lessons from Settings. Meanwhile, try the exercises."),
             style = body(15.sp, Palette.muted),
         )
     }
     GUITAR_STAGES.forEachIndexed { i, (stage, name) ->
-        Text("Tappa ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}", style = display(20.sp), modifier = Modifier.semantics { heading() })
+        Text(tr("Tappa ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}", "Part ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}"), style = display(20.sp), modifier = Modifier.semantics { heading() })
         StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
     }
 }
@@ -252,11 +254,11 @@ private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
 @Composable
 private fun TrialSection(model: AppViewModel) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    StageHeader("Dopo il livello 8", "Sessione quotidiana", Icons.sun, null)
-    InfoCard(Icons.sun, "Prova la sessione", "È quella che arriva a percorso finito. I tuoi progressi non cambiano.") { choosing = true }
+    StageHeader(tr("Dopo il livello 8", "After level 8"), tr("Sessione quotidiana", "Daily session"), Icons.sun, null)
+    InfoCard(Icons.sun, tr("Prova la sessione", "Try the session"), tr("È quella che arriva a percorso finito. I tuoi progressi non cambiano.", "It’s the one you get when you finish the path. Your progress won’t change.")) { choosing = true }
     if (choosing) {
         ChoiceDialog(
-            "Prova la sessione", "Dodici domande da tutti i livelli. La difficoltà poi si regola da sola: da dove parti?",
+            tr("Prova la sessione", "Try the session"), tr("Dodici domande da tutti i livelli. La difficoltà poi si regola da sola: da dove parti?", "Twelve questions from all levels. The difficulty then adjusts by itself: where do you want to start?"),
             Ladder.STEPS.mapIndexed { i, name -> "${i + 1}. $name" }, selected = 0, { choosing = false },
         ) {
             choosing = false
@@ -280,7 +282,7 @@ private fun ChoiceDialog(title: String, text: String, choices: List<String>, sel
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Annulla", style = display(16.sp, Palette.blue)) } },
+        confirmButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.blue)) } },
     )
 }
 
@@ -366,11 +368,11 @@ private fun Node(skill: Skill, focus: Boolean) {
 private fun NodeLabel(skill: Skill, screen: HomeScreen, focus: Boolean, align: TextAlign, modifier: Modifier) {
     val exercise = skill.exercise
     val status = when {
-        skill.acquired -> if (exercise.optional || skill.due!! > screen.today) "Acquisita" else "Da ripassare"
-        focus -> if (skill.introduced) "Oggi: ${exercise.levels[skill.level - 1].lowercase()}" else "Oggi, per la prima volta"
-        exercise.optional -> "Facoltativo"
-        skill.introduced -> "Gradino ${skill.level} di ${exercise.levels.size}"
-        else -> "Dopo"
+        skill.acquired -> if (exercise.optional || skill.due!! > screen.today) tr("Acquisita", "Acquired") else tr("Da ripassare", "Due for review")
+        focus -> if (skill.introduced) tr("Oggi: ${exercise.levels[skill.level - 1].midSentence()}", "Today: ${exercise.levels[skill.level - 1].midSentence()}") else tr("Oggi, per la prima volta", "Today, for the first time")
+        exercise.optional -> tr("Facoltativo", "Optional")
+        skill.introduced -> tr("Gradino ${skill.level} di ${exercise.levels.size}", "Stage ${skill.level} of ${exercise.levels.size}")
+        else -> tr("Dopo", "Later")
     }
     Column(modifier) {
         Text(exercise.title, style = body(16.sp, weight = FontWeight.Bold), textAlign = align, modifier = Modifier.fillMaxWidth(), maxLines = 2)
@@ -396,10 +398,10 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
         if (exercise != Exercise.SING || allowed) onStart(chosen) else permission.launch(Manifest.permission.RECORD_AUDIO)
     }
     val text = when {
-        refused -> "Senza il microfono l’app non può sentirti. Puoi consentirlo dalle impostazioni di Android, oppure lasciar perdere: questo esercizio è facoltativo."
-        exercise == Exercise.SING -> "Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale gradino parti?"
-        exercise == Exercise.TAP -> "Cinque domande. Da quale gradino parti?"
-        else -> "Dieci domande. Da quale gradino parti?"
+        refused -> tr("Senza il microfono l’app non può sentirti. Puoi consentirlo dalle impostazioni di Android, oppure lasciar perdere: questo esercizio è facoltativo.", "Without the microphone the app can’t hear you. You can allow it in Android settings, or just leave it: this exercise is optional.")
+        exercise == Exercise.SING -> tr("Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale gradino parti?", "Five questions. This needs the microphone: your voice stays on the phone and isn’t recorded. Which stage do you want to start from?")
+        exercise == Exercise.TAP -> tr("Cinque domande. Da quale gradino parti?", "Five questions. Which stage do you want to start from?")
+        else -> tr("Dieci domande. Da quale gradino parti?", "Ten questions. Which stage do you want to start from?")
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -416,7 +418,7 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Annulla", style = display(16.sp, Palette.blue)) } },
+        confirmButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.blue)) } },
     )
 }
 
@@ -436,18 +438,28 @@ private fun Card(content: @Composable () -> Unit) {
 fun ChallengeButton(screen: HomeScreen, model: AppViewModel) {
     val done = screen.challengeToday
     when {
-        done != null -> PrimaryButton("Fatta, a domani", {}, enabled = false)
-        screen.skills.none { it.introduced && !it.exercise.optional } -> PrimaryButton("Prima fai una lezione", {}, enabled = false)
-        else -> PrimaryButton("Inizia la sfida", model::startChallenge)
+        done != null -> PrimaryButton(tr("Fatta, a domani", "Done, see you tomorrow"), {}, enabled = false)
+        screen.skills.none { it.introduced && !it.exercise.optional } -> PrimaryButton(tr("Prima fai una lezione", "Do a lesson first"), {}, enabled = false)
+        else -> PrimaryButton(tr("Inizia la sfida", "Start the challenge"), model::startChallenge)
     }
 }
 
 @Composable
 fun ChallengeTab(screen: HomeScreen) {
-    PageTitle("Sfida del giorno")
-    Text("Cinque domande miste su ciò che hai già incontrato. Ti confronti solo con te stesso.", style = body(17.sp, Palette.muted))
+    PageTitle(tr("Sfida del giorno", "Daily challenge"))
+    Text(
+        tr(
+            "Una prova breve, per i giorni con poco tempo: cinque domande su ciò che hai già incontrato, una volta al giorno. ",
+            "A short test for days when you’re pressed for time: five questions on what you’ve already met, once a day. ",
+        ) + if (screen.daily == null) {
+            tr("Per imparare cose nuove c’è la lezione di oggi, nel Percorso.", "To learn new things there’s today’s lesson, on the Path tab.")
+        } else {
+            tr("Per un esercizio più completo c’è la sessione di oggi, nel Percorso.", "For fuller practice there’s today’s session, on the Path tab.")
+        },
+        style = body(17.sp, Palette.muted),
+    )
     Card {
-        Text("Risposte giuste, ultimi 7 giorni", style = body(16.sp, weight = FontWeight.Bold))
+        Text(tr("Risposte giuste, ultimi 7 giorni", "Correct answers, last 7 days"), style = body(16.sp, weight = FontWeight.Bold))
         Row(Modifier.fillMaxWidth()) {
             screen.challenges.forEachIndexed { i, (day, right) ->
                 ChallengeColumn(day, right, i == 6, screen.week[i].second, Modifier.weight(1f))
@@ -458,9 +470,9 @@ fun ChallengeTab(screen: HomeScreen) {
         Image(painterResource(R.drawable.fennec), null, Modifier.size(120.dp))
         Text(
             when {
-                screen.challengeToday != null -> "Oggi ${screen.challengeToday} su 5. La prossima sfida arriva domani."
-                screen.practisedToday -> "Oggi ti sei già esercitato: la serie è a posto. La sfida è in più."
-                else -> "Per tenere la serie basta la sfida oppure la lezione. Non servono tutte e due."
+                screen.challengeToday != null -> tr("Oggi ${screen.challengeToday} su 5. La prossima sfida arriva domani.", "Today ${screen.challengeToday} out of 5. The next challenge comes tomorrow.")
+                screen.practisedToday -> tr("Oggi ti sei già esercitato: la serie è a posto. La sfida è in più.", "You’ve already practiced today: your streak is safe. The challenge is a bonus.")
+                else -> tr("Per tenere la serie basta la sfida oppure la lezione. Non servono tutte e due.", "The challenge or the lesson is enough to keep your streak. You don’t need both.")
             },
             style = body(16.sp, Palette.muted),
         )
@@ -469,14 +481,14 @@ fun ChallengeTab(screen: HomeScreen) {
 
 @Composable
 private fun ChallengeColumn(day: LocalDate, right: Int?, isToday: Boolean, state: DayState, modifier: Modifier) {
-    val name = if (isToday) "oggi" else day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ITALIAN)
+    val name = if (isToday) tr("oggi", "today") else day.dayOfWeek.getDisplayName(TextStyle.SHORT, Language.current.locale)
     val missing = when {
         isToday -> null
-        state == DayState.PRACTISED -> "lezione"
-        state == DayState.REST -> "riposo"
+        state == DayState.PRACTISED -> tr("lezione", "lesson")
+        state == DayState.REST -> tr("riposo", "rest")
         else -> null
     }
-    val description = "$name: " + (right?.let { "$it su 5" } ?: missing ?: "nessuna sfida")
+    val description = "$name: " + (right?.let { tr("$it su 5", "$it out of 5") } ?: missing ?: tr("nessuna sfida", "no challenge"))
     Column(
         modifier.clearAndSetSemantics { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -524,15 +536,15 @@ private fun Dot(filled: Boolean, dashed: Boolean) {
 @Composable
 fun ProgressTab(screen: HomeScreen) {
     var credits by rememberSaveable { mutableStateOf(false) }
-    PageTitle("Progressi")
+    PageTitle(tr("Progressi", "Progress"))
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.flame, null, Modifier.size(24.dp), tint = Palette.yellowDark)
             Text(
                 when (screen.streak) {
-                    0 -> "La serie parte oggi"
-                    1 -> "1 giorno di esercizio"
-                    else -> "${screen.streak} giorni di fila"
+                    0 -> tr("La serie parte oggi", "Your streak starts today")
+                    1 -> tr("1 giorno di esercizio", "1 day of practice")
+                    else -> tr("${screen.streak} giorni di fila", "${screen.streak} days in a row")
                 },
                 style = display(21.sp),
             )
@@ -543,49 +555,49 @@ fun ProgressTab(screen: HomeScreen) {
         val rest = screen.week.lastOrNull { it.second == DayState.REST }?.first
         Text(
             when {
-                screen.canRepair -> "Ieri hai riposato. Se ti eserciti oggi la serie resta intatta."
-                rest != null -> "${rest.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ITALIAN).replaceFirstChar { it.uppercase() }} hai riposato e la serie è rimasta intatta."
-                else -> "Un giorno di riposo a settimana non interrompe la serie."
+                screen.canRepair -> tr("Ieri hai riposato. Se ti eserciti oggi la serie resta intatta.", "You rested yesterday. If you practice today your streak stays intact.")
+                rest != null -> tr("${rest.dayOfWeek.getDisplayName(TextStyle.FULL, Language.current.locale).replaceFirstChar { it.uppercase() }} hai riposato e la serie è rimasta intatta.", "You rested on ${rest.dayOfWeek.getDisplayName(TextStyle.FULL, Language.current.locale)} and your streak stayed intact.")
+                else -> tr("Un giorno di riposo a settimana non interrompe la serie.", "One rest day a week doesn’t break your streak.")
             },
             style = body(15.sp, Palette.muted),
         )
     }
     screen.daily?.let { daily ->
         Card {
-            Text("I temi della sessione", style = display(21.sp))
+            Text(tr("I temi della sessione", "Session themes"), style = display(21.sp))
             daily.themes.forEach { (theme, progress) -> ThemeRow(theme, progress) }
             Text(
-                "Tre risposte giuste di fila rendono un tema più difficile, un errore più facile. Il confronto è solo con te stesso.",
+                tr("Tre risposte giuste di fila rendono un tema più difficile, un errore più facile. Il confronto è solo con te stesso.", "Three correct answers in a row make a theme harder, a mistake makes it easier. You only compete with yourself."),
                 style = body(14.sp, Palette.muted),
             )
         }
     }
     Card {
-        Text("Le tue abilità", style = display(21.sp))
+        Text(tr("Le tue abilità", "Your skills"), style = display(21.sp))
         val known = screen.skills.filter { it.introduced && (it.exercise.track == Track.MAIN || screen.guitar.on) }
         if (known.isEmpty()) {
-            Text("Qui vedrai come vanno gli esercizi, dopo la prima lezione.", style = body(15.sp, Palette.muted))
+            Text(tr("Qui vedrai come vanno gli esercizi, dopo la prima lezione.", "After your first lesson you’ll see here how the exercises are going."), style = body(15.sp, Palette.muted))
         } else {
             known.forEach { SkillRow(it, screen.today) }
             Text(
-                "All’ultimo gradino, con 17 risposte giuste su 20 in almeno due giorni, un’abilità è acquisita. Poi torna solo nei ripassi.",
+                tr("All’ultimo gradino, con 17 risposte giuste su 20 in almeno due giorni, un’abilità è acquisita. Poi torna solo nei ripassi.", "At the last stage, with 17 correct answers out of 20 over at least two days, a skill is acquired. After that it only comes back in reviews."),
                 style = body(14.sp, Palette.muted),
             )
         }
     }
     TextButton({ credits = true }, Modifier.fillMaxWidth()) {
-        Text("Crediti", style = body(14.sp, Palette.muted, FontWeight.SemiBold))
+        Text(tr("Crediti", "Credits"), style = body(14.sp, Palette.muted, FontWeight.SemiBold))
     }
     if (credits) Credits { credits = false }
 }
 
 @Composable
 private fun WeekDay(day: LocalDate, state: DayState, isToday: Boolean, modifier: Modifier) {
-    val name = day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ITALIAN)
+    val name = day.dayOfWeek.getDisplayName(TextStyle.FULL, Language.current.locale)
     val description = "$name: " + when (state) {
-        DayState.PRACTISED -> "esercizio fatto"
-        DayState.REST -> "riposo"
-        DayState.EMPTY -> if (isToday) "da fare" else "niente"
+        DayState.PRACTISED -> tr("esercizio fatto", "practiced")
+        DayState.REST -> tr("riposo", "rest")
+        DayState.EMPTY -> if (isToday) tr("da fare", "to do") else tr("niente", "nothing")
     }
     Column(
         modifier.clearAndSetSemantics { contentDescription = description },
@@ -620,7 +632,7 @@ private fun ThemeRow(theme: Theme, progress: ThemeProgress) {
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(theme.label, style = body(16.sp, weight = FontWeight.Bold), modifier = Modifier.weight(1f))
-            Text("gradino ${progress.step} di ${Ladder.STEPS.size}", style = body(14.sp, weight = FontWeight.SemiBold))
+            Text(tr("gradino ${progress.step} di ${Ladder.STEPS.size}", "stage ${progress.step} of ${Ladder.STEPS.size}"), style = body(14.sp, weight = FontWeight.SemiBold))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (step in 1..Ladder.STEPS.size) {
@@ -630,7 +642,7 @@ private fun ThemeRow(theme: Theme, progress: ThemeProgress) {
                 )
             }
         }
-        val before = progress.before?.let { if (it == progress.step) " · come quattro settimane fa" else " · quattro settimane fa: $it" }
+        val before = progress.before?.let { if (it == progress.step) tr(" · come quattro settimane fa", " · same as four weeks ago") else tr(" · quattro settimane fa: $it", " · four weeks ago: $it") }
         Text(Ladder.STEPS[progress.step - 1] + before.orEmpty(), style = body(14.sp, Palette.muted))
     }
 }
@@ -640,15 +652,15 @@ private fun SkillRow(skill: Skill, today: LocalDate) {
     val exercise = skill.exercise
     val atLast = skill.level >= exercise.required
     val status = when {
-        exercise.optional -> "facoltativo"
+        exercise.optional -> tr("facoltativo", "optional")
         skill.due != null -> when (val left = ChronoUnit.DAYS.between(today, skill.due)) {
-            in Long.MIN_VALUE..0L -> "ripasso oggi"
-            1L -> "ripasso domani"
-            else -> "ripasso tra $left giorni"
+            in Long.MIN_VALUE..0L -> tr("ripasso oggi", "review today")
+            1L -> tr("ripasso domani", "review tomorrow")
+            else -> tr("ripasso tra $left giorni", "review in $left days")
         }
-        else -> "in corso"
+        else -> tr("in corso", "in progress")
     }
-    val amount = if (skill.fromTest) "dal test" else if (atLast) "${skill.mastery} su 20" else "gradino ${skill.level} di ${exercise.required}"
+    val amount = if (skill.fromTest) tr("dal test", "from the test") else if (atLast) tr("${skill.mastery} su 20", "${skill.mastery} out of 20") else tr("gradino ${skill.level} di ${exercise.required}", "stage ${skill.level} of ${exercise.required}")
     val fraction = if (skill.fromTest) 1f else if (atLast) skill.mastery / 20f else (skill.level - 1f) / exercise.required
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -672,17 +684,17 @@ private fun Credits(onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = Palette.background,
-        title = { Text("Crediti", style = display(24.sp)) },
+        title = { Text(tr("Crediti", "Credits"), style = display(24.sp)) },
         text = {
             Text(
-                "Suoni di pianoforte: Salamander Grand Piano V3 di Alexander Holm, licenza CC BY 3.0 " +
-                    "(creativecommons.org/licenses/by/3.0). Le registrazioni sono state accorciate, accordate e portate allo stesso volume.\n\n" +
-                    "Chitarra classica, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT.\n\n" +
-                    "Chitarra elettrica: Electric Guitar FSBS di FreePats, pubblico dominio (CC0).\n\n" +
-                    "Caratteri: Fredoka e Figtree, SIL Open Font License 1.1.",
+                tr("Suoni di pianoforte: Salamander Grand Piano V3 di Alexander Holm, licenza CC BY 3.0 ", "Piano sounds: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 license ") +
+                    tr("(creativecommons.org/licenses/by/3.0). Le registrazioni sono state accorciate, accordate e portate allo stesso volume.\n\n", "(creativecommons.org/licenses/by/3.0). The recordings were shortened, tuned and brought to the same volume.\n\n") +
+                    tr("Chitarra classica, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT.\n\n", "Classical guitar, vibraphone and clarinet: FluidR3 by Frank Wen, MIT license.\n\n") +
+                    tr("Chitarra elettrica: Electric Guitar FSBS di FreePats, pubblico dominio (CC0).\n\n", "Electric guitar: Electric Guitar FSBS by FreePats, public domain (CC0).\n\n") +
+                    tr("Caratteri: Fredoka e Figtree, SIL Open Font License 1.1.", "Fonts: Fredoka and Figtree, SIL Open Font License 1.1."),
                 style = body(16.sp),
             )
         },
-        confirmButton = { TextButton(onClose) { Text("Chiudi", style = display(16.sp, Palette.blue)) } },
+        confirmButton = { TextButton(onClose) { Text(tr("Chiudi", "Close"), style = display(16.sp, Palette.blue)) } },
     )
 }

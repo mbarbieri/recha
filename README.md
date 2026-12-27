@@ -1,76 +1,81 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.13 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale). Chi li finisce trova la sessione quotidiana. Per chi suona c'è un percorso chitarra facoltativo, con il blues e i modi.
+An Android app for training your relative ear. Version 0.14 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
 
-- **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
-- **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
-- **Ripassi:** un'abilità acquisita torna dopo 1, 3, 7, 14 e 30 giorni; un errore la riporta al giorno dopo.
-- **Test iniziale:** facoltativo, 12 domande all'ultimo gradino di un livello. Con 10 giuste il livello si salta e si prova il successivo;
-  al terzo errore il test finisce. Le abilità saltate tornano nei ripassi.
-- **Sessione quotidiana:** dopo il livello 8, 12 domande nuove ogni giorno: quattro di ripasso, quattro sul tema della settimana,
-  due miste e due di musica reale. Strumento e tonalità cambiano sempre. Ogni tema ha quattro gradini di difficoltà (più veloce, più lungo):
-  si sale dopo tre risposte giuste di fila, si scende a ogni errore. In fondo al Percorso si può provare senza toccare i progressi.
-- **Percorso chitarra:** facoltativo, si accende nelle Impostazioni dopo il livello 6; gli esercizi si provano anche prima. Resta una lezione al giorno,
-  una volta normale e una volta di chitarra; nella sessione quotidiana quattro domande su dodici sono di chitarra. Prima il blues, poi i modi. Si risponde solo sullo schermo.
-- **Impostazioni:** dall'ingranaggio in alto. Chitarra nelle lezioni, tastiera per mancini, battere il tempo.
-- **Serie di giorni:** basta la lezione o la sfida, e un giorno di riposo a settimana non la interrompe.
+The app is in English and Italian. It follows the phone's language, and you can change it in Settings.
 
-Alcuni esercizi:
+- **Today's lesson:** 12 questions chosen from your progress. First a review, then a new exercise, then mixed questions.
+- **Daily challenge:** five questions on exercises you have already met, once a day.
+- **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day.
+- **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
+  the test ends at the third mistake. Skipped skills come back in the reviews.
+- **Daily session:** after level 8, 12 new questions every day: four reviews, four on the theme of the week,
+  two mixed and two of real music. The instrument and the key keep changing. Each theme has four stages of difficulty (faster, longer):
+  you go up after three correct answers in a row and down after every mistake. At the bottom of the Path you can try it without touching your progress.
+- **Guitar path:** optional, turned on in Settings after level 6; you can try the exercises before that. It is still one lesson a day,
+  alternating between the normal path and the guitar; in the daily session four questions out of twelve are about the guitar. First the blues, then the modes. You answer on the screen only.
+- **Settings:** from the gear at the top. Language, guitar in lessons, left-handed fretboard, tapping the beat.
+- **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it.
 
-- **Che forma ha?** Tre note: la melodia sale, scende, sale e scende, scende e sale?
-- **Che numero è?** Cadenza I–IV–V–I, poi una nota: è 1, 3 o 5?
-- **Ricostruisci.** Cadenza, poi una breve melodia da rimettere in ordine.
-- **Da 1 a 5.** Cadenza, poi una nota: quale dei primi cinque gradi della scala è?
-- **Batti il ritmo.** Una battuta di semiminime e crome da ripetere toccando lo schermo. Conta il rapporto tra i tocchi, non la velocità.
-- **Quale nota manca?** Cadenza, poi una scala che salta un grado: quale?
-- **Ricostruisci la melodia.** Cadenza, poi da tre a cinque note su tutta la scala, da riscrivere con le tessere da 1 a 7.
-- **Intervalli in salita, in discesa, insieme.** Due note: seconda, terza, quinta? All'inizio aiutano delle canzoni di riferimento.
-- **Segui la voce alta, segui il basso.** Due accordi: la voce indicata sale, resta o scende?
-- **Quale accordo è?** Cadenza, poi un accordo: I, IV o V?
-- **Ricostruisci il giro.** Cadenza, poi tre o quattro accordi da rimettere in fila seguendo il basso.
-- **Completa il giro.** Quattro accordi, in maggiore o in minore: ne manca uno, quale?
-- **Tra un grado e l'altro.** Cadenza, poi una nota fuori scala: è il ♭3, il ♯4 o il ♭7?
-- **Dove va casa?** La musica cambia tonalità: su quale grado della vecchia scala è la casa nuova?
-- **Trascrivi il frammento.** Da cinque a otto note di una melodia celebre, da scrivere con i numeri.
+Some of the exercises:
 
-Il blues, in due tappe:
+- **What shape is it?** Three notes: does the melody go up, down, up then down, or down then up?
+- **Which number is it?** A I–IV–V–I cadence, then a note: is it 1, 3 or 5?
+- **Rebuild it.** A cadence, then a short melody to put back in order.
+- **From 1 to 5.** A cadence, then a note: which of the first five degrees of the scale is it?
+- **Tap the rhythm.** A bar of quarter and eighth notes to repeat by tapping the screen. What counts is the ratio between taps, not the speed.
+- **Which note is missing?** A cadence, then a scale that skips a degree: which one?
+- **Rebuild the melody.** A cadence, then three to five notes from the whole scale, to write with tiles from 1 to 7.
+- **Intervals going up, going down, together.** Two notes: a second, a third, a fifth? At first, reference songs help.
+- **Follow the top voice, follow the bass.** Two chords: does that voice go up, stay or go down?
+- **Which chord is it?** A cadence, then a chord: I, IV or V?
+- **Rebuild the progression.** A cadence, then three or four chords to line up by following the bass.
+- **Complete the progression.** Four chords, in major or minor: one is missing, which one?
+- **Between the degrees.** A cadence, then a note outside the scale: is it the ♭3, the ♯4 or the ♭7?
+- **Where does home go?** The music changes key: which degree of the old scale is the new home?
+- **Write down the tune.** Five to eight notes of a famous melody, to write in numbers.
 
-- **Il giro:** accordo maggiore o di settima; quale accordo è, tra I7, IV7 e V7; a che punto delle 12 battute si è.
-- **Le note:** trova la nota sulla tastiera, c'è la blue note, pentatonica minore o maggiore, di quanto sale il bending, ripeti il lick.
+The blues, in two parts:
 
-I modi, in due tappe, sempre sopra una nota di fondo:
+- **The 12 bars:** major or seventh chord; which chord it is, among I7, IV7 and V7; where you are in the 12 bars.
+- **The notes:** find the note on the fretboard, is the blue note there, minor or major pentatonic, how far the bend goes, repeat the lick.
 
-- **Dorico e misolidio:** la nota che cambia (6 o ♭6, 7 o ♭7); che modo è, anche con maggiore e minore; trova la nota del modo sulla tastiera.
-- **Frigio, lidio e locrio:** le altre note che cambiano (2 o ♭2, 4 o ♯4, 5 o ♭5); tutti i modi; ripeti la frase.
+The modes, in two parts, always over a drone:
 
-## Compilare
+- **Dorian and Mixolydian:** the note that changes (6 or ♭6, 7 or ♭7); which mode it is, with major and minor too; find the note of the mode on the fretboard.
+- **Phrygian, Lydian and Locrian:** the other notes that change (2 or ♭2, 4 or ♯4, 5 or ♭5); all the modes; repeat the phrase.
 
-Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente questa cartella.
+## Building
+
+You need JDK 17 or later and Android SDK 36. Android Studio opens this folder directly.
 
     ./gradlew :app:assembleRelease      # APK in app/build/outputs/apk/release
-    ./gradlew :app:testDebugUnitTest    # test; le schermate finiscono in app/build/schermate
+    ./gradlew :app:testDebugUnitTest    # tests; screenshots go to app/build/schermate
 
-## Com'è fatto
+## How it is built
 
-- `music/`: gradi, melodie, cadenze, ritmi, accordi, intervalli con le loro canzoni, melodie celebri da trascrivere (`Phrase.kt`). Tutti i brani sono di pubblico dominio. Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
-- `audio/`: `SampleRenderer` crea l'audio dai campioni, `Player` lo riproduce e dice quale nota sta suonando.
-- `exercise/`: elenco degli esercizi (le domande dei livelli 7 e 8 sono in `MinorQuestions.kt` e `RealMusicQuestions.kt`), generazione delle domande e spiegazioni degli errori.
-- `lesson/`: `LessonPlan` sceglie che cosa fare oggi, `Progress` salva gradini, ripassi e giorni.
-- `lesson/DailySession.kt`: temi, difficoltà e domande della sessione quotidiana.
-- `audio/Microphone.kt`: altezza della voce per «Canta casa». L'audio non viene salvato.
-- Una risposta si conferma toccandola. Se è giusta si passa da soli alla domanda dopo (`CONFIRMATION_MILLIS`), se è sbagliata si resta a confrontare.
-- `music/Blues.kt`, `exercise/Blues*.kt` e `ui/BluesUi.kt`: accordi, giro, tastiera, domande e schermate del percorso chitarra.
-- `music/GuitarMode.kt`, `exercise/Mode*.kt` e `ui/ModeUi.kt`: i sette modi, la nota di fondo, domande e schermate. La tastiera è quella del blues con un tasto in più.
-- `ui/`: schermate in Jetpack Compose.
-- `tools/prepara_campioni.py`: rigenera i campioni di pianoforte in `assets/piano`. `tools/prepara_strumenti.py` fa lo stesso con chitarra classica, vibrafono e clarinetto, `tools/prepara_chitarra.py` con la chitarra elettrica.
+Comments in the code are in Italian.
 
-`app/prototipo.keystore` è una chiave di prova con password pubblica: serve ad aggiornare il prototipo
-senza disinstallarlo. Per pubblicare l'app va creata una chiave privata, fuori dal codice.
+- `text/Language.kt`: the two languages. Every text is written in the code in both, side by side: `tr("Giusto!", "Correct!")` for text shown right away, `"Casa" en "Home"` for text kept in memory.
+- `music/`: degrees, melodies, cadences, rhythms, chords, intervals with their songs, famous melodies to write down (`Phrase.kt`). All the tunes are in the public domain. To switch from numbers to do, re, mi, change `DegreeNames.current`.
+- `audio/`: `SampleRenderer` builds the audio from samples, `Player` plays it and reports which note is sounding.
+- `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`), question generation and explanations of mistakes.
+- `lesson/`: `LessonPlan` chooses what to do today, `Progress` saves stages, reviews and days.
+- `lesson/DailySession.kt`: themes, difficulty and questions of the daily session.
+- `audio/Microphone.kt`: the pitch of the voice for "Sing home". The audio is not saved.
+- You answer with a single tap. If the answer is right the app moves on by itself (`CONFIRMATION_MILLIS`), if it is wrong you stay and compare.
+- `music/Blues.kt`, `exercise/Blues*.kt` and `ui/BluesUi.kt`: chords, 12 bars, fretboard, questions and screens of the guitar path.
+- `music/GuitarMode.kt`, `exercise/Mode*.kt` and `ui/ModeUi.kt`: the seven modes, the drone, questions and screens. The fretboard is the blues one with an extra fret.
+- `ui/`: screens in Jetpack Compose.
+- `tools/prepara_campioni.py`: rebuilds the piano samples in `assets/piano`. `tools/prepara_strumenti.py` does the same for classical guitar, vibraphone and clarinet, `tools/prepara_chitarra.py` for the electric guitar.
 
-## Crediti
+`app/prototipo.keystore` is a test key with a public password: it lets you update the prototype
+without uninstalling it. Publishing the app requires a private key, kept out of the code.
 
-- Pianoforte: Salamander Grand Piano V3 di Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
-  Campioni accorciati, accordati e portati allo stesso volume.
-- Chitarra elettrica: [Electric Guitar FSBS (clean)](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) di FreePats, registrazioni di una chitarra vera, pubblico dominio (CC0, testo in `licenze/`).
-- Chitarra classica, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT (testo in `licenze/`), suonati con fluidsynth e preparati allo stesso modo.
-- Caratteri: Fredoka e Figtree, SIL Open Font License 1.1 (testi in `licenze/`).
+## Credits
+
+- Piano: Salamander Grand Piano V3 by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  Samples shortened, tuned and brought to the same volume.
+- Electric guitar: [Electric Guitar FSBS (clean)](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) by FreePats, recordings of a real guitar, public domain (CC0, text in `licenze/`).
+- Classical guitar, vibraphone and clarinet: FluidR3 by Frank Wen, MIT license (text in `licenze/`), played with fluidsynth and prepared the same way.
+- Fonts: Fredoka and Figtree, SIL Open Font License 1.1 (texts in `licenze/`).

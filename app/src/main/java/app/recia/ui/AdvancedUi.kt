@@ -36,13 +36,14 @@ import app.recia.exercise.TranscribeQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Asking
 import app.recia.music.Degree
+import app.recia.text.tr
 
 /** I tipi di accordo, uno per riga: i nomi sono lunghi. */
 @Composable
 internal fun ChordTypeContent(asking: Asking, question: ChordTypeQuestion, playing: Playing?, model: AppViewModel) {
-    Title("Che tipo di accordo è?")
-    Listen("Ascolta l’accordo", playing, model)
-    if (asking.aidVisible && asking.feedback == null) AidText("Dopo l’accordo senti le sue note una alla volta: sono tre o quattro?")
+    Title(tr("Che tipo di accordo è?", "What type of chord is it?"))
+    Listen(tr("Ascolta l’accordo", "Hear the chord"), playing, model)
+    if (asking.aidVisible && asking.feedback == null) AidText(tr("Dopo l’accordo senti le sue note una alla volta: sono tre o quattro?", "After the chord you’ll hear its notes one at a time: are there three or four?"))
     Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         question.choices.forEach { type ->
             val corner = RoundedCornerShape(22.dp)
@@ -65,9 +66,9 @@ internal fun ChordTypeContent(asking: Asking, question: ChordTypeQuestion, playi
 @Composable
 internal fun CompleteContent(asking: Asking, question: CompleteQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title("Quale accordo manca?")
-    Listen("Tonalità e giro", playing, model)
-    if (asking.aidVisible && !answered) AidText("Dopo il giro senti solo il basso.")
+    Title(tr("Quale accordo manca?", "Which chord is missing?"))
+    Listen(tr("Tonalità e giro", "Key and progression"), playing, model)
+    if (asking.aidVisible && !answered) AidText(tr("Dopo il giro senti solo il basso.", "After the progression you’ll hear just the bass."))
     Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         question.chords.forEachIndexed { i, chord ->
             val hidden = i == question.missing && !answered
@@ -80,7 +81,7 @@ internal fun CompleteContent(asking: Asking, question: CompleteQuestion, playing
                     .clip(corner)
                     .background(if (hidden) Color.White else chord.harmony.root.color)
                     .border(if (lit) 5.dp else 3.dp, if (lit) Palette.ink else if (hidden) Palette.lineStrong else chord.harmony.root.color, corner)
-                    .semantics(mergeDescendants = true) { contentDescription = "Accordo ${i + 1}: ${if (hidden) "da trovare" else chord.harmony.label}" },
+                    .semantics(mergeDescendants = true) { contentDescription = tr("Accordo ${i + 1}: ${if (hidden) "da trovare" else chord.harmony.label}", "Chord ${i + 1}: ${if (hidden) "to find" else chord.harmony.label}") },
                 contentAlignment = Alignment.Center,
             ) { Text(if (hidden) "?" else chord.harmony.label, style = display(30.sp), maxLines = 1) }
         }
@@ -92,11 +93,11 @@ internal fun CompleteContent(asking: Asking, question: CompleteQuestion, playing
 @Composable
 internal fun ChromaticContent(asking: Asking, question: ChromaticQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title(if (question.line.size == 1) "Quale nota fuori scala è?" else "Quale nota fuori scala c’era?")
-    Listen(if (question.line.size == 1) "Tonalità e nota" else "Tonalità e melodia", playing, model)
+    Title(if (question.line.size == 1) tr("Quale nota fuori scala è?", "Which note outside the scale is it?") else tr("Quale nota fuori scala c’era?", "Which note outside the scale was there?"))
+    Listen(if (question.line.size == 1) tr("Tonalità e nota", "Key and note") else tr("Tonalità e melodia", "Key and melody"), playing, model)
     if (answered || asking.aidVisible) {
         Stairs(Degree.entries, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
-        if (!answered) AidText("Dopo senti il gradino sotto, la nota e il gradino sopra.")
+        if (!answered) AidText(tr("Dopo senti il gradino sotto, la nota e il gradino sopra.", "Then you’ll hear the degree below, the note and the degree above."))
     }
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (question.choices.size > 3) 8.dp else 12.dp)) {
         question.choices.forEach { chromatic ->
@@ -121,14 +122,14 @@ internal fun ChromaticContent(asking: Asking, question: ChromaticQuestion, playi
 @Composable
 internal fun NewKeyContent(asking: Asking, question: NewKeyQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title("Su quale grado è andata casa?")
-    Listen("Ascolta la musica", playing, model)
+    Title(tr("Su quale grado è andata casa?", "Which degree did home move to?"))
+    Listen(tr("Ascolta la musica", "Hear the music"), playing, model)
     Text(
-        "Conta dalla casa dell’inizio.", style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
+        tr("Conta dalla casa dell’inizio.", "Count from the home at the start."), style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
     if (answered || asking.aidVisible) {
         Stairs(Degree.entries, playing?.cue, 170.dp, Modifier.padding(top = 14.dp), onTap = model::playStep)
-        if (!answered) AidText("Dopo la musica si sale dalla casa vecchia fino a quella nuova.")
+        if (!answered) AidText(tr("Dopo la musica si sale dalla casa vecchia fino a quella nuova.", "After the music, it climbs from the old home to the new one."))
     }
     DegreeChoices(question.choices, asking, model, if (question.choices.size > 3) 8.dp else 12.dp)
 }
@@ -136,15 +137,15 @@ internal fun NewKeyContent(asking: Asking, question: NewKeyQuestion, playing: Pl
 @Composable
 internal fun ChangedBarContent(asking: Asking, question: ChangedBarQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title("Quale battuta cambia?")
-    Listen("Ascolta le due frasi", playing, model)
+    Title(tr("Quale battuta cambia?", "Which bar changes?"))
+    Listen(tr("Ascolta le due frasi", "Hear the two phrases"), playing, model)
     Text(
-        "Una casella per battuta, in ordine. Si accendono in entrambe le frasi.",
+        tr("Una casella per battuta, in ordine. Si accendono in entrambe le frasi.", "One box per bar, in order. They light up in both phrases."),
         style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
     // Dopo la risposta il confronto fa sentire una battuta sola, nota per nota: si accende il disegno, non le caselle.
     val single = playing?.clip == Clip.MINE || playing?.clip == Clip.RIGHT
-    PositionChoices(question.first.size, "Battuta", playing?.cue?.takeIf { !single }, asking, model, numbered = true)
+    PositionChoices(question.first.size, tr("Battuta", "Bar"), playing?.cue?.takeIf { !single }, asking, model, numbered = true)
     if (answered) {
         NoteDrawing(question.notes, true, playing.takeIf { single }, split = question.changed.size)
     } else if (asking.aidVisible) {
@@ -154,8 +155,8 @@ internal fun ChangedBarContent(asking: Asking, question: ChangedBarQuestion, pla
 
 @Composable
 internal fun TranscribeContent(asking: Asking, question: TranscribeQuestion, playing: Playing?, model: AppViewModel) {
-    Title("Scrivi la melodia con i numeri")
-    Listen("Tonalità e melodia", playing, model)
-    if (asking.aidVisible && asking.feedback == null) VersionButtons(model, listOf("Prima metà", "Seconda metà"))
+    Title(tr("Scrivi la melodia con i numeri", "Write the melody in numbers"))
+    Listen(tr("Tonalità e melodia", "Key and melody"), playing, model)
+    if (asking.aidVisible && asking.feedback == null) VersionButtons(model, listOf(tr("Prima metà", "First half"), tr("Seconda metà", "Second half")))
     DegreeSequence(asking, question, Degree.entries, Degree.entries, playing, model)
 }

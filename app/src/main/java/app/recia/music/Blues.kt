@@ -1,5 +1,7 @@
 package app.recia.music
 
+import app.recia.text.tr
+
 /**
  * I dodici gradi come si chiamano nel blues. Quelli abbassati stanno tra due gradi della scala maggiore, [lower] e [upper].
  * A differenza di [Chromatic], qui la nota tra il 4 e il 5 si chiama ♭5; solo nel modo lidio è il ♯4.
@@ -18,12 +20,12 @@ enum class BluesNote(val lower: Degree, val upper: Degree = lower) {
             altered -> "♭" + DegreeNames.current.short(upper)
             else -> DegreeNames.current.short(upper)
         }
-    val withArticle get() = if (altered) "il $label" else DegreeNames.current.withArticle(upper)
-    val from get() = if (altered) "dal $label" else DegreeNames.current.from(upper)
-    val to get() = if (altered) "al $label" else DegreeNames.current.to(upper)
+    val withArticle get() = if (altered) tr("il $label", "the $label") else DegreeNames.current.withArticle(upper)
+    val from get() = if (altered) tr("dal $label", "from $label") else DegreeNames.current.from(upper)
+    val to get() = if (altered) tr("al $label", "to $label") else DegreeNames.current.to(upper)
 
     /** «del ♭3», «dell’1» */
-    val of get() = if (altered) "del $label" else DegreeNames.current.from(upper).replaceFirst("da", "de")
+    val of get() = tr(if (altered) "del $label" else DegreeNames.current.from(upper).replaceFirst("da", "de"), withArticle)
 
     companion object {
         /** Il grado di una nota a questi semitoni da casa, in qualsiasi ottava. */
@@ -96,7 +98,7 @@ enum class BluesChord(val label: String, val root: Degree, val notes: List<Int>)
     FIVE("V7", Degree.FIVE, listOf(7, 11, 17, 19));
 
     /** «l’accordo IV7» */
-    val withArticle get() = "l’accordo $label"
+    val withArticle get() = tr("l’accordo $label", "the $label chord")
 
     /** Il numero romano, senza la settima. */
     val roman get() = label.dropLast(1)
