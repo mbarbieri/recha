@@ -62,7 +62,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
 
     /**
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
-     * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7».
+     * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7», il IV in «Quale accordo è?».
      * Con gli intervalli resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
      */
     private fun novelty(exercise: Exercise): List<Step> {
@@ -128,15 +128,21 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
      * Dodici domande miste su un livello, da porre all'ultimo gradino richiesto. «Batti il tempo» compare una volta sola,
      * perché dura molto; le domande in più vanno agli esercizi in cui è più difficile indovinare a caso.
      * Dal livello 2 al 4 si comincia ascoltando i gradi, perché chi sa già la musica può non conoscere questi nomi.
-     * I nomi degli intervalli invece sono quelli di sempre.
+     * Nel livello 6 si ascoltano gli accordi I, IV e V. I nomi degli intervalli invece sono quelli di sempre.
      */
     fun test(stage: Int): List<Step> {
         val exercises = skills.map { it.exercise }.filter { it.stage == stage }
         val tapping = exercises.filter { it == Exercise.TAP }
         val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
         val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size)))
-        val degrees = when (stage) { 1, 5 -> null; 2 -> Exercise.NUMBER; 3 -> Exercise.DEGREES; else -> Exercise.SCALE_DEGREES }
-        return listOfNotNull(degrees?.let(::GuidedListening)) + questions
+        val names = when (stage) {
+            2 -> Exercise.NUMBER
+            3 -> Exercise.DEGREES
+            4 -> Exercise.SCALE_DEGREES
+            6 -> Exercise.CHORDS
+            else -> null
+        }
+        return listOfNotNull(names?.let(::GuidedListening)) + questions
     }
 
     companion object {
@@ -150,8 +156,8 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         const val MIXED = "Domande miste"
         const val CHALLENGE = "Sfida del giorno"
 
-        /** Al secondo gradino presentano un grado mai sentito. */
-        private val NEW_DEGREE_AT_TWO = setOf(Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES)
+        /** Al secondo gradino presentano un grado o un accordo mai sentito. */
+        private val NEW_DEGREE_AT_TWO = setOf(Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES, Exercise.CHORDS)
 
         fun hasAid(exercise: Exercise) = exercise !in setOf(Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY)
 

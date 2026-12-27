@@ -2,6 +2,8 @@ package app.recia
 
 import app.recia.exercise.BeatQuestion
 import app.recia.exercise.ChangedQuestion
+import app.recia.exercise.ChordQualityQuestion
+import app.recia.exercise.ChordQuestion
 import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.DirectionQuestion
 import app.recia.exercise.Exercise
@@ -17,6 +19,7 @@ import app.recia.exercise.MissingQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.OptionQuestion
+import app.recia.exercise.ProgressionQuestion
 import app.recia.exercise.PullQuestion
 import app.recia.exercise.Question
 import app.recia.exercise.QuestionFactory
@@ -30,16 +33,20 @@ import app.recia.exercise.SingQuestion
 import app.recia.exercise.StepQuestion
 import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
+import app.recia.exercise.VoiceQuestion
 import app.recia.exercise.WiderQuestion
 import app.recia.exercise.check
 import app.recia.lesson.Ask
 import app.recia.lesson.LessonPlan
 import app.recia.music.Bar
 import app.recia.music.Degree
+import app.recia.music.Harmony
 import app.recia.music.Instrument
 import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Rhythm
+import app.recia.music.Voice
+import app.recia.music.Voicing
 import app.recia.music.onsets
 import app.recia.music.scale
 import app.recia.music.walkHome
@@ -143,7 +150,7 @@ class QuestionTest {
     private fun each(times: Int, exercise: Exercise, test: (Int, Question) -> Unit) {
         for (level in exercise.levels.indices.map { it + 1 }) {
             val questions = List(times) { factory.question(exercise, level) }
-            Option.of(exercise)?.forEach { option -> assertEquals(times / 2, questions.count { it.answer == option }) }
+            Option.of(exercise)?.let { all -> all.forEach { option -> assertEquals(times / all.size, questions.count { it.answer == option }) } }
             questions.forEach { question ->
                 assertTrue("$question", question.sound.events.filter { it.instrument == Instrument.PIANO && it.gain > 0 }.all { it.midi in 41..81 })
                 test(level, question)
@@ -517,6 +524,104 @@ class QuestionTest {
         assertEquals(
             "Dal 2 al 4 si contano tre gradini, compresi i due estremi: è una terza. È mezzo tono più stretta della terza maggiore.",
             q.check(Interval.MAJOR_THIRD).text,
+        )
+    }
+
+    private val bassRange = QuestionFactory.LOWEST_BASS..62
+
+    @Test fun `gli accordi contengono le note giuste, con il basso sotto e il grado chiesto in alto`() {
+        for (voicing in Voicing.ALL) for (tonic in QuestionFactory.CHORD_TONICS) {
+            val upper = voicing.upper(tonic)
+            val classes = listOf(0, 4, 7).map { (tonic + voicing.harmony.root.semitones + it) % 12 }.toSet()
+            assertEquals("$voicing", classes, upper.map { it % 12 }.toSet())
+            assertEquals(3, upper.size)
+            assertEquals(upper.sorted(), upper)
+            assertEquals(tonic + scale(voicing.top), upper.last())
+            assertEquals((tonic + voicing.harmony.root.semitones) % 12, voicing.bass(tonic) % 12)
+            assertTrue(voicing.bass(tonic) < upper.first())
+            assertTrue(upper.last() <= RANGE.last)
+        }
+        assertEquals(Voicing.ALL.size, Voicing.ALL.toSet().size)
+    }
+
+    @Test fun `tra maggiore e minore cambia solo la terza`() {
+        val positions = mutableSetOf<Int>()
+        each(300, Exercise.CHORD_QUALITY) { level, q ->
+            q as ChordQualityQuestion
+            val (major, minor) = listOf(Option.MAJOR, Option.MINOR).map { q.notesFor(it) }
+            assertEquals(listOf(1), major.zip(minor) { a, b -> a - b }.filter { it != 0 })
+            assertEquals(if (level == 3) 4 else 3, q.notes.size)
+            assertTrue(q.notes.last() in RANGE && q.notes.first() in bassRange.first..RANGE.last)
+            assertEquals(level > 1, q.sound.events.all { it.start == 0.0 })
+            if (level == 3) positions += q.position
+        }
+        assertEquals(setOf(0, 1, 2), positions)
+    }
+
+    @Test fun `la voce da seguire si muove come dice la risposta`() {
+        for ((exercise, voice) in listOf(Exercise.TOP_VOICE to Voice.TOP, Exercise.BASS_VOICE to Voice.BASS)) {
+            each(300, exercise) { level, q ->
+                q as VoiceQuestion
+                assertEquals(voice, q.voice)
+                val (a, b) = q.notes
+                val (c, d) = q.notes(if (voice == Voice.TOP) Voice.BASS else Voice.TOP)
+                assertEquals(when (q.answer) { Option.UP -> 1; Option.DOWN -> -1; else -> 0 }, (b - a).compareTo(0))
+                if (level == 1 && a != b) assertTrue(abs(b - a) >= 5)
+                if (level == 2 && voice == Voice.TOP) assertTrue(abs(b - a) <= 2)
+                if (level > 1 && a == b) assertTrue(c != d)
+                if (level == 3 && a != b) assertTrue((b > a) != (d > c) && c != d)
+                assertTrue(q.chords.all { it.bass(q.tonic) in bassRange && it.upper(q.tonic).last() in RANGE })
+                assertEquals(voice == Voice.BASS && level == 1, q.strongBass)
+            }
+        }
+    }
+
+    @Test fun `l'accordo da riconoscere varia posizione solo all'ultimo gradino`() {
+        val tops = mutableMapOf<Int, MutableSet<Voicing>>()
+        each(300, Exercise.CHORDS) { level, q ->
+            q as ChordQuestion
+            assertEquals(if (level == 1) 2 else 3, q.choices.size)
+            assertTrue(q.answer in q.choices)
+            assertTrue(q.chord.bass(q.tonic) in bassRange)
+            tops.getOrPut(level) { mutableSetOf() } += q.chord
+        }
+        assertEquals(listOf(2, 3, Voicing.ALL.size), (1..3).map { tops.getValue(it).size })
+    }
+
+    @Test fun `i giri non ripetono mai un accordo di seguito`() {
+        for ((exercise, lengths) in listOf(Exercise.BASS_LINE to listOf(3, 3, 4), Exercise.PROGRESSION to listOf(3, 4, 4))) {
+            each(200, exercise) { level, q ->
+                q as ProgressionQuestion
+                assertEquals(lengths[level - 1], q.answer.size)
+                assertTrue(q.answer.zipWithNext().all { (a, b) -> a != b })
+                assertEquals(q.answer.indices.toList(), q.sound.events.mapNotNull { it.cue }.distinct())
+                val again = factory.question(exercise, level, q.answer) as ProgressionQuestion
+                assertEquals(q.answer, again.answer)
+            }
+        }
+    }
+
+    @Test fun `gli errori sugli accordi si spiegano`() {
+        val seen = sortedSetOf<String>()
+        for (exercise in Exercise.entries.filter { it.stage == 6 }) for (level in exercise.levels.indices) repeat(60) {
+            val q = factory.question(exercise, level + 1)
+            val choices: List<Any> = when (q) {
+                is ChordQuestion -> q.choices
+                is ProgressionQuestion -> listOf(q.answer, q.answer.reversed(), q.answer.dropLast(1) + Harmony.entries.first { it != q.answer.last() })
+                else -> (q as OptionQuestion).options
+            }
+            choices.forEach { given ->
+                val feedback = q.check(given)
+                assertEquals(given == q.answer, feedback.correct)
+                assertEquals(feedback.correct, feedback.mine == null)
+                seen += "${exercise.name} ${if (feedback.correct) "OK" else "NO"}: ${feedback.title} | ${feedback.text}"
+            }
+        }
+        seen.groupBy { it.substringBefore(":") }.forEach { (_, texts) -> texts.shuffled(Random(1)).take(7).forEach(::println) }
+        val q = ChordQuestion(60, Voicing.close(Harmony.SUBDOMINANT), Harmony.entries)
+        assertEquals(
+            "Il basso era il 4, non il 5. L’accordo IV si allontana da casa, senza fretta di tornarci.",
+            q.check(Harmony.DOMINANT).text,
         )
     }
 }

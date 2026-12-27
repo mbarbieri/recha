@@ -15,6 +15,8 @@ import app.recia.audio.Clip
 import app.recia.audio.Microphone
 import app.recia.audio.Player
 import app.recia.exercise.ChangedQuestion
+import app.recia.exercise.ChordQualityQuestion
+import app.recia.exercise.ChordQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
 import app.recia.exercise.FindIntervalQuestion
@@ -24,7 +26,7 @@ import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MissingQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
-import app.recia.exercise.PullQuestion
+import app.recia.exercise.ProgressionQuestion
 import app.recia.exercise.Question
 import app.recia.exercise.QuestionFactory
 import app.recia.exercise.Shape
@@ -38,9 +40,11 @@ import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
+import app.recia.music.Harmony
 import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Score
+import app.recia.music.Voicing
 import app.recia.music.cadence
 import app.recia.music.melody
 import app.recia.music.pair
@@ -327,11 +331,10 @@ class AppViewModel(
             exercise == Exercise.SCALE_DEGREES ->
                 Guided(factory.nextTonic(1), (listOf(Degree.ONE) + QuestionFactory.scaleChoices(level(exercise))).distinct())
             exercise == Exercise.MISSING || exercise == Exercise.SCALE_MELODY -> Guided(factory.nextTonic(1), Degree.entries)
-            // Dopo ogni nota si sente anche dove si ferma.
-            exercise == Exercise.PULL -> Examples(
-                exercise,
-                options!!.map { it.label to (factory.question(exercise, 1, it) as PullQuestion).aidedSound },
-            )
+            // Dopo ogni nota si sente anche dove si ferma; dopo gli accordi, la voce da seguire.
+            exercise == Exercise.PULL || exercise == Exercise.TOP_VOICE || exercise == Exercise.BASS_VOICE ->
+                Examples(exercise, options!!.map { it.label to factory.question(exercise, 1, it).aidedSound })
+            exercise.stage == 6 -> chordExamples(exercise)
             exercise == Exercise.CHANGED -> Examples(
                 exercise,
                 listOf("Cambia la prima nota", "Cambia la seconda nota", "Cambia l’ultima nota").mapIndexed { i, name -> example(name, i, 1) },
@@ -393,6 +396,33 @@ class AppViewModel(
                 }
             },
         )
+    }
+
+    private fun chordExamples(exercise: Exercise): Examples {
+        val level = level(exercise)
+        if (exercise == Exercise.CHORD_QUALITY) {
+            // Dalla stessa nota, così cambia solo la terza.
+            val question = factory.question(exercise, 1) as ChordQualityQuestion
+            return Examples(exercise, Option.of(exercise)!!.map { it.label to question.split(it) })
+        }
+        val tonic = factory.nextTonic(1, QuestionFactory.CHORD_TONICS)
+        fun chords(vararg harmonies: Harmony) = ProgressionQuestion(exercise, tonic, harmonies.map(Voicing::close))
+        val items = when (exercise) {
+            Exercise.CHORDS -> QuestionFactory.harmonies(level).map { harmony ->
+                val chord = Voicing.close(harmony)
+                "${harmony.label}: il basso è ${DegreeNames.current.withArticle(harmony.root)}" to ChordQuestion(tonic, chord, emptyList()).withBass(chord)
+            }
+            Exercise.BASS_LINE -> chords(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT).let {
+                listOf("Tre accordi" to it.play(it.chords), "Solo il loro basso" to it.bassLine(it.chords))
+            }
+            else -> listOf(
+                chords(Harmony.TONIC, Harmony.DOMINANT, Harmony.TONIC),
+                chords(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.TONIC),
+                chords(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT, Harmony.TONIC),
+            ).map { question -> question.answer.joinToString("–") { it.label } to question.play(question.chords) }
+        }
+        // La cadenza prima del primo esempio dà la tonalità.
+        return Examples(exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score })
     }
 
     private fun reference(first: Int, interval: Interval, up: Boolean): Score {
@@ -477,6 +507,8 @@ class AppViewModel(
                 is NumberQuestion -> question.home
                 is MissingQuestion -> question.tonic
                 is KeyIntervalQuestion -> question.tonic
+                // Nel registro del basso, come nella domanda.
+                is ChordQuestion -> question.tonic - 12
                 else -> return
             }
             else -> return
@@ -621,6 +653,7 @@ class AppViewModel(
                     confusions += listOf(question.answer, given).sorted().joinToString(" e ", transform = DegreeNames.current::withArticle)
                 }
                 is Interval -> confusions += listOf(question.answer as Interval, given).sorted().joinToString(" e ") { it.definite }
+                is Harmony -> confusions += listOf(question.answer as Harmony, given).sorted().joinToString(" e ") { it.withArticle }
             }
             mistakes += question.exercise
             // La sfida è di cinque domande diverse: gli errori tornano nelle lezioni.

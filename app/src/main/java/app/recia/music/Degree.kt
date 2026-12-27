@@ -32,6 +32,7 @@ class DegreeNames(
     private val article: Map<Degree, String>,
     private val from: Map<Degree, String>,
     private val to: Map<Degree, String>,
+    private val on: Map<Degree, String>,
 ) {
     fun short(degree: Degree) = short.getValue(degree)
 
@@ -44,12 +45,16 @@ class DegreeNames(
     /** «all’1», «al 3» */
     fun to(degree: Degree) = to.getValue(degree)
 
+    /** «sull’1», «sul 3» */
+    fun on(degree: Degree) = on.getValue(degree)
+
     companion object {
         val numbers = DegreeNames(
             short = Degree.entries.associateWith { "${it.step + 1}" },
             article = Degree.entries.associateWith { if (it == Degree.ONE) "l’1" else "il ${it.step + 1}" },
             from = Degree.entries.associateWith { if (it == Degree.ONE) "dall’1" else "dal ${it.step + 1}" },
             to = Degree.entries.associateWith { if (it == Degree.ONE) "all’1" else "al ${it.step + 1}" },
+            on = Degree.entries.associateWith { if (it == Degree.ONE) "sull’1" else "sul ${it.step + 1}" },
         )
         private val solfege = Degree.entries.zip(listOf("do", "re", "mi", "fa", "sol", "la", "si")).toMap()
         val syllables = DegreeNames(
@@ -57,6 +62,7 @@ class DegreeNames(
             article = solfege.mapValues { "il ${it.value}" },
             from = solfege.mapValues { "dal ${it.value}" },
             to = solfege.mapValues { "al ${it.value}" },
+            on = solfege.mapValues { "sul ${it.value}" },
         )
 
         val current = numbers
