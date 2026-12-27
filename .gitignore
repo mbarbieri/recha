@@ -4,3 +4,9 @@ build/
 local.properties
 .idea/
 *.iml
+
+# Firma dell'app: chiave e password restano fuori dal repository
+*.keystore
+*.jks
+*.p12
+firma.properties

@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -14,28 +15,32 @@ android {
         applicationId = "app.recia"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.16"
+        versionCode = 17
+        versionName = "0.17"
     }
 
-    // Chiave di prova, uguale per tutti: serve solo ad aggiornare il prototipo senza disinstallarlo.
-    // Per pubblicare l'app servirà una chiave privata, da tenere fuori dal codice.
-    signingConfigs {
-        create("prototype") {
-            storeFile = file("prototipo.keystore")
-            storePassword = "android"
-            keyAlias = "prototipo"
-            keyPassword = "android"
+    // La chiave privata sta fuori dal repository. firma.properties contiene storeFile (relativo a quel file),
+    // storePassword, keyAlias e keyPassword. Senza quel file l'APK di release resta non firmato.
+    val signingFile = file(System.getenv("RECIA_FIRMA") ?: rootProject.file("firma.properties").path)
+    if (signingFile.exists()) {
+        val signing = Properties().apply { signingFile.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = signingFile.resolveSibling(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
         }
     }
 
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("prototype") }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("prototype")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
+
+    // I testi delle licenze di suoni e caratteri viaggiano con l'app.
+    sourceSets["main"].assets.srcDir("../licenze")
 
     buildFeatures { compose = true }
 
