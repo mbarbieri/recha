@@ -1,15 +1,71 @@
 package app.recia.exercise
 
+import app.recia.music.BEATS_PER_BAR
 import app.recia.music.Degree
+import app.recia.music.Instrument
 import app.recia.music.Score
+import app.recia.music.SoundEvent
+import app.recia.music.Tune
 import app.recia.music.cadence
+import app.recia.music.drone
 import app.recia.music.melody
+import app.recia.music.phrase
+import app.recia.music.scale
+import app.recia.music.walk
 
-/** Gli esercizi del prototipo, con i nomi dei loro gradini di difficoltà. */
-enum class Exercise(val title: String, val levels: List<String>) {
-    SHAPE("Che forma ha?", listOf("Salti ampi", "Salti medi", "Passi piccoli")),
-    NUMBER("Che numero è?", listOf("1 o 5", "1, 3 o 5", "In due ottave")),
-    REBUILD("Ricostruisci", listOf("Due note", "Tre note", "Quattro note")),
+/**
+ * Gli esercizi nell'ordine del percorso, con i nomi dei loro gradini di difficoltà.
+ * I progressi sono salvati con il nome della costante: non va cambiato.
+ *
+ * @param stage livello del percorso: 1 = Suoni, 2 = Casa.
+ * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
+ * @param optional non entra nelle lezioni e non serve a completare il livello.
+ */
+enum class Exercise(
+    val stage: Int,
+    val title: String,
+    val levels: List<String>,
+    val required: Int = levels.size,
+    val optional: Boolean = false,
+) {
+    SAME(1, "Uguale o diverso?", listOf("Salto ampio", "Salto medio", "Un tono", "Mezzo tono")),
+    DIRECTION(1, "Sale o scende?", listOf("Un’ottava", "Salto ampio", "Salto medio", "Un tono", "Mezzo tono (facoltativo)"), required = 4),
+    SHAPE(1, "Che forma ha?", listOf("Salti ampi", "Salti medi", "Passi piccoli")),
+    MEMORY(1, "C’era questa nota?", listOf("Due note", "Tre note", "Quattro note")),
+    MELODY(1, "Stessa melodia?", listOf("Cambia la forma", "Una nota su quattro", "Una nota su cinque")),
+    ON_BEAT(1, "A tempo o no?", listOf("Molto sfasato", "Meno sfasato", "Poco sfasato")),
+    TAP(1, "Batti il tempo", listOf("Con il clic", "Il clic sparisce", "Solo musica")),
+    RESOLVED(2, "È tornata a casa?", listOf("Sospesa sul 7", "Sospesa sul 4", "Sospesa sul 2")),
+    FIND_HOME(2, "Trova casa", listOf("Finisce a casa", "Passa da casa")),
+    HOME_OR_NOT(2, "Casa o no?", listOf("Contro 7 e 4", "Contro il 2", "Contro 3 e 5", "In due ottave")),
+    NUMBER(2, "Che numero è?", listOf("1 o 5", "1, 3 o 5", "In due ottave")),
+    REBUILD(2, "Ricostruisci", listOf("Due note", "Tre note", "Quattro note")),
+    SING(2, "Canta casa", listOf("Con la nota data", "Senza la nota"), optional = true),
+    ;
+
+    /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
+    val sibling: Exercise
+        get() = when (this) {
+            SAME -> DIRECTION
+            DIRECTION -> SHAPE
+            SHAPE -> DIRECTION
+            MEMORY -> MELODY
+            MELODY -> MEMORY
+            ON_BEAT -> TAP
+            TAP -> ON_BEAT
+            RESOLVED -> FIND_HOME
+            FIND_HOME -> RESOLVED
+            HOME_OR_NOT -> RESOLVED
+            NUMBER -> REBUILD
+            REBUILD -> NUMBER
+            SING -> FIND_HOME
+        }
+
+    companion object {
+        /** Gli esercizi che entrano in lezioni, ripassi e sfide. */
+        val path = entries.filter { !it.optional }
+        val stages = listOf("Suoni", "Casa")
+    }
 }
 
 enum class Shape(val label: String, val first: Int, val second: Int) {
@@ -19,11 +75,58 @@ enum class Shape(val label: String, val first: Int, val second: Int) {
     DOWN_UP("Scende e sale", -1, 1),
 }
 
-/** Una domanda già generata. [answer] è la risposta giusta: una forma, un grado o una lista di gradi. */
+/** Le risposte degli esercizi con due sole scelte. */
+enum class Option(val label: String) {
+    SAME("Uguale"), DIFFERENT("Diverso"),
+    UP("Sale"), DOWN("Scende"),
+    YES("Sì"), NO("No"),
+    SAME_MELODY("Uguali"), DIFFERENT_MELODY("Diverse"),
+    ON_TIME("A tempo"), OFF_TIME("Fuori tempo"),
+    RESOLVED("A casa"), SUSPENDED("Sospesa"),
+    HOME("Casa"), NOT_HOME("Non casa"),
+    ;
+
+    companion object {
+        /** Le due scelte di un esercizio, o null se si risponde in un altro modo. */
+        fun of(exercise: Exercise): List<Option>? = when (exercise) {
+            Exercise.SAME -> listOf(SAME, DIFFERENT)
+            Exercise.DIRECTION -> listOf(UP, DOWN)
+            Exercise.MEMORY -> listOf(YES, NO)
+            Exercise.MELODY -> listOf(SAME_MELODY, DIFFERENT_MELODY)
+            Exercise.ON_BEAT -> listOf(ON_TIME, OFF_TIME)
+            Exercise.RESOLVED -> listOf(RESOLVED, SUSPENDED)
+            Exercise.HOME_OR_NOT -> listOf(HOME, NOT_HOME)
+            else -> null
+        }
+    }
+}
+
+/** Una domanda già generata. [answer] è la risposta giusta, del tipo previsto dall'esercizio. */
 sealed interface Question {
     val exercise: Exercise
     val answer: Any
     val sound: Score
+
+    /** Ciò che si sente quando l'aiuto è visibile. */
+    val aidedSound: Score get() = sound
+}
+
+/** Domanda con due scelte. */
+sealed interface OptionQuestion : Question {
+    override val answer: Option
+    val options get() = Option.of(exercise)!!
+}
+
+data class SameQuestion(val first: Int, val second: Int, val distance: Int) : OptionQuestion {
+    override val exercise get() = Exercise.SAME
+    override val answer get() = if (first == second) Option.SAME else Option.DIFFERENT
+    override val sound get() = melody(listOf(first, second))
+}
+
+data class DirectionQuestion(val first: Int, val second: Int) : OptionQuestion {
+    override val exercise get() = Exercise.DIRECTION
+    override val answer get() = if (second > first) Option.UP else Option.DOWN
+    override val sound get() = melody(listOf(first, second))
 }
 
 data class ShapeQuestion(val start: Int, val firstJump: Int, val secondJump: Int, override val answer: Shape) : Question {
@@ -38,7 +141,82 @@ data class ShapeQuestion(val start: Int, val firstJump: Int, val secondJump: Int
     }
 }
 
+data class MemoryQuestion(val notes: List<Int>, val probe: Int) : OptionQuestion {
+    override val exercise get() = Exercise.MEMORY
+    override val answer get() = if (probe in notes) Option.YES else Option.NO
+    override val sound get() = melody(notes).then(melody(listOf(probe), cues = listOf(notes.size)), 0.8)
+}
+
+data class MelodyQuestion(val first: List<Int>, val second: List<Int>) : OptionQuestion {
+    override val exercise get() = Exercise.MELODY
+    override val answer get() = if (first == second) Option.SAME_MELODY else Option.DIFFERENT_MELODY
+
+    /** Il cue della seconda melodia continua dopo quello della prima. */
+    fun play(version: Int, from: Int = 0, until: Int = first.size) =
+        (if (version == 0) first else second).let { notes ->
+            melody(notes.subList(from, until), 0.55, (from until until).map { it + version * notes.size })
+        }
+    override val sound get() = play(0).then(play(1), 0.9)
+}
+
+/** [offset] è lo spostamento del clic, in frazioni di battito: 0 = a tempo. */
+data class BeatQuestion(val tune: Tune, val offset: Double, val levelOffset: Double) : OptionQuestion {
+    override val exercise get() = Exercise.ON_BEAT
+    override val answer get() = if (offset == 0.0) Option.ON_TIME else Option.OFF_TIME
+    fun play(bars: Int, from: Int, offset: Double) =
+        tune.score(bars).with(tune.clicks(from, bars * BEATS_PER_BAR, offset))
+
+    /** La prima battuta è senza clic, per far sentire la pulsazione della musica. */
+    override val sound get() = play(3, BEATS_PER_BAR, offset)
+}
+
+data class TapQuestion(val tune: Tune, val clicksUntil: Int) : Question {
+    override val exercise get() = Exercise.TAP
+    override val answer get() = TAPS
+    override val sound get() = tune.score(BARS).let { if (clicksUntil > 0) it.with(tune.clicks(0, clicksUntil)) else it }
+
+    companion object {
+        const val TAPS = 16
+        const val BARS = 8
+    }
+}
+
 private const val PAUSE_AFTER_CADENCE = 0.4
+
+/** [steps] sono gradini della scala sopra [tonic]. */
+data class ResolvedQuestion(val tonic: Int, val steps: List<Int>, val suspendedOn: Int) : OptionQuestion {
+    override val exercise get() = Exercise.RESOLVED
+    override val answer get() = if (steps.last() == 0) Option.RESOLVED else Option.SUSPENDED
+    fun play(steps: List<Int>) = phrase(steps.map { tonic + scale(it) })
+    override val sound get() = play(steps)
+    override val aidedSound get() = sound.then(melody(listOf(tonic), 1.0, listOf(0)), 0.5)
+}
+
+/** [choices] sono tre gradini della scala, uno solo è casa. [answer] è la sua posizione. */
+data class FindHomeQuestion(val tonic: Int, val steps: List<Int>, val choices: List<Int>) : Question {
+    override val exercise get() = Exercise.FIND_HOME
+    override val answer get() = choices.indexOf(0)
+    fun choice(i: Int) = melody(listOf(tonic + scale(choices[i])), 0.9, listOf(i))
+    override val sound: Score
+        get() = choices.indices.fold(phrase(steps.map { tonic + scale(it) })) { score, i ->
+            score.then(choice(i), if (i == 0) 0.7 else 0.2)
+        }
+    override val aidedSound get() = sound.let { it.with(drone(tonic - 12, it.duration)) }
+}
+
+/** [step] è il gradino della nota; dal 7 in su è nell'ottava alta. */
+data class HomeOrNotQuestion(val tonic: Int, val step: Int) : OptionQuestion {
+    override val exercise get() = Exercise.HOME_OR_NOT
+    override val answer get() = if (step % 7 == 0) Option.HOME else Option.NOT_HOME
+
+    /** Dal 7 si sale a casa, dagli altri gradi si scende. */
+    private val home get() = Math.floorDiv(step + 1, 7) * 7
+    val walkHome get() = walk(tonic, step, home).withCue(null)
+    val note get() = melody(listOf(tonic + scale(step)), 1.0, listOf(null))
+    val inKey get() = cadence(tonic).then(note, PAUSE_AFTER_CADENCE)
+    override val sound get() = inKey
+    override val aidedSound get() = inKey.then(walkHome, 0.5)
+}
 
 data class NumberQuestion(
     val tonic: Int,
@@ -59,3 +237,19 @@ data class RebuildQuestion(val tonic: Int, override val answer: List<Degree>, va
     fun play(degrees: List<Degree>) = melody(degrees.map { tonic + it.semitones })
     override val sound get() = cadence(tonic).then(play(answer), PAUSE_AFTER_CADENCE)
 }
+
+/** Si risponde con l'altezza cantata, in semitoni MIDI. [answer] è la tonica: vale in ogni ottava. */
+data class SingQuestion(val tonic: Int, val steps: List<Int>, val noteGiven: Boolean) : Question {
+    override val exercise get() = Exercise.SING
+    override val answer get() = tonic
+    val home get() = melody(listOf(tonic), 1.2, listOf(null))
+    override val sound
+        get() = phrase(steps.map { tonic + scale(it) }).let { if (noteGiven) it.then(home, 0.6) else it }
+
+    /** Distanza da casa in semitoni, da -6 a 6, ignorando l'ottava. */
+    fun distance(midi: Double) = (midi - tonic + 6).mod(12.0) - 6
+}
+
+/** I tocchi come clic, per riascoltarsi. */
+fun tapsScore(millis: List<Long>): Score =
+    Score(millis.map { SoundEvent((it - millis.first()) / 1000.0, 0.08, 0, instrument = Instrument.CLICK) })

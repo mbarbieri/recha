@@ -9,6 +9,7 @@ import app.recia.music.melody
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -57,10 +58,13 @@ class PlayerTest {
     }
 
     @Test fun `un nuovo suono interrompe il precedente e stop ferma tutto`() {
+        // L'audio simulato finisce subito: gli stati si registrano mentre passano, invece di campionarli.
+        val seen = Collections.synchronizedSet(mutableSetOf<Clip>())
+        scope.launch(Dispatchers.Unconfined) { player.playing.collect { state -> state?.let { seen += it.clip } } }
         repeat(5) { player.play(Clip.QUESTION to melody(List(8) { 60 })) }
-        waitFor("domanda") { player.playing.value?.clip == Clip.QUESTION }
+        waitFor("domanda") { Clip.QUESTION in seen }
         player.play(Clip.SINGLE to melody(List(8) { 67 }))
-        waitFor("nota singola") { player.playing.value?.clip == Clip.SINGLE }
+        waitFor("nota singola") { Clip.SINGLE in seen }
         player.stop()
         waitFor("silenzio") { player.playing.value == null }
         Thread.sleep(100)

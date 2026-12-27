@@ -10,8 +10,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -19,21 +19,39 @@ import app.recia.audio.Clip
 import app.recia.audio.Player
 import app.recia.audio.Playing
 import app.recia.exercise.Exercise
+import app.recia.exercise.FindHomeQuestion
+import app.recia.exercise.NumberQuestion
+import app.recia.exercise.OptionQuestion
 import app.recia.exercise.QuestionFactory
+import app.recia.exercise.RebuildQuestion
+import app.recia.exercise.Shape
+import app.recia.exercise.ShapeQuestion
+import app.recia.exercise.SingQuestion
+import app.recia.exercise.TapQuestion
 import app.recia.lesson.AppViewModel
+import app.recia.lesson.Ask
 import app.recia.lesson.Asking
+import app.recia.lesson.DayState
 import app.recia.lesson.EndScreen
-import app.recia.lesson.Guided
+import app.recia.lesson.Examples
 import app.recia.lesson.HomeScreen
+import app.recia.lesson.LessonPlan
 import app.recia.lesson.LessonScreen
 import app.recia.lesson.LevelChange
 import app.recia.lesson.Progress
+import app.recia.lesson.Tab
 import app.recia.music.Degree
 import app.recia.music.Score
 import app.recia.ui.ReciaApp
 import app.recia.ui.ReciaTheme
+import java.io.File
+import java.time.Duration
+import java.time.LocalDate
+import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,10 +61,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.time.Duration
-import java.time.LocalDate
-import kotlin.random.Random
 
 class FakePlayer : Player {
     override val playing = MutableStateFlow<Playing?>(null)
@@ -63,9 +77,11 @@ class AppTest {
     @get:Rule val compose = createComposeRule()
 
     private var day = LocalDate.of(2027, 1, 4)
-    private val progress = Progress(ApplicationProvider.getApplicationContext<Context>()) { day }
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val progress = Progress(context) { day }
     private val player = FakePlayer()
-    private val model = AppViewModel(progress, QuestionFactory(Random(3))) { player }
+    private var voice = listOf<Double?>()
+    private val model = AppViewModel(progress, QuestionFactory(Random(3)), { voice.asFlow() }) { player }
 
     private fun shot(name: String) {
         compose.waitForIdle()
@@ -77,15 +93,30 @@ class AppTest {
 
     private fun asking() = (model.screen as LessonScreen).content as Asking
     private fun wrong(asking: Asking): Any = when (val question = asking.question) {
-        is app.recia.exercise.ShapeQuestion -> app.recia.exercise.Shape.entries.first { it != question.answer }
-        is app.recia.exercise.NumberQuestion -> question.choices.first { it != question.answer }
-        is app.recia.exercise.RebuildQuestion -> question.answer.reversed().let { if (it == question.answer) question.answer.map { Degree.ONE } else it }
+        is OptionQuestion -> question.options.first { it != question.answer }
+        is ShapeQuestion -> Shape.entries.first { it != question.answer }
+        is NumberQuestion -> question.choices.first { it != question.answer }
+        is RebuildQuestion -> question.answer.reversed().let { if (it == question.answer) question.answer.map { Degree.ONE } else it }
+        is FindHomeQuestion -> (question.answer + 1) % 3
+        is TapQuestion -> taps(question, 1.3)
+        is SingQuestion -> question.tonic + 2.0
     }
+
+    private fun right(asking: Asking): Any = when (val question = asking.question) {
+        is TapQuestion -> taps(question, 1.0)
+        is SingQuestion -> question.tonic - 12.2
+        else -> question.answer
+    }
+
+    private fun taps(question: TapQuestion, speed: Double) = List(TapQuestion.TAPS) { (5000 + it * question.tune.beat * 1000 / speed).toLong() }
 
     private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
     private fun answer(choice: Any) {
-        if (choice is List<*>) {
+        if (asking().question is TapQuestion) {
+            player.playing.value = Playing(Clip.QUESTION, 1)
+            (choice as List<*>).forEach { model.tap(it as Long) }
+        } else if (choice is List<*>) {
             choice.forEach { model.addTile(it as Degree) }
             assertNull(asking().feedback)
             passTime(AppViewModel.LAST_TILE_MILLIS)
@@ -97,41 +128,43 @@ class AppTest {
     private fun lesson(prefix: String) {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
         shot("${prefix}_00_casa")
-        compose.onNodeWithText("Comincia la lezione").performClick()
+        compose.onNodeWithText("Lezione di oggi, 5 minuti").performClick()
         var i = 0
+        var questions = 0
         while (model.screen is LessonScreen) {
             i++
             val n = i.toString().padStart(2, '0')
             val content = (model.screen as LessonScreen).content
             if (content is Asking) {
-                if (content.aidVisible) player.playing.value = Playing(Clip.QUESTION, 2)
+                questions++
+                if (content.aidVisible) player.playing.value = Playing(Clip.QUESTION, 1)
                 shot("${prefix}_${n}_a")
                 player.playing.value = null
-                compose.onNodeWithText("Controlla").assertDoesNotExist()
-                answer(if (i % 3 == 0) wrong(content) else content.question.answer)
+                val mistake = i % 4 == 0
+                answer(if (mistake) wrong(content) else right(content))
                 compose.waitForIdle()
-                assertEquals(i % 3 != 0, asking().feedback!!.correct)
-                if (i % 3 == 0) player.playing.value = Playing(Clip.RIGHT, 1)
+                assertEquals(!mistake, asking().feedback!!.correct)
+                if (mistake) player.playing.value = Playing(Clip.RIGHT, 1)
                 shot("${prefix}_${n}_b")
+                if (!mistake) {
+                    // Risposta giusta: nessun pulsante, si avanza da soli.
+                    compose.onNodeWithText("Continua").assertDoesNotExist()
+                    val before = model.screen
+                    passTime(AppViewModel.CONFIRMATION_MILLIS - 100)
+                    assertEquals(before, model.screen)
+                    passTime(200)
+                    assertTrue(before != model.screen)
+                    continue
+                }
             } else {
-                assertTrue(content is Guided)
                 shot("${prefix}_$n")
             }
-            if (content is Asking && i % 3 != 0) {
-                // Risposta giusta: nessun pulsante, si avanza da soli.
-                compose.onNodeWithText("Continua").assertDoesNotExist()
-                val before = model.screen
-                passTime(AppViewModel.CONFIRMATION_MILLIS - 100)
-                assertEquals(before, model.screen)
-                passTime(200)
-                assertTrue(before != model.screen)
-            } else {
-                // Errore: si resta finché l'utente non continua.
-                passTime(10_000)
-                compose.onNodeWithText("Continua").performClick()
-            }
+            // Errore o ascolto: si resta finché l'utente non continua.
+            passTime(10_000)
+            compose.onNodeWithText("Continua").performClick()
             compose.waitForIdle()
         }
+        assertEquals(12, questions)
         assertTrue(model.screen is EndScreen)
         shot("${prefix}_99_fine")
         assertEquals(1, progress.streak())
@@ -139,18 +172,161 @@ class AppTest {
         assertTrue(model.screen is HomeScreen)
     }
 
-    @Test fun lezioneCompleta() = lesson("normale")
+    @Test fun primaLezione() {
+        lesson("prima")
+        assertEquals(setOf(Exercise.SAME, Exercise.DIRECTION), progress.skills().filter { it.introduced }.map { it.exercise }.toSet())
+    }
 
+    /** I progressi salvati dalla 0.2 restano validi. */
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
-    fun lezioneSuSchermoPiccolo() {
-        progress.setLevel(Exercise.NUMBER, 2)
-        progress.setLevel(Exercise.REBUILD, 3)
+    fun lezioneSuSchermoPiccoloDopoLaVersione02() {
+        context.getSharedPreferences("progressi", Context.MODE_PRIVATE).edit()
+            .putInt("gradino_NUMBER", 2).putInt("gradino_REBUILD", 3).putString("risposte_SHAPE", "1101").commit()
+        assertEquals(
+            setOf(Exercise.SHAPE, Exercise.NUMBER, Exercise.REBUILD),
+            progress.skills().filter { it.introduced }.map { it.exercise }.toSet(),
+        )
+        model.show(Tab.PATH)
+        assertEquals(Exercise.SAME, (model.screen as HomeScreen).focus)
         lesson("piccolo")
+        assertEquals(2, progress.level(Exercise.NUMBER))
+    }
+
+    /** Ogni esercizio, a ogni gradino, con risposta giusta e sbagliata. */
+    @Test fun tuttiGliEsercizi() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        for (exercise in Exercise.entries) for (level in exercise.levels.indices.map { it + 1 }) {
+            val name = "es_${exercise.ordinal.toString().padStart(2, '0')}_${exercise.name}_$level"
+            model.startPractice(exercise, level)
+            if ((model.screen as LessonScreen).content !is Asking) {
+                assertTrue(level == 1)
+                shot("${name}_0_ascolto")
+                model.next()
+            }
+            if (level == 1) player.playing.value = Playing(Clip.QUESTION, 1)
+            shot("${name}_1")
+            player.playing.value = null
+            answer(wrong(asking()))
+            assertFalse(asking().feedback!!.correct)
+            passTime(5_000)
+            if (level == 1) shot("${name}_2_errore")
+            model.next()
+            answer(right(asking()))
+            assertTrue("$exercise $level: ${asking().feedback}", asking().feedback!!.correct)
+            if (level == 1) shot("${name}_3_giusto")
+            model.goHome()
+        }
+    }
+
+    @Test fun sfidaUnaVoltaAlGiorno() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        compose.onNodeWithText("Sfida").performClick()
+        compose.onNodeWithText("Prima fai una lezione").assertExists()
+        Exercise.path.take(4).forEach(progress::markIntroduced)
+        listOf(3, 4, null, 5, 2, 4).forEachIndexed { i, right ->
+            day = LocalDate.of(2027, 1, 4).plusDays(i.toLong())
+            if (right != null) { progress.saveChallenge(right); progress.markToday() }
+        }
+        day = LocalDate.of(2027, 1, 10)
+        model.show(Tab.CHALLENGE)
+        shot("sfida")
+        compose.onNodeWithText("Inizia la sfida").performClick()
+        repeat(5) {
+            assertFalse(asking().aidAvailable || asking().aidVisible)
+            answer(if (it == 1) wrong(asking()) else right(asking()))
+            model.next()
+        }
+        shot("sfida_fine")
+        assertEquals(4, progress.challenge(day))
+        assertEquals(6, progress.streak())
+        model.goHome()
+        shot("sfida_fatta")
+        compose.onNodeWithText("Fatta, a domani").assertExists()
+        model.startChallenge()
+        assertTrue(model.screen is HomeScreen)
+        day = day.plusDays(1)
+        model.startChallenge()
+        assertTrue(model.screen is LessonScreen)
+    }
+
+    @Test fun progressi() {
+        Exercise.path.take(5).forEachIndexed { i, exercise ->
+            progress.setLevel(exercise, if (i == 3) 2 else exercise.required)
+            repeat(if (i < 3) 20 else 6) {
+                day = LocalDate.of(2027, 1, 4).plusDays(it / 7L)
+                progress.markToday()
+                progress.record(exercise, it != 3)
+            }
+        }
+        day = LocalDate.of(2027, 1, 8)
+        progress.markToday()
+        day = LocalDate.of(2027, 1, 9)
+        model.show(Tab.PROGRESS)
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        shot("progressi")
+        compose.onNodeWithText("Percorso").performClick()
+        shot("percorso")
+    }
+
+    @Test fun battereIlTempo() {
+        model.startPractice(Exercise.TAP, 1)
+        model.next()
+        val beat = ((asking().question as TapQuestion).tune.beat * 1000).toLong()
+        // In silenzio il tocco fa ripartire la musica e non conta.
+        val before = player.played.size
+        model.tap(1000)
+        assertNull(asking().selection)
+        assertEquals(before + 1, player.played.size)
+        player.playing.value = Playing(Clip.QUESTION, null)
+        repeat(5) { model.tap(1000 + it * beat) }
+        assertEquals(5, (asking().selection as List<*>).size)
+        model.tap(1000 + 9 * beat)
+        assertEquals(1, (asking().selection as List<*>).size)
+        repeat(15) { model.tap(1000 + (10 + it) * beat + if (it % 2 == 0) 20 else -20) }
+        assertTrue(asking().feedback!!.correct)
+    }
+
+    @Test fun chiNonPuoBattereProsegueConLAltroEsercizio() {
+        Exercise.path.take(6).forEach { progress.setLevel(it, 2) }
+        model.startLesson()
+        repeat(3) { model.next() }
+        assertEquals(Exercise.TAP, ((model.screen as LessonScreen).content as Examples).exercise)
+        model.next()
+        model.skipTapping()
+        assertEquals(Exercise.ON_BEAT, asking().question.exercise)
+        while (model.screen is LessonScreen) {
+            (asking().question.exercise).let { assertTrue(it != Exercise.TAP) }
+            model.next()
+        }
+        model.goHome()
+        assertTrue((model.screen as HomeScreen).focus != Exercise.TAP)
+    }
+
+    @Test fun cantareCasa() {
+        model.startPractice(Exercise.SING, 1)
+        model.next()
+        val tonic = (asking().question as SingQuestion).tonic
+        fun sing(vararg pitches: Double?) { voice = pitches.toList() }
+        // Prima cerca la nota, poi la tiene un'ottava sotto: vale.
+        sing(*Array(20) { tonic + 3.0 - it * 0.1 }, *Array(10) { null }, *Array(40) { tonic - 12.3 })
+        passTime(300)
+        player.playing.value = Playing(Clip.QUESTION, null); passTime(50)
+        assertFalse(model.voice.listening)
+        player.playing.value = null; passTime(300)
+        assertTrue(asking().feedback.toString(), asking().feedback!!.correct)
+        model.next()
+        val second = (asking().question as SingQuestion).tonic
+        sing(*Array(60) { second + 2.0 })
+        player.playing.value = Playing(Clip.QUESTION, null); passTime(50)
+        player.playing.value = null; passTime(300)
+        assertEquals("Hai cantato più in alto.", asking().feedback!!.text)
     }
 
     @Test fun ricostruisciConLeTessere() {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
+        progress.markIntroduced(Exercise.REBUILD)
+        model.show(Tab.PATH)
         compose.onNodeWithText("Ricostruisci").performScrollTo().performClick()
         shot("scelta_gradino")
         compose.onNodeWithText("2. Tre note").performClick()
@@ -174,6 +350,7 @@ class AppTest {
 
     @Test fun inSecondoPianoNonSuona() {
         model.startLesson()
+        model.next()
         answer(asking().question.answer)
         model.onVisible(false)
         val before = player.played.size
@@ -183,6 +360,7 @@ class AppTest {
 
     @Test fun uscireAnnullaIlPassaggioAutomatico() {
         model.startLesson()
+        model.next()
         answer(asking().question.answer)
         model.goHome()
         passTime(5_000)
@@ -190,15 +368,49 @@ class AppTest {
     }
 
     @Test fun gradini() {
-        repeat(9) { assertNull(progress.record(Exercise.SHAPE, it != 0)) }
-        assertEquals(LevelChange.UP, progress.record(Exercise.SHAPE, false))
+        // Otto giuste su dieci: si sale appena è certo, anche prima della decima risposta.
+        repeat(8) { assertNull(progress.record(Exercise.SHAPE, it != 0)) }
+        assertEquals(LevelChange.UP, progress.record(Exercise.SHAPE, true))
         assertEquals(2, progress.level(Exercise.SHAPE))
-        repeat(9) { assertNull(progress.record(Exercise.SHAPE, it < 5)) }
+        repeat(4) { assertNull(progress.record(Exercise.SHAPE, false)) }
         assertEquals(LevelChange.DOWN, progress.record(Exercise.SHAPE, false))
         assertEquals(1, progress.level(Exercise.SHAPE))
     }
 
+    @Test fun ripassiADistanza() {
+        val exercise = Exercise.SAME
+        progress.setLevel(exercise, exercise.required)
+        // Diciassette giuste nello stesso giorno non bastano: ne servono due diversi.
+        repeat(20) { assertNull(progress.record(exercise, true)) }
+        day = day.plusDays(1)
+        assertEquals(LevelChange.ACQUIRED, progress.record(exercise, true))
+        for (interval in listOf(1L, 3L, 7L, 14L, 30L, 30L)) {
+            assertEquals(day.plusDays(interval), progress.skill(exercise).due)
+            // Prima della scadenza una risposta giusta non cambia niente.
+            progress.record(exercise, true)
+            assertEquals(day.plusDays(interval), progress.skill(exercise).due)
+            day = day.plusDays(interval)
+            assertEquals(null, progress.record(exercise, true))
+        }
+        progress.record(exercise, false)
+        assertEquals(day.plusDays(1), progress.skill(exercise).due)
+        repeat(4) { progress.record(exercise, false) }
+        assertFalse(progress.skill(exercise).acquired)
+        assertEquals(exercise.required - 1, progress.level(exercise))
+    }
+
+    @Test fun esercitarsiSuUnGradinoPiuFacileNonToccaLAbilitaAcquisita() {
+        progress.setLevel(Exercise.SAME, 4)
+        repeat(20) { progress.record(Exercise.SAME, true) }
+        day = day.plusDays(1); progress.record(Exercise.SAME, true)
+        val before = progress.skill(Exercise.SAME)
+        model.startPractice(Exercise.SAME, 1)
+        repeat(6) { answer(wrong(asking())); model.next() }
+        assertEquals(before, progress.skill(Exercise.SAME))
+    }
+
     @Test fun leRisposteConAiutoNonContano() {
+        progress.markIntroduced(Exercise.NUMBER)
         model.startPractice(Exercise.NUMBER, 1)
         repeat(10) {
             if (!asking().aidVisible) model.showAid()
@@ -212,6 +424,55 @@ class AppTest {
         progress.markToday(); day = day.plusDays(1); progress.markToday()
         assertEquals(2, progress.streak())
         day = day.plusDays(1); assertEquals(2, progress.streak())
-        day = day.plusDays(1); assertEquals(0, progress.streak())
+        // Un giorno saltato si recupera, due no.
+        day = day.plusDays(1); assertEquals(2, progress.streak()); assertTrue(progress.canRepair())
+        day = day.plusDays(1); assertEquals(0, progress.streak()); assertFalse(progress.canRepair())
+        day = day.minusDays(1); progress.markToday()
+        assertEquals(3, progress.streak())
+        assertEquals(DayState.REST, progress.week()[5].second)
+        // Un secondo giorno saltato nella stessa settimana interrompe la serie.
+        day = day.plusDays(2); progress.markToday()
+        assertEquals(2, progress.streak())
+    }
+
+    /** Chi impara con costanza arriva in fondo, e ogni lezione resta varia e di 12 domande. */
+    @Test fun unPercorsoIntero() {
+        for ((accuracy, limit) in listOf(1.0 to 60, 0.92 to 90)) {
+            context.getSharedPreferences("progressi", Context.MODE_PRIVATE).edit().clear().commit()
+            val random = Random(5)
+            var lessons = 0
+            var stageTwo = 0
+            while (!Exercise.path.all { progress.skill(it).acquired }) {
+                lessons++
+                assertTrue("dopo $lessons lezioni: ${progress.skills()}", lessons <= limit)
+                val plan = LessonPlan(progress.skills(), day, random = random)
+                val steps = plan.lesson()
+                assertEquals(12, steps.count { it is Ask })
+                assertTrue(steps.count { it is Ask && !it.aidVisible && it.exercise == Exercise.TAP } <= 4)
+                val focus = plan.focus
+                if (stageTwo == 0 && focus?.stage == 2) stageTwo = lessons
+                val changed = mutableSetOf<Exercise>()
+                steps.filterIsInstance<Ask>().forEach { ask ->
+                    progress.markIntroduced(ask.exercise)
+                    if (!ask.aidVisible && progress.record(ask.exercise, random.nextDouble() < accuracy) != null) changed += ask.exercise
+                }
+                if (focus != null && focus !in changed) progress.countLesson(focus)
+                progress.markToday()
+                day = day.plusDays(1)
+            }
+            println("PERCORSO accuratezza $accuracy: livello 2 dalla lezione $stageTwo, tutto acquisito in $lessons")
+            assertEquals(lessons, progress.streak())
+        }
+    }
+
+    /** Anche chi sbaglia molto non resta bloccato sullo stesso esercizio. */
+    @Test fun chiRestaFermoProsegue() {
+        progress.markIntroduced(Exercise.SAME)
+        repeat(3) {
+            assertEquals(Exercise.SAME, LessonPlan(progress.skills(), day).focus)
+            progress.countLesson(Exercise.SAME)
+        }
+        val plan = LessonPlan(progress.skills(), day)
+        assertEquals(Exercise.DIRECTION, plan.focus)
     }
 }

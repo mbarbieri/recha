@@ -1,6 +1,13 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. Questo è il primo prototipo: tre esercizi dei livelli 1 e 2.
+App Android per allenare l'orecchio relativo. La versione 0.3 contiene i livelli 1 (Suoni) e 2 (Casa), completi.
+
+- **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
+- **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
+- **Ripassi:** un'abilità acquisita torna dopo 1, 3, 7, 14 e 30 giorni; un errore la riporta al giorno dopo.
+- **Serie di giorni:** basta la lezione o la sfida, e un giorno di riposo a settimana non la interrompe.
+
+Alcuni esercizi:
 
 - **Che forma ha?** Tre note: la melodia sale, scende, sale e scende, scende e sale?
 - **Che numero è?** Cadenza I–IV–V–I, poi una nota: è 1, 3 o 5?
@@ -17,8 +24,9 @@ Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente q
 
 - `music/`: gradi, melodie, cadenze. Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
 - `audio/`: `PianoRenderer` crea l'audio dai campioni, `Player` lo riproduce e dice quale nota sta suonando.
-- `exercise/`: generazione delle domande e spiegazioni degli errori.
-- `lesson/`: struttura della lezione, gradini, giorni di fila.
+- `exercise/`: elenco degli esercizi, generazione delle domande e spiegazioni degli errori.
+- `lesson/`: `LessonPlan` sceglie che cosa fare oggi, `Progress` salva gradini, ripassi e giorni.
+- `audio/Microphone.kt`: altezza della voce per «Canta casa». L'audio non viene salvato.
 - Una risposta si conferma toccandola. Se è giusta si passa da soli alla domanda dopo (`CONFIRMATION_MILLIS`), se è sbagliata si resta a confrontare.
 - `ui/`: schermate in Jetpack Compose.
 - `tools/prepara_campioni.py`: rigenera i campioni di pianoforte in `assets/piano`.

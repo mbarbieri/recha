@@ -1,12 +1,16 @@
 package app.recia.music
 
-/** Una nota da suonare. [cue] dice allo schermo che cosa evidenziare mentre si sente. */
+enum class Instrument { PIANO, CLICK }
+
+/** Una nota da suonare. Con [gain] 0 è muta e serve solo a dare il [cue].
+ * [cue] dice allo schermo che cosa evidenziare mentre si sente. */
 data class SoundEvent(
     val start: Double,
     val duration: Double,
     val midi: Int,
     val gain: Float = 1f,
     val cue: Int? = null,
+    val instrument: Instrument = Instrument.PIANO,
 ) {
     val end get() = start + duration
 }
@@ -18,6 +22,12 @@ data class Score(val events: List<SoundEvent>) {
         val offset = duration + gap
         return Score(events + next.events.map { it.copy(start = it.start + offset) })
     }
+
+    /** Due suoni insieme. */
+    fun with(other: Score) = Score(events + other.events)
+
+    /** Tutto il brano evidenzia la stessa cosa; con null non evidenzia nulla. */
+    fun withCue(cue: Int?) = Score(events.map { it.copy(cue = cue) })
 }
 
 const val NOTE_SECONDS = 0.7
@@ -43,12 +53,28 @@ fun cadence(tonic: Int): Score {
     })
 }
 
-/** Dal grado indicato si scende la scala fino a casa. Il cue è il gradino, 0 = casa. */
-fun walkHome(tonic: Int, from: Degree): Score {
-    var time = 0.0
-    val events = (from.step downTo 0).map { step ->
-        val length = if (step == from.step || step == 0) 0.8 else 0.45
-        SoundEvent(time, length, tonic + MAJOR_STEPS[step], cue = step).also { time += length }
-    }
-    return Score(events)
+/** Una melodia tonale: note brevi, l'ultima più lunga. */
+fun phrase(notes: List<Int>, cues: List<Int?> = notes.map { null }): Score =
+    Score(notes.mapIndexed { i, midi ->
+        SoundEvent(i * 0.5, if (i == notes.lastIndex) 1.0 else 0.5, midi, cue = cues[i])
+    })
+
+/** Nota tenuta in sottofondo per tutta la durata indicata, ribattuta prima che si spenga. */
+fun drone(midi: Int, seconds: Double): Score {
+    val length = 2.0
+    val times = generateSequence(0.0) { it + length }.takeWhile { it < seconds }
+    return Score(times.map { SoundEvent(it, minOf(length, seconds - it), midi, 0.25f) }.toList())
 }
+
+/** Cammina sulla scala da un gradino a un altro. Il cue è il gradino, 0 = casa. */
+fun walk(tonic: Int, from: Int, to: Int): Score {
+    val steps = if (from >= to) (from downTo to).toList() else (from..to).toList()
+    var time = 0.0
+    return Score(steps.map { step ->
+        val length = if (step == from || step == to) 0.8 else 0.45
+        SoundEvent(time, length, tonic + scale(step), cue = step).also { time += length }
+    })
+}
+
+/** Dal grado indicato si scende la scala fino a casa. */
+fun walkHome(tonic: Int, from: Degree): Score = walk(tonic, from.step, 0)
