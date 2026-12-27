@@ -18,16 +18,20 @@ import androidx.test.core.app.ApplicationProvider
 import app.recia.audio.Clip
 import app.recia.audio.Player
 import app.recia.audio.Playing
+import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.OptionQuestion
 import app.recia.exercise.QuestionFactory
 import app.recia.exercise.RebuildQuestion
+import app.recia.exercise.RhythmQuestion
 import app.recia.exercise.Shape
 import app.recia.exercise.ShapeQuestion
 import app.recia.exercise.SingQuestion
 import app.recia.exercise.TapQuestion
+import app.recia.exercise.TapRhythmQuestion
+import app.recia.exercise.TileQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Ask
 import app.recia.lesson.Asking
@@ -40,8 +44,11 @@ import app.recia.lesson.LessonScreen
 import app.recia.lesson.LevelChange
 import app.recia.lesson.Progress
 import app.recia.lesson.Tab
+import app.recia.music.Bar
 import app.recia.music.Degree
+import app.recia.music.Figure
 import app.recia.music.Score
+import app.recia.music.onsets
 import app.recia.ui.ReciaApp
 import app.recia.ui.ReciaTheme
 import java.io.File
@@ -96,6 +103,9 @@ class AppTest {
         is OptionQuestion -> question.options.first { it != question.answer }
         is ShapeQuestion -> Shape.entries.first { it != question.answer }
         is NumberQuestion -> question.choices.first { it != question.answer }
+        is RhythmQuestion -> question.choices.first { it != question.answer }
+        is ComposeQuestion -> question.answer.map { if (it == Figure.QUARTER) Figure.EIGHTHS else Figure.QUARTER }
+        is TapRhythmQuestion -> taps(question).dropLast(1)
         is RebuildQuestion -> question.answer.reversed().let { if (it == question.answer) question.answer.map { Degree.ONE } else it }
         is FindHomeQuestion -> (question.answer + 1) % 3
         is TapQuestion -> taps(question, 1.3)
@@ -105,19 +115,27 @@ class AppTest {
     private fun right(asking: Asking): Any = when (val question = asking.question) {
         is TapQuestion -> taps(question, 1.0)
         is SingQuestion -> question.tonic - 12.2
+        is TapRhythmQuestion -> taps(question)
         else -> question.answer
     }
 
     private fun taps(question: TapQuestion, speed: Double) = List(TapQuestion.TAPS) { (5000 + it * question.tune.beat * 1000 / speed).toLong() }
 
+    private fun taps(question: TapRhythmQuestion) = question.answer.onsets().map { (5000 + it * question.bar.beat * 1000).toLong() }
+
     private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
     private fun answer(choice: Any) {
-        if (asking().question is TapQuestion) {
+        val question = asking().question
+        if (question is TapRhythmQuestion) {
+            (choice as List<*>).forEach { model.tap(it as Long) }
+            assertNull(asking().feedback)
+            passTime((question.bar.beat * 1800).toLong() + 20)
+        } else if (question is TapQuestion) {
             player.playing.value = Playing(Clip.QUESTION, 1)
             (choice as List<*>).forEach { model.tap(it as Long) }
-        } else if (choice is List<*>) {
-            choice.forEach { model.addTile(it as Degree) }
+        } else if (question is TileQuestion) {
+            (choice as List<*>).forEach { model.addTile(it!!) }
             assertNull(asking().feedback)
             passTime(AppViewModel.LAST_TILE_MILLIS)
         } else {
@@ -290,6 +308,72 @@ class AppTest {
         assertEquals(1, (asking().selection as List<*>).size)
         repeat(15) { model.tap(1000 + (10 + it) * beat + if (it % 2 == 0) 20 else -20) }
         assertTrue(asking().feedback!!.correct)
+    }
+
+    @Test fun battereIlRitmo() {
+        model.startPractice(Exercise.TAP_RHYTHM, 1)
+        model.next()
+        val question = asking().question as TapRhythmQuestion
+        val beat = question.bar.beat * 1000
+        // Mentre il ritmo suona i tocchi non contano; appena la battuta finisce sì.
+        player.playing.value = Playing(Clip.QUESTION, 2)
+        model.tap(1000)
+        assertNull(asking().selection)
+        player.playing.value = Playing(Clip.QUESTION, Bar.OVER)
+        model.tap(1000)
+        assertEquals(1, (asking().selection as List<*>).size)
+        // Un tocco isolato si dimentica, senza contare come errore.
+        passTime((beat * 2).toLong())
+        assertNull(asking().selection)
+        assertNull(asking().feedback)
+        // Riascoltando a metà si ricomincia, senza una verifica in ritardo.
+        repeat(3) { model.tap(1000 + it * 300L) }
+        model.listen()
+        passTime(5_000)
+        assertNull(asking().selection)
+        assertNull(asking().feedback)
+        // Chi batte più lento del modello, ma con lo stesso ritmo, ha ragione.
+        question.answer.onsets().forEach { model.tap((1000 + it * beat * 1.3).toLong()) }
+        passTime((beat * 1.8).toLong() + 20)
+        assertTrue(asking().feedback.toString(), asking().feedback!!.correct)
+    }
+
+    @Test fun chiNonPuoBattereIlRitmoLoCompone() {
+        progress.markIntroduced(Exercise.TAP_RHYTHM)
+        model.startTest()
+        model.goHome()
+        Exercise.path.filter { it.stage < 3 }.let(progress::acquireFromTest)
+        model.startTest()
+        model.next()
+        while (asking().question !is TapRhythmQuestion) { answer(right(asking())); model.next() }
+        model.skipTapping()
+        assertTrue(asking().question is ComposeQuestion)
+        assertTrue(LessonPlan(progress.skills(), day, skipsTapping = true).test(3).none { it is Ask && it.exercise.tapping })
+    }
+
+    /** Chi aveva finito i livelli 1 e 2 con la 0.4 trova il livello 3 aperto. */
+    @Test fun dopoIlLivello2SiApreIl3() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage < 3 })
+        model.show(Tab.PATH)
+        assertEquals(Exercise.STEP, (model.screen as HomeScreen).focus)
+        assertEquals(3, (model.screen as HomeScreen).testStage)
+        lesson("livello3")
+        shot("livello3_percorso")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun livello3SuSchermoPiccolo() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        for (exercise in Exercise.entries.filter { it.stage == 3 }) {
+            model.startPractice(exercise, minOf(3, exercise.levels.size))
+            if ((model.screen as LessonScreen).content !is Asking) { shot("piccolo3_${exercise.name}_0"); model.next() }
+            shot("piccolo3_${exercise.name}_1")
+            answer(wrong(asking()))
+            passTime(2_000)
+            shot("piccolo3_${exercise.name}_2")
+            model.goHome()
+        }
     }
 
     @Test fun chiNonPuoBattereProsegueConLAltroEsercizio() {
@@ -468,7 +552,11 @@ class AppTest {
         shot("test_2_ascolto")
         compose.onNodeWithText("Continua").performClick()
         testStage(2, mistakes = 0)
-        assertEquals("Livelli 1 e 2 superati", (model.screen as EndScreen).title)
+        assertEquals("Livello 2 superato! Ora il livello 3", (model.screen as LessonScreen).phase)
+        shot("test_3_ascolto")
+        compose.onNodeWithText("Continua").performClick()
+        testStage(3, mistakes = 1)
+        assertEquals("Livelli 1, 2 e 3 superati", (model.screen as EndScreen).title)
         shot("test_fine_superato")
         assertEquals(1, progress.streak())
         compose.onNodeWithText("Fine").performClick()
@@ -530,11 +618,12 @@ class AppTest {
 
     /** Chi impara con costanza arriva in fondo, e ogni lezione resta varia e di 12 domande. */
     @Test fun unPercorsoIntero() {
-        for ((accuracy, limit) in listOf(1.0 to 60, 0.92 to 90)) {
+        for ((accuracy, limit) in listOf(1.0 to 90, 0.92 to 140)) {
             context.getSharedPreferences("progressi", Context.MODE_PRIVATE).edit().clear().commit()
             val random = Random(5)
             var lessons = 0
             var stageTwo = 0
+            var stageThree = 0
             while (!Exercise.path.all { progress.skill(it).acquired }) {
                 lessons++
                 assertTrue("dopo $lessons lezioni: ${progress.skills()}", lessons <= limit)
@@ -544,6 +633,7 @@ class AppTest {
                 assertTrue(steps.count { it is Ask && !it.aidVisible && it.exercise == Exercise.TAP } <= 4)
                 val focus = plan.focus
                 if (stageTwo == 0 && focus?.stage == 2) stageTwo = lessons
+                if (stageThree == 0 && focus?.stage == 3) stageThree = lessons
                 val changed = mutableSetOf<Exercise>()
                 steps.filterIsInstance<Ask>().forEach { ask ->
                     progress.markIntroduced(ask.exercise)
@@ -553,7 +643,7 @@ class AppTest {
                 progress.markToday()
                 day = day.plusDays(1)
             }
-            println("PERCORSO accuratezza $accuracy: livello 2 dalla lezione $stageTwo, tutto acquisito in $lessons")
+            println("PERCORSO accuratezza $accuracy: livello 2 dalla lezione $stageTwo, livello 3 dalla $stageThree, tutto acquisito in $lessons")
             assertEquals(lessons, progress.streak())
         }
     }

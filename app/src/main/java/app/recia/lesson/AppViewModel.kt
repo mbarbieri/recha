@@ -21,13 +21,18 @@ import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.Question
 import app.recia.exercise.QuestionFactory
-import app.recia.exercise.RebuildQuestion
 import app.recia.exercise.Shape
 import app.recia.exercise.SingQuestion
 import app.recia.exercise.TapQuestion
+import app.recia.exercise.TapRhythmQuestion
+import app.recia.exercise.TileQuestion
 import app.recia.exercise.check
+import app.recia.music.BEATS_PER_BAR
+import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
+import app.recia.music.Figure
+import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Score
 import app.recia.music.cadence
 import app.recia.music.melody
@@ -88,13 +93,15 @@ data class Asking(
     val question: Question,
     val aidVisible: Boolean,
     val aidAvailable: Boolean,
-    /** La risposta data; per «Ricostruisci» e «Batti il tempo» ciò che è stato composto o battuto finora. */
+    /** La risposta data; con le tessere e con i tocchi ciò che è stato composto o battuto finora. */
     val selection: Any? = null,
     val feedback: Feedback? = null,
 ) : Content {
     val isComplete
         get() = when (question) {
-            is RebuildQuestion -> (selection as? List<*>)?.size == question.answer.size
+            is TileQuestion -> (selection as? List<*>)?.size == question.answer.size
+            // Con due tocchi c'è già un ritmo; si verifica quando chi batte si ferma.
+            is TapRhythmQuestion -> (selection as? List<*>).orEmpty().size >= 2
             is TapQuestion -> (selection as? List<*>)?.size == TapQuestion.TAPS
             else -> selection != null
         }
@@ -202,7 +209,7 @@ class AppViewModel(
         val skill = progress.skill(exercise)
         fixedLevel = level.takeIf { skill.acquired && level != skill.level }
         if (fixedLevel == null && level != skill.level) progress.setLevel(exercise, level)
-        if (exercise == Exercise.TAP) progress.skipsTapping = false
+        if (exercise.tapping) progress.skipsTapping = false
         focus = null
         start("${exercise.name}_$level", LessonPlan.practice(exercise, level, skill.introduced))
     }
@@ -292,7 +299,7 @@ class AppViewModel(
 
     /** In lezioni e sfide si usano solo i gradi già presentati. */
     private fun knownDegrees() =
-        if (mode == LESSON || mode == CHALLENGE) QuestionFactory.knownDegrees(progress.level(Exercise.NUMBER)) else Degree.entries
+        if (mode == LESSON || mode == CHALLENGE) QuestionFactory.knownDegrees(progress.level(Exercise.NUMBER)) else Degree.TRIAD
 
     private fun guided(exercise: Exercise): Content {
         fun example(name: String, forced: Any?, level: Int = level(exercise)) =
@@ -303,6 +310,21 @@ class AppViewModel(
                 factory.nextTonic(1),
                 if (exercise == Exercise.NUMBER) QuestionFactory.knownDegrees(level(exercise)) else knownDegrees(),
             )
+            // Insieme ai gradi nuovi si sente sempre casa.
+            exercise == Exercise.DEGREES ->
+                Guided(factory.nextTonic(1), (listOf(Degree.ONE) + QuestionFactory.degreeChoices(level(exercise))).distinct())
+            exercise == Exercise.DEGREE_MELODY -> Guided(factory.nextTonic(1), Degree.entries)
+            exercise == Exercise.RHYTHM || exercise == Exercise.COMPOSE || exercise == Exercise.TAP_RHYTHM -> {
+                val bar = Bar.random(Random.Default, factory.nextTonic(2), clicked = true, melodic = false)
+                Examples(
+                    exercise,
+                    listOf(
+                        "Semiminime" to bar.question(List(BEATS_PER_BAR) { Figure.QUARTER }),
+                        "Crome, a due a due" to bar.question(List(BEATS_PER_BAR) { Figure.EIGHTHS }),
+                        "Insieme" to bar.question(MIXED_RHYTHMS.random()),
+                    ),
+                )
+            }
             options != null -> Examples(exercise, options.map { example(it.label, it) })
             exercise == Exercise.SHAPE -> Examples(exercise, Shape.entries.map { example(it.label, it) })
             exercise == Exercise.TAP -> {
@@ -332,8 +354,11 @@ class AppViewModel(
             is Guided -> guidedScore(content)
             is Examples -> content.items.indices.map { content.score(it) }.reduce { all, next -> all.then(next, 0.9) }
             is Asking -> {
-                // Riascoltando «Batti il tempo» si ricomincia a contare.
-                if (content.question is TapQuestion && content.feedback == null) update(content.copy(selection = null))
+                // Riascoltando un esercizio da battere si ricomincia a contare.
+                if (content.question.exercise.tapping && content.feedback == null) {
+                    pending?.cancel()
+                    update(content.copy(selection = null))
+                }
                 if (content.aidVisible) content.question.aidedSound else content.question.sound
             }
             null -> return
@@ -373,7 +398,6 @@ class AppViewModel(
             is Guided -> content.tonic
             is Asking -> when (val question = content.question) {
                 is NumberQuestion -> question.home
-                is RebuildQuestion -> question.tonic
                 else -> return
             }
             else -> return
@@ -389,14 +413,14 @@ class AppViewModel(
         check()
     }
 
-    fun addTile(degree: Degree) {
+    fun addTile(tile: Any) {
         val asking = asking ?: return
-        val question = asking.question as? RebuildQuestion ?: return
+        val question = asking.question as? TileQuestion ?: return
         val current = (asking.selection as? List<*>).orEmpty()
-        if (asking.feedback != null) return playDegree(degree)
-        if (current.size == question.answer.size) return
-        playDegree(degree)
-        val placed = asking.copy(selection = current + degree)
+        if (asking.feedback == null && current.size == question.answer.size) return
+        player.play(Clip.SINGLE to question.tile(tile))
+        if (asking.feedback != null) return
+        val placed = asking.copy(selection = current + tile)
         update(placed)
         // L'ultima tessera finisce di suonare, poi la risposta si verifica da sola.
         if (placed.isComplete) after(LAST_TILE_MILLIS, ::check)
@@ -412,6 +436,7 @@ class AppViewModel(
     /** Un tocco a tempo. [millis] è l'istante del tocco, non quello in cui l'app lo riceve. */
     fun tap(millis: Long) {
         val asking = asking ?: return
+        if (asking.question is TapRhythmQuestion) return tapRhythm(asking, asking.question, millis)
         val question = asking.question as? TapQuestion ?: return
         if (asking.feedback != null) return
         // Il primo tocco dopo la fine della musica la fa ripartire.
@@ -423,15 +448,30 @@ class AppViewModel(
         check()
     }
 
-    /** Chi non può battere il tempo prosegue con «A tempo o no?». */
+    /** Si batte dopo aver ascoltato, e la risposta si verifica quando ci si ferma. */
+    private fun tapRhythm(asking: Asking, question: TapRhythmQuestion, millis: Long) {
+        if (asking.feedback != null) return
+        val playing = player.playing.value
+        if (playing != null && playing.cue != Bar.OVER) return
+        player.stop()
+        val taps = (asking.selection as? List<*>).orEmpty().filterIsInstance<Long>() + millis
+        update(asking.copy(selection = taps))
+        after((question.bar.beat * TAPPING_OVER_BEATS * 1000).toLong()) {
+            // Un tocco solo è quasi sempre uno sbaglio: si ricomincia.
+            if (taps.size == 1) update(asking.copy(selection = null)) else check()
+        }
+    }
+
+    /** Chi non può battere il tempo prosegue con un esercizio simile, senza tocchi a tempo. */
     fun skipTapping() {
-        if (asking?.question !is TapQuestion) return
+        if (asking?.question?.exercise?.tapping != true) return
+        pending?.cancel()
         progress.skipsTapping = true
         if (mode !in MIXED_MODES) return goHome()
         steps = steps.mapIndexed { i, step ->
-            if (i >= index && step is Ask && step.exercise == Exercise.TAP) step.copy(exercise = Exercise.ON_BEAT, forced = null) else step
+            if (i >= index && step is Ask && step.exercise.tapping) step.copy(exercise = step.exercise.sibling, forced = null) else step
         }
-        if (focus == Exercise.TAP) focus = null
+        if (focus?.tapping == true) focus = null
         player.stop()
         show()
     }
@@ -537,7 +577,7 @@ class AppViewModel(
             title = when (skipped.size) {
                 0 -> if (stage == 1) "Si parte dal livello 1" else "Si continua dal livello $stage"
                 1 -> "Livello ${skipped.single()} superato"
-                else -> "Livelli ${skipped.joinToString(" e ")} superati"
+                else -> "Livelli ${skipped.dropLast(1).joinToString(", ")} e ${skipped.last()} superati"
             },
             right = right,
             total = right + mistakes.size,
@@ -602,6 +642,9 @@ class AppViewModel(
         private const val HELD_WRONG = 48
         private const val VOICE_TRACE = 130
         const val LAST_TILE_MILLIS = 700L
+
+        /** Dopo quanti battiti di silenzio un ritmo battuto si considera finito. */
+        private const val TAPPING_OVER_BEATS = 1.8
 
         /** Quanto resta visibile la conferma prima di passare alla domanda dopo. */
         const val CONFIRMATION_MILLIS = 1200L

@@ -1,6 +1,6 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.4 contiene i livelli 1 (Suoni) e 2 (Casa), completi.
+App Android per allenare l'orecchio relativo. La versione 0.5 contiene i livelli 1 (Suoni), 2 (Casa) e 3 (Primi gradi), completi.
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
@@ -14,6 +14,8 @@ Alcuni esercizi:
 - **Che forma ha?** Tre note: la melodia sale, scende, sale e scende, scende e sale?
 - **Che numero è?** Cadenza I–IV–V–I, poi una nota: è 1, 3 o 5?
 - **Ricostruisci.** Cadenza, poi una breve melodia da rimettere in ordine.
+- **Da 1 a 5.** Cadenza, poi una nota: quale dei primi cinque gradi della scala è?
+- **Batti il ritmo.** Una battuta di semiminime e crome da ripetere toccando lo schermo. Conta il rapporto tra i tocchi, non la velocità.
 
 ## Compilare
 
@@ -24,7 +26,7 @@ Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente q
 
 ## Com'è fatto
 
-- `music/`: gradi, melodie, cadenze. Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
+- `music/`: gradi, melodie, cadenze, ritmi. Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
 - `audio/`: `PianoRenderer` crea l'audio dai campioni, `Player` lo riproduce e dice quale nota sta suonando.
 - `exercise/`: elenco degli esercizi, generazione delle domande e spiegazioni degli errori.
 - `lesson/`: `LessonPlan` sceglie che cosa fare oggi, `Progress` salva gradini, ripassi e giorni.

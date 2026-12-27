@@ -1,8 +1,13 @@
 package app.recia.music
 
-/** Gradi della scala maggiore usati nei primi livelli. [step] conta i passi sopra casa. */
+/** I primi cinque gradi della scala maggiore. [step] conta i passi sopra casa. */
 enum class Degree(val semitones: Int, val step: Int) {
-    ONE(0, 0), THREE(4, 2), FIVE(7, 4)
+    ONE(0, 0), TWO(2, 1), THREE(4, 2), FOUR(5, 3), FIVE(7, 4);
+
+    companion object {
+        /** I gradi stabili, gli unici usati nel livello 2. */
+        val TRIAD = listOf(ONE, THREE, FIVE)
+    }
 }
 
 private val MAJOR = listOf(0, 2, 4, 5, 7, 9, 11)
@@ -28,14 +33,15 @@ class DegreeNames(
 
     companion object {
         val numbers = DegreeNames(
-            short = mapOf(Degree.ONE to "1", Degree.THREE to "3", Degree.FIVE to "5"),
-            article = mapOf(Degree.ONE to "l’1", Degree.THREE to "il 3", Degree.FIVE to "il 5"),
-            from = mapOf(Degree.ONE to "dall’1", Degree.THREE to "dal 3", Degree.FIVE to "dal 5"),
+            short = Degree.entries.associateWith { "${it.step + 1}" },
+            article = Degree.entries.associateWith { if (it == Degree.ONE) "l’1" else "il ${it.step + 1}" },
+            from = Degree.entries.associateWith { if (it == Degree.ONE) "dall’1" else "dal ${it.step + 1}" },
         )
+        private val solfege = Degree.entries.zip(listOf("do", "re", "mi", "fa", "sol")).toMap()
         val syllables = DegreeNames(
-            short = mapOf(Degree.ONE to "do", Degree.THREE to "mi", Degree.FIVE to "sol"),
-            article = mapOf(Degree.ONE to "il do", Degree.THREE to "il mi", Degree.FIVE to "il sol"),
-            from = mapOf(Degree.ONE to "dal do", Degree.THREE to "dal mi", Degree.FIVE to "dal sol"),
+            short = solfege,
+            article = solfege.mapValues { "il ${it.value}" },
+            from = solfege.mapValues { "dal ${it.value}" },
         )
 
         val current = numbers

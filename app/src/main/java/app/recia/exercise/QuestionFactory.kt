@@ -1,7 +1,12 @@
 package app.recia.exercise
 
+import app.recia.music.ALL_RHYTHMS
 import app.recia.music.BEATS_PER_BAR
+import app.recia.music.Bar
 import app.recia.music.Degree
+import app.recia.music.Figure
+import app.recia.music.MIXED_RHYTHMS
+import app.recia.music.Rhythm
 import app.recia.music.Tune
 import app.recia.music.scale
 import app.recia.music.tonalMelody
@@ -15,15 +20,18 @@ val RANGE = 55..79
 class QuestionFactory(private val random: Random = Random.Default) {
     private val shapes = Bag { Shape.entries }
     private val positions = Bag { listOf(0, 1, 2) }
+    private val rhythmPositions = Bag { listOf(0, 1, 2) }
     private val optionBags = Exercise.entries.associateWith { exercise -> Bag { Option.of(exercise).orEmpty() } }
     private val degreeBags = mutableMapOf<List<Degree>, Bag<Degree>>()
     private var tonic: Int? = null
     private var questionsInKey = 0
     private var lastSequence: List<Degree>? = null
+    private var lastRhythm: Rhythm? = null
     private var lastStart: Int? = null
 
     /** Una domanda sul gradino [level]. [forced] ripropone la risposta giusta di un errore precedente. */
-    fun question(exercise: Exercise, level: Int, forced: Any? = null, degrees: List<Degree> = Degree.entries): Question {
+    fun question(exercise: Exercise, level: Int, forced: Any? = null, degrees: List<Degree> = Degree.TRIAD): Question {
+        val sequence = forced as? List<*>
         fun option() = forced as? Option ?: optionBags.getValue(exercise).next()
         return when (exercise) {
             Exercise.SAME -> same(level, option())
@@ -37,8 +45,14 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.FIND_HOME -> findHome(level)
             Exercise.HOME_OR_NOT -> homeOrNot(level, option())
             Exercise.NUMBER -> number(level, forced as? Degree)
-            Exercise.REBUILD -> rebuild(level, degrees, (forced as? List<*>)?.filterIsInstance<Degree>())
+            Exercise.REBUILD -> rebuild(level, degrees, sequence?.filterIsInstance<Degree>())
             Exercise.SING -> sing(level)
+            Exercise.STEP -> step(level, option())
+            Exercise.DEGREES -> degrees(level, forced as? Degree)
+            Exercise.RHYTHM -> rhythm(level, sequence?.filterIsInstance<Figure>())
+            Exercise.DEGREE_MELODY -> degreeMelody(level, sequence?.filterIsInstance<Degree>())
+            Exercise.COMPOSE -> ComposeQuestion(bar(level), nextRhythm(MIXED_RHYTHMS, sequence?.filterIsInstance<Figure>()))
+            Exercise.TAP_RHYTHM -> tapRhythm(level, sequence?.filterIsInstance<Figure>())
         }
     }
 
@@ -151,16 +165,80 @@ class QuestionFactory(private val random: Random = Random.Default) {
         return ShapeQuestion(start, first, second, shape)
     }
 
-    fun number(level: Int, answer: Degree? = null): NumberQuestion {
-        val choices = knownDegrees(level)
+    fun number(level: Int, answer: Degree? = null) =
+        number(Exercise.NUMBER, knownDegrees(level), nextTonic(level), twoOctaves = level >= 3, answer)
+
+    fun degrees(level: Int, answer: Degree? = null) =
+        number(Exercise.DEGREES, degreeChoices(level), nextTonic(level), twoOctaves = level >= 4, answer)
+
+    private fun number(exercise: Exercise, choices: List<Degree>, tonic: Int, twoOctaves: Boolean, answer: Degree?): NumberQuestion {
         val degree = answer?.takeIf { it in choices } ?: degreeBags.getOrPut(choices) { Bag { choices } }.next()
-        val tonic = nextTonic(level)
         val fitsAbove = tonic + 12 + degree.semitones in RANGE
-        return NumberQuestion(tonic, degree, level >= 3 && fitsAbove && random.nextBoolean(), choices)
+        return NumberQuestion(tonic, degree, twoOctaves && fitsAbove && random.nextBoolean(), choices, exercise)
+    }
+
+    private fun step(level: Int, answer: Option): StepQuestion {
+        val leap = listOf(4, 3, 2)[level - 1]
+        val distance = if (answer == Option.STEP) 1 else leap
+        val low = (0..4 - distance).random(random)
+        val (first, second) = listOf(low, low + distance).shuffled(random)
+        return StepQuestion(nextTonic(level), first, second, leap)
+    }
+
+    /** Una melodia sui primi cinque gradi: prima solo note vicine, poi almeno un salto, poi quattro note. */
+    private fun degreeMelody(level: Int, answer: List<Degree>?): RebuildQuestion {
+        fun fits(notes: List<Degree>): Boolean {
+            val distances = notes.zipWithNext { a, b -> abs(a.step - b.step) }
+            return notes.size == (if (level == 3) 4 else 3) && 0 !in distances && when (level) {
+                1 -> distances.all { it == 1 }
+                2 -> distances.any { it > 1 }
+                else -> true
+            }
+        }
+        var notes = answer?.takeIf(::fits)
+        while (notes == null) {
+            notes = List(if (level == 3) 4 else 3) { Degree.entries.random(random) }.takeIf { fits(it) && it != lastSequence }
+        }
+        lastSequence = notes
+        return RebuildQuestion(nextTonic(level), notes, Degree.entries, Exercise.DEGREE_MELODY)
+    }
+
+    /** Il clic sparisce al secondo gradino; al terzo il ritmo è dentro una melodia. */
+    private fun bar(level: Int) = Bar.random(random, nextTonic(2), clicked = level == 1, melodic = level == 3)
+
+    private fun nextRhythm(from: List<Rhythm>, answer: Rhythm?): Rhythm =
+        (answer?.takeIf { it in from } ?: from.filter { it != lastRhythm }.random(random)).also { lastRhythm = it }
+
+    private fun tapRhythm(level: Int, answer: Rhythm?): TapRhythmQuestion {
+        val rhythms = MIXED_RHYTHMS.filter { rhythm ->
+            val pairs = rhythm.count { it == Figure.EIGHTHS }
+            if (level == 1) pairs == 1 else if (level == 2) pairs > 1 else true
+        }
+        return TapRhythmQuestion(Bar.random(random, nextTonic(2), clicked = true, melodic = level == 3), nextRhythm(rhythms, answer))
+    }
+
+    /** Tre disegni sempre più simili. All'ultimo gradino hanno lo stesso numero di note: contarle non basta. */
+    private fun rhythm(level: Int, answer: Rhythm?): RhythmQuestion {
+        fun distance(a: Rhythm, b: Rhythm) = a.zip(b).count { (x, y) -> x != y }
+        val from = if (level == 3) MIXED_RHYTHMS else ALL_RHYTHMS
+        val right = nextRhythm(from, answer)
+        while (true) {
+            val (second, third) = (from - setOf(right)).shuffled(random).take(2)
+            val distances = listOf(distance(right, second), distance(right, third), distance(second, third))
+            val fits = when (level) {
+                1 -> distances.all { it >= 2 }
+                // Una catena di ritmi vicini: quello giusto può starne anche a un'estremità.
+                2 -> distances.sorted() == listOf(1, 1, 2)
+                else -> listOf(right, second, third).map { it.count { figure -> figure == Figure.EIGHTHS } }.toSet().size == 1
+            }
+            if (!fits) continue
+            val choices = mutableListOf(second, third).also { it.add(rhythmPositions.next(), right) }
+            return RhythmQuestion(Bar.random(random, nextTonic(2), clicked = true, melodic = false), right, choices)
+        }
     }
 
     /** [choices] si restringe nelle lezioni finché il 3 non è stato presentato. */
-    fun rebuild(level: Int, choices: List<Degree> = Degree.entries, answer: List<Degree>? = null): RebuildQuestion {
+    fun rebuild(level: Int, choices: List<Degree> = Degree.TRIAD, answer: List<Degree>? = null): RebuildQuestion {
         val length = level + 1
         var sequence = answer?.takeIf { it.size == length && choices.containsAll(it) }
         while (sequence == null) {
@@ -208,6 +286,13 @@ class QuestionFactory(private val random: Random = Random.Default) {
         val TONICS = (56..66).toList()
 
         fun knownDegrees(numberLevel: Int): List<Degree> =
-            if (numberLevel == 1) listOf(Degree.ONE, Degree.FIVE) else Degree.entries
+            if (numberLevel == 1) listOf(Degree.ONE, Degree.FIVE) else Degree.TRIAD
+
+        /** Prima si aggiunge il 2, poi il 4, poi si mescolano tutti. */
+        fun degreeChoices(level: Int): List<Degree> = when (level) {
+            1 -> listOf(Degree.ONE, Degree.TWO, Degree.THREE)
+            2 -> listOf(Degree.THREE, Degree.FOUR, Degree.FIVE)
+            else -> Degree.entries
+        }
     }
 }

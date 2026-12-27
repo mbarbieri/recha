@@ -24,17 +24,17 @@ data class Ask(
 
 /** Sceglie che cosa fare oggi in base ai progressi. */
 class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default) {
-    private val skills = all.filter { !it.exercise.optional && !(skipsTapping && it.exercise == Exercise.TAP) }
+    private val skills = all.filter { !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
     private val introduced = skills.filter { it.introduced }
     private val inProgress = introduced.filter { !it.acquired }
     private val due = introduced.filter { it.due != null && it.due <= today }.sortedBy { it.due }
 
-    /** Il livello 2 si apre quando nel livello 1 tutto è all'ultimo gradino richiesto, o fermo da tre lezioni. */
-    private val stageOneDone = skills.filter { it.exercise.stage == 1 }
-        .all { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
+    /** Un livello si apre quando in quelli prima tutto è all'ultimo gradino richiesto, o fermo da tre lezioni. */
+    private val openStage = skills.filterNot { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
+        .minOfOrNull { it.exercise.stage } ?: Exercise.stages.size
 
     /** Prossimo esercizio mai incontrato, se il precedente ha già superato il primo gradino. */
-    private val next = skills.firstOrNull { !it.introduced && (it.exercise.stage == 1 || stageOneDone) }
+    private val next = skills.firstOrNull { !it.introduced && it.exercise.stage <= openStage }
         ?.takeIf { next -> waitingFor(next) == null }
 
     private fun waitingFor(next: Skill) = inProgress.firstOrNull {
@@ -62,11 +62,11 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
 
     /**
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
-     * tranne quando in «Che numero è?» arriva il 3.
+     * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5».
      */
     private fun novelty(exercise: Exercise): List<Step> {
         val level = skills.first { it.exercise == exercise }.level
-        if (level > 1 && !(exercise == Exercise.NUMBER && level == 2)) return List(3) { Ask(TODAY, exercise) }
+        if (level > 1 && !(level == 2 && (exercise == Exercise.NUMBER || exercise == Exercise.DEGREES))) return List(3) { Ask(TODAY, exercise) }
         return listOf(GuidedListening(exercise)) + List(3) { Ask("Novità", exercise, aidVisible = hasAid(exercise)) }
     }
 
@@ -131,7 +131,8 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         val tapping = exercises.filter { it == Exercise.TAP }
         val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
         val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size)))
-        return if (stage == 2) listOf(GuidedListening(Exercise.NUMBER)) + questions else questions
+        val degrees = when (stage) { 1 -> null; 2 -> Exercise.NUMBER; else -> Exercise.DEGREES }
+        return listOfNotNull(degrees?.let(::GuidedListening)) + questions
     }
 
     companion object {
@@ -145,7 +146,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         const val MIXED = "Domande miste"
         const val CHALLENGE = "Sfida del giorno"
 
-        fun hasAid(exercise: Exercise) = exercise != Exercise.REBUILD && exercise != Exercise.SING
+        fun hasAid(exercise: Exercise) = exercise !in setOf(Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY)
 
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */
         fun practice(exercise: Exercise, level: Int, introduced: Boolean): List<Step> {

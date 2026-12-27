@@ -1,8 +1,11 @@
 package app.recia.exercise
 
 import app.recia.music.BEATS_PER_BAR
+import app.recia.music.Bar
 import app.recia.music.Degree
+import app.recia.music.Figure
 import app.recia.music.Instrument
+import app.recia.music.Rhythm
 import app.recia.music.Score
 import app.recia.music.SoundEvent
 import app.recia.music.Tune
@@ -12,12 +15,13 @@ import app.recia.music.melody
 import app.recia.music.phrase
 import app.recia.music.scale
 import app.recia.music.walk
+import kotlin.math.abs
 
 /**
  * Gli esercizi nell'ordine del percorso, con i nomi dei loro gradini di difficoltà.
  * I progressi sono salvati con il nome della costante: non va cambiato.
  *
- * @param stage livello del percorso: 1 = Suoni, 2 = Casa.
+ * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
@@ -41,6 +45,12 @@ enum class Exercise(
     NUMBER(2, "Che numero è?", listOf("1 o 5", "1, 3 o 5", "In due ottave")),
     REBUILD(2, "Ricostruisci", listOf("Due note", "Tre note", "Quattro note")),
     SING(2, "Canta casa", listOf("Con la nota data", "Senza la nota"), optional = true),
+    STEP(3, "Passo o salto?", listOf("Salto ampio", "Salto medio", "Salto piccolo")),
+    DEGREES(3, "Da 1 a 5", listOf("1, 2 o 3", "3, 4 o 5", "Da 1 a 5", "In due ottave")),
+    RHYTHM(3, "Quale ritmo?", listOf("Ritmi molto diversi", "Cambia un battito", "Cambia solo l’ordine")),
+    DEGREE_MELODY(3, "Scrivi la melodia", listOf("Tre note vicine", "Tre note con un salto", "Quattro note")),
+    COMPOSE(3, "Componi il ritmo", listOf("Con il clic", "Senza clic", "Dentro una melodia")),
+    TAP_RHYTHM(3, "Batti il ritmo", listOf("Una coppia di crome", "Due o tre coppie", "Dentro una melodia")),
     ;
 
     /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
@@ -59,12 +69,21 @@ enum class Exercise(
             NUMBER -> REBUILD
             REBUILD -> NUMBER
             SING -> FIND_HOME
+            STEP -> DEGREES
+            DEGREES -> DEGREE_MELODY
+            RHYTHM -> COMPOSE
+            DEGREE_MELODY -> DEGREES
+            COMPOSE -> RHYTHM
+            TAP_RHYTHM -> COMPOSE
         }
+
+    /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
+    val tapping get() = this == TAP || this == TAP_RHYTHM
 
     companion object {
         /** Gli esercizi che entrano in lezioni, ripassi e sfide. */
         val path = entries.filter { !it.optional }
-        val stages = listOf("Suoni", "Casa")
+        val stages = listOf("Suoni", "Casa", "Primi gradi")
     }
 }
 
@@ -84,6 +103,7 @@ enum class Option(val label: String) {
     ON_TIME("A tempo"), OFF_TIME("Fuori tempo"),
     RESOLVED("A casa"), SUSPENDED("Sospesa"),
     HOME("Casa"), NOT_HOME("Non casa"),
+    STEP("Passo"), LEAP("Salto"),
     ;
 
     companion object {
@@ -96,6 +116,7 @@ enum class Option(val label: String) {
             Exercise.ON_BEAT -> listOf(ON_TIME, OFF_TIME)
             Exercise.RESOLVED -> listOf(RESOLVED, SUSPENDED)
             Exercise.HOME_OR_NOT -> listOf(HOME, NOT_HOME)
+            Exercise.STEP -> listOf(STEP, LEAP)
             else -> null
         }
     }
@@ -115,6 +136,14 @@ sealed interface Question {
 sealed interface OptionQuestion : Question {
     override val answer: Option
     val options get() = Option.of(exercise)!!
+}
+
+/** Si risponde mettendo in fila delle tessere. */
+sealed interface TileQuestion : Question {
+    override val answer: List<Any>
+
+    /** Come suona una tessera da sola. */
+    fun tile(tile: Any): Score
 }
 
 data class SameQuestion(val first: Int, val second: Int, val distance: Int) : OptionQuestion {
@@ -223,8 +252,8 @@ data class NumberQuestion(
     override val answer: Degree,
     val upperOctave: Boolean,
     val choices: List<Degree>,
+    override val exercise: Exercise = Exercise.NUMBER,
 ) : Question {
-    override val exercise get() = Exercise.NUMBER
 
     /** La casa più vicina sotto la nota suonata. */
     val home get() = if (upperOctave) tonic + 12 else tonic
@@ -232,8 +261,13 @@ data class NumberQuestion(
         get() = cadence(tonic).then(melody(listOf(home + answer.semitones), 1.0, listOf(null)), PAUSE_AFTER_CADENCE)
 }
 
-data class RebuildQuestion(val tonic: Int, override val answer: List<Degree>, val choices: List<Degree>) : Question {
-    override val exercise get() = Exercise.REBUILD
+data class RebuildQuestion(
+    val tonic: Int,
+    override val answer: List<Degree>,
+    val choices: List<Degree>,
+    override val exercise: Exercise = Exercise.REBUILD,
+) : TileQuestion {
+    override fun tile(tile: Any) = (tile as Degree).let { melody(listOf(tonic + it.semitones), cues = listOf(it.step)) }
     fun play(degrees: List<Degree>) = melody(degrees.map { tonic + it.semitones })
     override val sound get() = cadence(tonic).then(play(answer), PAUSE_AFTER_CADENCE)
 }
@@ -248,6 +282,33 @@ data class SingQuestion(val tonic: Int, val steps: List<Int>, val noteGiven: Boo
 
     /** Distanza da casa in semitoni, da -6 a 6, ignorando l'ottava. */
     fun distance(midi: Double) = (midi - tonic + 6).mod(12.0) - 6
+}
+
+/** Due gradini della scala, da 0 a 4. [leap] è l'ampiezza dei salti di questo gradino di difficoltà. */
+data class StepQuestion(val tonic: Int, val first: Int, val second: Int, val leap: Int) : OptionQuestion {
+    override val exercise get() = Exercise.STEP
+    override val answer get() = if (abs(second - first) == 1) Option.STEP else Option.LEAP
+    fun note(step: Int) = tonic + scale(step)
+    override val sound get() = cadence(tonic).then(melody(listOf(note(first), note(second))), PAUSE_AFTER_CADENCE)
+}
+
+/** Si sceglie il disegno del ritmo sentito. */
+data class RhythmQuestion(val bar: Bar, override val answer: Rhythm, val choices: List<Rhythm>) : Question {
+    override val exercise get() = Exercise.RHYTHM
+    override val sound get() = bar.question(answer)
+}
+
+/** Si compone il ritmo sentito, un battito per tessera. */
+data class ComposeQuestion(val bar: Bar, override val answer: Rhythm) : TileQuestion {
+    override val exercise get() = Exercise.COMPOSE
+    override val sound get() = bar.question(answer)
+    override fun tile(tile: Any) = bar.single(tile as Figure)
+}
+
+/** Si ripete il ritmo toccando lo schermo; si risponde con gli istanti dei tocchi. */
+data class TapRhythmQuestion(val bar: Bar, override val answer: Rhythm) : Question {
+    override val exercise get() = Exercise.TAP_RHYTHM
+    override val sound get() = bar.question(answer)
 }
 
 /** I tocchi come clic, per riascoltarsi. */

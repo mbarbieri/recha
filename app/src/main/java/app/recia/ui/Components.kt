@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.semantics.Role
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
+import app.recia.music.Figure
+import app.recia.music.Rhythm
 
 object Icons {
     private fun outline(vararg paths: String, width: Float = 2.2f): ImageVector =
@@ -72,6 +75,10 @@ object Icons {
     val notes = outline("M4 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M14 15.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M8.6 17.5V7l10-2v10.5")
     val metronome = outline("M9 4h6l3.5 16h-13z", "M12 15L17.5 7")
     val tap = outline("M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2")
+    val step = outline("M4 17h7v-5h9", width = 2.8f)
+    val leap = outline("M4 19h6", "M14 6h6", "M7 15C7 9 10 6.5 13 9", width = 2.6f)
+    val stairs = outline("M4 19.5h4v-5h4v-4.5h4V5h4", width = 2.6f)
+    val eighths = outline("M4.5 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M14 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M9.1 17.5V6h9.5v11.5")
     val search = outline("M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0", "M15 15l4.5 4.5")
     val question = outline("M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3", "M12 18.5v.1", width = 2.6f)
     val numbers = outline("M5 19v-4h4.5v-4H14V7h5v12z")
@@ -228,6 +235,48 @@ fun MelodyLine(
             }
         },
     )
+}
+
+/** Una semiminima o due crome unite, disegnate nello spazio disponibile. */
+@Composable
+fun FigureDrawing(figure: Figure, modifier: Modifier = Modifier, color: Color = Palette.ink) {
+    Box(
+        modifier.drawBehind {
+            val height = minOf(size.height, size.width * 1.1f)
+            val top = (size.height - height) / 2
+            val headWidth = height * 0.32f
+            val headHeight = height * 0.24f
+            val stem = height * 0.07f
+            val gap = height * 0.5f
+            val bottom = top + height - headHeight / 2
+            val firstHead = size.width / 2 - gap / 2 * (figure.notes - 1)
+            val stems = List(figure.notes) { i ->
+                val x = firstHead + gap * i
+                rotate(-20f, Offset(x, bottom)) {
+                    drawOval(color, Offset(x - headWidth / 2, bottom - headHeight / 2), Size(headWidth, headHeight))
+                }
+                (x + headWidth / 2 - stem / 2).also { drawLine(color, Offset(it, bottom), Offset(it, top), stem) }
+            }
+            // La barra unisce le crome.
+            if (stems.size > 1) {
+                drawRect(color, Offset(stems.first() - stem / 2, top), Size(stems.last() - stems.first() + stem, height * 0.13f))
+            }
+        },
+    )
+}
+
+/** Una battuta: un riquadro per battito, con quello che suona acceso. */
+@Composable
+fun RhythmDrawing(rhythm: Rhythm, active: Int?, modifier: Modifier = Modifier, height: Dp = 60.dp) {
+    val label = rhythm.joinToString(", ") { if (it == Figure.QUARTER) "una nota" else "due note" }
+    Row(modifier.semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        rhythm.forEachIndexed { i, figure ->
+            Box(
+                Modifier.weight(1f).height(height).clip(RoundedCornerShape(14.dp))
+                    .background(if (i == active) Palette.yellow else Color.Transparent).padding(vertical = 9.dp),
+            ) { FigureDrawing(figure, Modifier.fillMaxSize()) }
+        }
+    }
 }
 
 /** Schermata con contenuto che scorre, se serve, e una parte fissa in basso. */
