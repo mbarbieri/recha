@@ -1,6 +1,6 @@
 # Recia
 
-An Android app for training your relative ear. Version 0.14 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
+An Android app for training your relative ear. Version 0.16 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
 
 The app is in English and Italian. It follows the phone's language, and you can change it in Settings.
 
@@ -35,10 +35,11 @@ Some of the exercises:
 - **Where does home go?** The music changes key: which degree of the old scale is the new home?
 - **Write down the tune.** Five to eight notes of a famous melody, to write in numbers.
 
-The blues, in two parts:
+The blues, in three parts:
 
 - **The 12 bars:** major or seventh chord; which chord it is, among I7, IV7 and V7; where you are in the 12 bars.
 - **The notes:** find the note on the fretboard, is the blue note there, minor or major pentatonic, how far the bend goes, repeat the lick.
+- **The major scale:** minor or major blues scale; find the notes of the major one (1, 2, ♭3, 3, 5, 6) on the fretboard; repeat licks where the ♭3 rises to the 3.
 
 The modes, in two parts, always over a drone:
 
@@ -65,7 +66,7 @@ Comments in the code are in Italian.
 - `audio/Microphone.kt`: the pitch of the voice for "Sing home". The audio is not saved.
 - You answer with a single tap. If the answer is right the app moves on by itself (`CONFIRMATION_MILLIS`), if it is wrong you stay and compare.
 - `music/Blues.kt`, `exercise/Blues*.kt` and `ui/BluesUi.kt`: chords, 12 bars, fretboard, questions and screens of the guitar path.
-- `music/GuitarMode.kt`, `exercise/Mode*.kt` and `ui/ModeUi.kt`: the seven modes, the drone, questions and screens. The fretboard is the blues one with an extra fret.
+- `music/GuitarMode.kt`, `exercise/Mode*.kt` and `ui/ModeUi.kt`: the seven modes, the drone, questions and screens. The fretboard is the blues one with an extra fret, as for the major blues scale.
 - `ui/`: screens in Jetpack Compose.
 - `tools/prepara_campioni.py`: rebuilds the piano samples in `assets/piano`. `tools/prepara_strumenti.py` does the same for classical guitar, vibraphone and clarinet, `tools/prepara_chitarra.py` for the electric guitar.
 

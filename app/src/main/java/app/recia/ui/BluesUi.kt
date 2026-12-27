@@ -69,7 +69,7 @@ private val STRING_NAMES get() = listOf(tr("mi sottile", "high E"), tr("si", "B"
 private val STRING_WIDTHS = listOf(1f, 1.5f, 2f, 2.5f, 3.5f, 4f)
 
 /**
- * Quattro tasti (cinque per i modi) per sei corde, con la più sottile in alto come nelle intavolature. Ogni punto è alto almeno 48 dp.
+ * Quattro tasti (cinque per i modi e la scala blues maggiore) per sei corde, con la più sottile in alto come nelle intavolature. Ogni punto è alto almeno 48 dp.
  * [active] è il punto che suona, [enabled] dice quali si possono toccare.
  */
 @Composable
@@ -128,6 +128,8 @@ private fun BoardDot(note: BluesNote, mark: Mark, lit: Boolean) {
     }
 }
 
+private val LICKS = listOf(Exercise.LICK, Exercise.MAJOR_LICK)
+
 /** Il punto acceso: durante la domanda no, perché direbbe la risposta. */
 private fun litPoint(playing: Playing?) = playing?.takeIf { it.clip != Clip.QUESTION }?.cue
 
@@ -135,9 +137,10 @@ private fun litPoint(playing: Playing?) = playing?.takeIf { it.clip != Clip.QUES
 internal fun GuidedBoardContent(guided: GuidedBoard, playing: Playing?, model: AppViewModel) {
     val mode = guided.board.mode
     val list = guided.notes.map { it.withArticle }
-    Title(if (mode != null) tr("Il modo ${mode.label.midSentence()}", "The ${mode.label.midSentence()} mode") else if (guided.exercise == Exercise.LICK) tr("Le note di un lick", "The notes of a lick") else tr("Ascolta le note sulla tastiera", "Listen to the notes on the fretboard"), 30)
+    Title(if (mode != null) tr("Il modo ${mode.label.midSentence()}", "The ${mode.label.midSentence()} mode") else if (guided.exercise in LICKS) tr("Le note di un lick", "The notes of a lick") else tr("Ascolta le note sulla tastiera", "Listen to the notes on the fretboard"), 30)
     val text = when {
         mode != null -> tr("${mode.description} La nota di fondo è sempre l’1.", "${mode.description} The drone is always the 1.")
+        guided.exercise == Exercise.MAJOR_LICK -> tr("In questi lick la blue note è il ♭3, che sale sempre al 3. Ne sentirai uno e lo ripeterai qui, una nota alla volta.", "In these licks the blue note is the ♭3, which always rises to the 3. You’ll hear one and repeat it here, one note at a time.")
         guided.exercise == Exercise.LICK -> tr("Un lick è una breve frase. Ne sentirai uno e lo ripeterai qui, una nota alla volta.", "A lick is a short phrase. You’ll hear one and repeat it here, one note at a time.")
         else -> tr("Qui ci sono ${list.joined()}. L’1 è casa, e il disegno resta uguale anche quando la mano si sposta.", "Here are ${list.joined()}. The 1 is home, and the pattern stays the same even when your hand moves.")
     }

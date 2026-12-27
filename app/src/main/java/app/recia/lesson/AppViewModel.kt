@@ -18,6 +18,7 @@ import app.recia.exercise.BendingQuestion
 import app.recia.exercise.BlueNoteQuestion
 import app.recia.exercise.BluesChordQuestion
 import app.recia.exercise.BluesFactory
+import app.recia.exercise.BluesScaleQuestion
 import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQualityQuestion
@@ -474,7 +475,7 @@ class AppViewModel(
             name to factory.question(exercise, level, forced).sound
         val options = Option.of(exercise)
         return when {
-            exercise.stage > 10 -> modeExamples(exercise)
+            exercise.modal -> modeExamples(exercise)
             exercise.track == Track.GUITAR -> bluesExamples(exercise)
             exercise == Exercise.NUMBER || exercise == Exercise.REBUILD -> Guided(
                 factory.nextTonic(1),
@@ -617,6 +618,8 @@ class AppViewModel(
         return when (exercise) {
             Exercise.FIND_NOTE -> GuidedBoard(exercise, board, (listOf(BluesNote.ONE) + BluesFactory.notes(level)).distinct(), 4, progress.leftHanded)
             Exercise.LICK -> GuidedBoard(exercise, board, if (level == 3) BluesNote.BLUES else BluesNote.MINOR_PENTATONIC, 4, progress.leftHanded)
+            Exercise.MAJOR_NOTE -> GuidedBoard(exercise, board.copy(major = true), (listOf(BluesNote.ONE) + BluesFactory.majorNotes(level)).distinct(), 4, progress.leftHanded)
+            Exercise.MAJOR_LICK -> GuidedBoard(exercise, board.copy(major = true), BluesNote.MAJOR_BLUES, 4, progress.leftHanded)
             // Dalla stessa nota: così cambia solo il ♭7.
             Exercise.BLUES_SEVENTH -> same<SeventhQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(answer = it).sound } }
             Exercise.BLUES_CHORDS -> same<BluesChordQuestion> { q ->
@@ -630,6 +633,7 @@ class AppViewModel(
             }
             Exercise.BLUE_NOTE -> same<BlueNoteQuestion> { q -> listOf(tr("Senza la blue note", "Without the blue note") to q.play(q.without), tr("Con la blue note", "With the blue note") to q.play(q.with)) }
             Exercise.PENTATONIC -> same<PentatonicQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(answer = it).sound } }
+            Exercise.BLUES_SCALES -> same<BluesScaleQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(answer = it).sound } }
             else -> same<BendingQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(start = 5, answer = it).sound } }
         }
     }

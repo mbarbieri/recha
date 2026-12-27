@@ -137,12 +137,12 @@ class ModesTest {
     @Test fun `i modi si aprono dopo il blues, e i piu scuri dopo i primi due`() {
         fun focus() = LessonPlan(progress.skills(), day, random = Random(1), guitar = true, guitarDay = true).focus!!
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
-        val blues = Exercise.guitar.filter { it.stage <= 10 }
-        progress.acquireFromTest(blues - Exercise.LICK)
-        assertEquals(Exercise.LICK, focus())
-        progress.markIntroduced(Exercise.LICK)
-        assertEquals(Exercise.LICK, focus())
-        progress.setLevel(Exercise.LICK, Exercise.LICK.required)
+        val blues = Exercise.guitar.filter { it.stage <= 11 }
+        progress.acquireFromTest(blues - Exercise.MAJOR_LICK)
+        assertEquals(Exercise.MAJOR_LICK, focus())
+        progress.markIntroduced(Exercise.MAJOR_LICK)
+        assertEquals(Exercise.MAJOR_LICK, focus())
+        progress.setLevel(Exercise.MAJOR_LICK, Exercise.MAJOR_LICK.required)
         assertEquals(Exercise.MODE_COLOR, focus())
         progress.acquireFromTest(listOf(Exercise.MODE_COLOR, Exercise.MODES))
         assertEquals(Exercise.MODE_NOTE, focus())

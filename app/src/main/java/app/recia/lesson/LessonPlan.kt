@@ -199,13 +199,13 @@ class LessonPlan(
         private val NEW_DEGREE_AT_TWO = setOf(
             Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES, Exercise.CHORDS, Exercise.MINOR_DEGREES,
             Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.COMPLETE, Exercise.CHROMATIC, Exercise.NEW_KEY,
-            Exercise.BLUES_CHORDS, Exercise.FIND_NOTE,
+            Exercise.BLUES_CHORDS, Exercise.FIND_NOTE, Exercise.MAJOR_NOTE,
         )
 
         /** Sulla tastiera l'aiuto sono i numeri, che ai primi gradini ci sono sempre. */
         fun hasAid(exercise: Exercise) = exercise !in setOf(
             Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY, Exercise.FIND_NOTE, Exercise.LICK,
-            Exercise.MODE_NOTE, Exercise.MODE_PHRASE,
+            Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE,
         )
 
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */

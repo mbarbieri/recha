@@ -78,7 +78,7 @@ private fun introduced(board: Fretboard, melody: Score): Score {
 
 /** Una nota da trovare sulla tastiera, nel blues o in un modo. Il grado vale in ogni ottava; [target] è dove suonava. */
 data class FindNoteQuestion(val board: Fretboard, val target: Position, val choices: List<BluesNote>, val help: BoardHelp, val strings: Int) : Question {
-    override val exercise get() = if (board.mode == null) Exercise.FIND_NOTE else Exercise.MODE_NOTE
+    override val exercise get() = if (board.mode != null) Exercise.MODE_NOTE else if (board.major) Exercise.MAJOR_NOTE else Exercise.FIND_NOTE
     override val answer get() = board.note(target)
 
     /** I punti segnati, gli unici da toccare. Null se la tastiera è vuota. */
@@ -143,6 +143,25 @@ data class PentatonicQuestion(val tonic: Int, val steps: List<Int>, override val
     override val aidedSound get() = sound.then(thirds(answer), 0.5)
 }
 
+/**
+ * Una frase sulla scala blues, minore o maggiore, sopra l'accordo di casa. Il ♭3 c'è in tutte e due: solo nella maggiore ha accanto il 3.
+ * Le due versioni [minor] e [major], in semitoni sopra la casa di mezzo, hanno la stessa forma.
+ */
+data class BluesScaleQuestion(val tonic: Int, val minor: List<Int>, val major: List<Int>, override val answer: Option) : OptionQuestion {
+    override val exercise get() = Exercise.BLUES_SCALES
+    fun notes(option: Option) = if (option == Option.MINOR) minor else major
+    fun play(option: Option) = riff(tonic, notes(option).map { RiffNote(it) })
+
+    /** Solo la terza: nella maggiore il ♭3 sale al 3, nella minore scende all'1. */
+    private val third get() = picked((if (answer == Option.MINOR) listOf(3, 0) else listOf(3, 4)).map { tonic + 12 + it }, 0.6)
+    override val sound: Score
+        get() {
+            val phrase = play(answer)
+            return homeChord(tonic, 1.0).then(phrase.with(homeChord(tonic, phrase.duration, 0.14f)), 0.0)
+        }
+    override val aidedSound get() = sound.then(third, 0.5)
+}
+
 /** Una corda tirata di mezzo tono o di un tono. [start] è in semitoni sopra la casa di mezzo; [before] e [after] sono il lick attorno. */
 data class BendingQuestion(
     val tonic: Int, val start: Int, override val answer: Option, val arrivalHeard: Boolean, val before: List<Int> = emptyList(), val after: List<Int> = emptyList(),
@@ -164,7 +183,7 @@ data class BendingQuestion(
 
 /** Un lick da ripetere sulla tastiera. [answer] sono semitoni sopra la casa grave: conta l'altezza esatta. La prima nota è data. */
 data class LickQuestion(val board: Fretboard, override val answer: List<Int>, val help: BoardHelp, val scale: List<BluesNote>) : TileQuestion {
-    override val exercise get() = if (board.mode == null) Exercise.LICK else Exercise.MODE_PHRASE
+    override val exercise get() = if (board.mode != null) Exercise.MODE_PHRASE else if (board.major) Exercise.MAJOR_LICK else Exercise.LICK
     val positions get() = answer.map(board::at)
     override val given get() = positions.take(1)
 

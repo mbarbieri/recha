@@ -139,6 +139,9 @@ private val Exercise.icon
         Exercise.PENTATONIC -> Icons.scale
         Exercise.BENDING -> Icons.bend
         Exercise.LICK -> Icons.guitar
+        Exercise.BLUES_SCALES -> Icons.scale
+        Exercise.MAJOR_NOTE -> Icons.fretboard
+        Exercise.MAJOR_LICK -> Icons.guitar
         Exercise.MODE_COLOR -> Icons.notEqual
         Exercise.MODES -> Icons.moon
         Exercise.MODE_NOTE -> Icons.fretboard
@@ -230,7 +233,7 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     }
 }
 
-private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 12 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
+private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Blues, la scala maggiore", "Blues, the major scale"), 12 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 13 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
 @Composable

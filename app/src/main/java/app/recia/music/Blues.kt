@@ -33,6 +33,9 @@ enum class BluesNote(val lower: Degree, val upper: Degree = lower) {
         val MINOR_PENTATONIC = listOf(ONE, FLAT_THREE, FOUR, FIVE, FLAT_SEVEN)
         val MAJOR_PENTATONIC = listOf(ONE, TWO, THREE, FIVE, SIX)
         val BLUES = listOf(ONE, FLAT_THREE, FOUR, FLAT_FIVE, FIVE, FLAT_SEVEN)
+
+        /** La scala blues maggiore: qui la blue note è il ♭3, che sale al 3. */
+        val MAJOR_BLUES = listOf(ONE, TWO, FLAT_THREE, THREE, FIVE, SIX)
     }
 }
 
@@ -51,13 +54,14 @@ data class Position(val string: Int, val fret: Int) {
 /**
  * La zona di quattro tasti dove sta la mano. [homeFret] è il tasto dell'1 sulla corda più grave: la forma della scala non cambia mai.
  * Con un [mode] si aggiunge il tasto sotto l'1: in cinque tasti ci sta tutto il modo, e una nota si trova in due punti.
+ * Anche la scala blues [major] ne ha bisogno, perché il 3 e il 6 stanno lì.
  */
-data class Fretboard(val homeFret: Int, val mode: GuitarMode? = null) {
+data class Fretboard(val homeFret: Int, val mode: GuitarMode? = null, val major: Boolean = false) {
     val tonic = Position.OPEN_STRINGS.last() + homeFret
-    val frets = homeFret - (if (mode == null) 0 else 1) until homeFret + 4
+    val frets = homeFret - (if (mode == null && !major) 0 else 1) until homeFret + 4
 
-    /** Le note tra cui ci si muove: quelle del modo o, nel blues, la pentatonica minore. */
-    val scale get() = mode?.notes ?: BluesNote.MINOR_PENTATONIC
+    /** Le note tra cui ci si muove: quelle del modo o, nel blues, la pentatonica minore o la scala blues maggiore. */
+    val scale get() = mode?.notes ?: if (major) BluesNote.MAJOR_BLUES else BluesNote.MINOR_PENTATONIC
 
     fun semitones(position: Position) = position.midi - tonic
     fun note(position: Position) = note(semitones(position))

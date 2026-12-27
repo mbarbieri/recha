@@ -74,6 +74,10 @@ internal fun FindNoteQuestion.checkFindNote(given: Position): Feedback {
             mode != null && answer in mode.signature -> mode.description
             mode != null -> tr("Senti come sta sopra la nota di fondo.", "Listen to how it sits above the drone.")
             answer == BluesNote.ONE -> tr("Sei a casa.", "You’re home.")
+            answer == BluesNote.TWO -> tr("Due tasti sopra casa: di solito è di passaggio.", "Two frets above home: it’s usually a passing note.")
+            answer == BluesNote.FLAT_THREE && board.major -> tr("È la blue note di questa scala: vuole salire al 3.", "It’s the blue note of this scale: it wants to rise to the 3.")
+            answer == BluesNote.THREE -> tr("Un tasto sopra il ♭3: è lui a rendere dolce la scala.", "One fret above the ♭3: this is what makes the scale sweet.")
+            answer == BluesNote.SIX -> tr("Due tasti sopra il 5: anche lui ha un suono dolce.", "Two frets above the 5: it sounds sweet too.")
             answer == BluesNote.FLAT_THREE -> tr("Tre tasti sopra casa: è lui a dare il colore al blues.", "Three frets above home: this is what gives the blues its color.")
             answer == BluesNote.FOUR -> tr("Due tasti sopra il ♭3.", "Two frets above the ♭3.")
             answer == BluesNote.FIVE -> tr("È fermo, quasi quanto casa.", "It’s steady, almost as much as home.")
@@ -108,6 +112,15 @@ internal fun PentatonicQuestion.checkPentatonic(given: Any): Feedback {
     if (given == answer) return Feedback(true, RIGHT, text)
     val other = if (minor) Option.MAJOR else Option.MINOR
     return Feedback(false, tr("Era ${answer.label.midSentence()}", "It was ${answer.label.midSentence()}"), tr("$text Senti solo l’1 e la terza.", "$text Listen to just the 1 and the third."), thirds(other), thirds(answer), other.label, answer.label)
+}
+
+internal fun BluesScaleQuestion.checkBluesScale(given: Any): Feedback {
+    val minor = answer == Option.MINOR
+    val text = if (minor) tr("C’era il ♭3, ma mai il 3: è la scala blues minore.", "The ♭3 was there, but never the 3: it’s the minor blues scale.")
+        else tr("Accanto al ♭3 c’era il 3: è la scala blues maggiore.", "Next to the ♭3 there was the 3: it’s the major blues scale.")
+    if (given == answer) return Feedback(true, RIGHT, text)
+    val other = if (minor) Option.MAJOR else Option.MINOR
+    return Feedback(false, tr("Era ${answer.label.midSentence()}", "It was ${answer.label.midSentence()}"), text + tr(" Senti la stessa frase nelle due scale.", " Hear the same phrase in both scales."), play(other), play(answer), other.label, answer.label)
 }
 
 internal fun BendingQuestion.checkBending(given: Any): Feedback {
