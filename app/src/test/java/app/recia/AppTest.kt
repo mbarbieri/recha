@@ -18,8 +18,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.recia.audio.Clip
 import app.recia.audio.Player
 import app.recia.audio.Playing
+import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQuestion
+import app.recia.exercise.ChordTypeQuestion
+import app.recia.exercise.ChromaticQuestion
+import app.recia.exercise.CompleteQuestion
 import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.FindHomeQuestion
@@ -27,6 +31,7 @@ import app.recia.exercise.FindIntervalQuestion
 import app.recia.exercise.IntervalQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
 import app.recia.exercise.MissingQuestion
+import app.recia.exercise.NewKeyQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.OptionQuestion
 import app.recia.exercise.ProgressionQuestion
@@ -39,6 +44,7 @@ import app.recia.exercise.SingQuestion
 import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
 import app.recia.exercise.TileQuestion
+import app.recia.exercise.TranscribeQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Ask
 import app.recia.lesson.Asking
@@ -57,6 +63,7 @@ import app.recia.music.Degree
 import app.recia.music.Figure
 import app.recia.music.Harmony
 import app.recia.music.Interval
+import app.recia.music.Mode
 import app.recia.music.Score
 import app.recia.music.onsets
 import app.recia.ui.ReciaApp
@@ -119,7 +126,13 @@ class AppTest {
         is IntervalQuestion -> question.choices.first { it != question.answer }
         is FindIntervalQuestion -> (question.answer + 1) % 3
         is ChordQuestion -> question.choices.first { it != question.answer }
-        is ProgressionQuestion -> question.answer.map { Harmony.entries[(it.ordinal + 1) % 3] }
+        is ProgressionQuestion -> question.answer.map { Harmony.MAIN[(it.ordinal + 1) % 3] }
+        is ChordTypeQuestion -> question.choices.first { it != question.answer }
+        is CompleteQuestion -> question.choices.first { it != question.answer }
+        is ChromaticQuestion -> question.choices.first { it != question.answer }
+        is NewKeyQuestion -> question.choices.first { it != question.answer }
+        is ChangedBarQuestion -> (question.answer + 1) % question.first.size
+        is TranscribeQuestion -> question.answer.dropLast(1) + question.answer.last().let { last -> Degree.entries.first { it != last } }
         is ComposeQuestion -> question.answer.map { if (it == Figure.QUARTER) Figure.EIGHTHS else Figure.QUARTER }
         is TapRhythmQuestion -> taps(question).dropLast(1)
         is RebuildQuestion -> question.answer.reversed().let { if (it == question.answer) question.answer.map { Degree.ONE } else it }
@@ -407,6 +420,64 @@ class AppTest {
         shot("livello6_percorso")
     }
 
+    /** Chi aveva finito il livello 6 con la 0.8 trova il livello 7 aperto. */
+    @Test fun dopoIlLivello6SiApreIl7() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage < 7 })
+        model.show(Tab.PATH)
+        assertEquals(Exercise.MODE, (model.screen as HomeScreen).focus)
+        assertEquals(7, (model.screen as HomeScreen).testStage)
+        lesson("livello7")
+        shot("livello7_percorso")
+    }
+
+    @Test fun dopoIlLivello7SiApreIl8() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage < 8 })
+        model.show(Tab.PATH)
+        assertEquals(Exercise.OUTSIDE, (model.screen as HomeScreen).focus)
+        assertEquals(8, (model.screen as HomeScreen).testStage)
+        lesson("livello8")
+        shot("livello8_percorso")
+    }
+
+    /** In minore il 3 è mezzo tono più basso, sia nell'ascolto sia toccando i gradini. */
+    @Test fun iGradiniInMinoreSuonanoInMinore() {
+        model.startPractice(Exercise.MINOR_DEGREES, 1)
+        val guided = (model.screen as LessonScreen).content as Guided
+        assertEquals(Mode.MINOR, guided.mode)
+        model.playStep(2)
+        assertEquals(guided.tonic + 3, player.played.last().second.events.single().midi)
+        model.changeKey()
+        assertEquals(Mode.MINOR, ((model.screen as LessonScreen).content as Guided).mode)
+        model.next()
+        val home = (asking().question as NumberQuestion).home
+        model.playStep(2)
+        assertEquals(home + 3, player.played.last().second.events.single().midi)
+    }
+
+    /** I giri in minore arrivano al secondo gradino: si ascoltano e si risponde con l'aiuto. */
+    @Test fun iGiriInMinoreSiAscoltanoPrimaDiRispondere() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage < 7 })
+        Exercise.path.filter { it.stage == 7 }.forEach { progress.markIntroduced(it); progress.setLevel(it, 3) }
+        progress.setLevel(Exercise.COMPLETE, 2)
+        model.startLesson()
+        while ((model.screen as LessonScreen).content is Asking) model.next()
+        val examples = (model.screen as LessonScreen).content as Examples
+        assertEquals(Exercise.COMPLETE, examples.exercise)
+        assertTrue(examples.items.all { it.first.startsWith("i–") })
+        model.next()
+        assertTrue(asking().aidVisible)
+        assertEquals(Mode.MINOR, (asking().question as CompleteQuestion).mode)
+    }
+
+    /** L'aiuto della trascrizione fa sentire metà frammento per volta. */
+    @Test fun ilFrammentoSiRiascoltaAMeta() {
+        model.startPractice(Exercise.TRANSCRIBE, 1)
+        model.next()
+        val question = asking().question as TranscribeQuestion
+        val halves = listOf(0, 1).flatMap { model.playVersion(it); player.played.last().second.events.map { event -> event.midi } }
+        assertEquals(question.tune.events.map { it.midi }, halves)
+    }
+
     /** Il IV arriva al secondo gradino: si ascolta e si risponde con l'aiuto, come per i gradi nuovi. */
     @Test fun ilQuartoAccordoSiAscoltaPrimaDiRispondere() {
         progress.acquireFromTest(Exercise.path.filter { it.stage < 6 })
@@ -504,7 +575,7 @@ class AppTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
-    fun livelli3A6SuSchermoPiccolo() {
+    fun livelli3A8SuSchermoPiccolo() {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
         for (exercise in Exercise.entries.filter { it.stage >= 3 }) {
             model.startPractice(exercise, minOf(3, exercise.levels.size))
@@ -708,7 +779,13 @@ class AppTest {
         shot("test_6_ascolto")
         compose.onNodeWithText("Continua").performClick()
         testStage(6, mistakes = 1)
-        assertEquals("Livelli 1, 2, 3, 4, 5 e 6 superati", (model.screen as EndScreen).title)
+        shot("test_7_ascolto")
+        compose.onNodeWithText("Continua").performClick()
+        testStage(7, mistakes = 1)
+        shot("test_8_ascolto")
+        compose.onNodeWithText("Continua").performClick()
+        testStage(8, mistakes = 1)
+        assertEquals("Livelli 1, 2, 3, 4, 5, 6, 7 e 8 superati", (model.screen as EndScreen).title)
         shot("test_fine_superato")
         assertEquals(1, progress.streak())
         compose.onNodeWithText("Fine").performClick()
@@ -770,7 +847,7 @@ class AppTest {
 
     /** Chi impara con costanza arriva in fondo, e ogni lezione resta varia e di 12 domande. */
     @Test fun unPercorsoIntero() {
-        for ((accuracy, limit) in listOf(1.0 to 180, 0.92 to 230)) {
+        for ((accuracy, limit) in listOf(1.0 to 240, 0.92 to 300)) {
             context.getSharedPreferences("progressi", Context.MODE_PRIVATE).edit().clear().commit()
             val random = Random(5)
             var lessons = 0
@@ -779,6 +856,8 @@ class AppTest {
             var stageFour = 0
             var stageFive = 0
             var stageSix = 0
+            var stageSeven = 0
+            var stageEight = 0
             while (!Exercise.path.all { progress.skill(it).acquired }) {
                 lessons++
                 assertTrue("dopo $lessons lezioni: ${progress.skills()}", lessons <= limit)
@@ -792,6 +871,8 @@ class AppTest {
                 if (stageFour == 0 && focus?.stage == 4) stageFour = lessons
                 if (stageFive == 0 && focus?.stage == 5) stageFive = lessons
                 if (stageSix == 0 && focus?.stage == 6) stageSix = lessons
+                if (stageSeven == 0 && focus?.stage == 7) stageSeven = lessons
+                if (stageEight == 0 && focus?.stage == 8) stageEight = lessons
                 val changed = mutableSetOf<Exercise>()
                 steps.filterIsInstance<Ask>().forEach { ask ->
                     progress.markIntroduced(ask.exercise)
@@ -801,7 +882,7 @@ class AppTest {
                 progress.markToday()
                 day = day.plusDays(1)
             }
-            println("PERCORSO accuratezza $accuracy: livello 2 dalla lezione $stageTwo, livello 3 dalla $stageThree, livello 4 dalla $stageFour, livello 5 dalla $stageFive, livello 6 dalla $stageSix, tutto acquisito in $lessons")
+            println("PERCORSO accuratezza $accuracy: livello 2 dalla lezione $stageTwo, livello 3 dalla $stageThree, livello 4 dalla $stageFour, livello 5 dalla $stageFive, livello 6 dalla $stageSix, livello 7 dalla $stageSeven, livello 8 dalla $stageEight, tutto acquisito in $lessons")
             assertEquals(lessons, progress.streak())
         }
     }

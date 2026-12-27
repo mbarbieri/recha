@@ -111,6 +111,18 @@ private val Exercise.icon
         Exercise.CHORDS -> Icons.chord
         Exercise.BASS_LINE -> Icons.tiles
         Exercise.PROGRESSION -> Icons.tiles
+        Exercise.MODE -> Icons.moon
+        Exercise.MINOR_DEGREES -> Icons.stairs
+        Exercise.CHORD_TYPES -> Icons.chord
+        Exercise.INVERSIONS -> Icons.bassThird
+        Exercise.COLOR_CHORDS -> Icons.numbers
+        Exercise.COMPLETE -> Icons.gap
+        Exercise.OUTSIDE -> Icons.outside
+        Exercise.CHROMATIC -> Icons.sharp
+        Exercise.KEY_CHANGE -> Icons.home
+        Exercise.NEW_KEY -> Icons.move
+        Exercise.CHANGED_BAR -> Icons.notEqual
+        Exercise.TRANSCRIBE -> Icons.write
     }
 
 @Composable
@@ -145,7 +157,7 @@ private fun StageHeader(number: Int, name: String, streak: Int?) {
         Box(
             Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Palette.yellow),
             contentAlignment = Alignment.Center,
-        ) { Icon(listOf(Icons.sound, Icons.home, Icons.stairs, Icons.scale, Icons.interval, Icons.chord)[number - 1], null, Modifier.size(30.dp), tint = Palette.ink) }
+        ) { Icon(listOf(Icons.sound, Icons.home, Icons.stairs, Icons.scale, Icons.interval, Icons.chord, Icons.moon, Icons.notes)[number - 1], null, Modifier.size(30.dp), tint = Palette.ink) }
         Column(Modifier.weight(1f)) {
             Text("Livello $number di 8", style = body(14.sp, Color(0xFFC9D3EA)))
             Text(name, style = display(24.sp, Color.White), modifier = Modifier.semantics { heading() })

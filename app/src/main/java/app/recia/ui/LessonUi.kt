@@ -66,9 +66,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.recia.audio.Clip
 import app.recia.audio.Playing
 import app.recia.exercise.BeatQuestion
+import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQualityQuestion
 import app.recia.exercise.ChordQuestion
+import app.recia.exercise.ChordTypeQuestion
+import app.recia.exercise.ChromaticQuestion
+import app.recia.exercise.CompleteQuestion
 import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.DirectionQuestion
 import app.recia.exercise.Exercise
@@ -77,14 +81,19 @@ import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.FindIntervalQuestion
 import app.recia.exercise.HomeOrNotQuestion
 import app.recia.exercise.IntervalQuestion
+import app.recia.exercise.InversionQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
+import app.recia.exercise.KeyChangeQuestion
 import app.recia.exercise.KeyIntervalQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MemoryQuestion
 import app.recia.exercise.MissingQuestion
+import app.recia.exercise.ModeQuestion
+import app.recia.exercise.NewKeyQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.OptionQuestion
+import app.recia.exercise.OutsideQuestion
 import app.recia.exercise.ProgressionQuestion
 import app.recia.exercise.PullQuestion
 import app.recia.exercise.RebuildQuestion
@@ -98,6 +107,7 @@ import app.recia.exercise.StepQuestion
 import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
 import app.recia.exercise.TileQuestion
+import app.recia.exercise.TranscribeQuestion
 import app.recia.exercise.VoiceQuestion
 import app.recia.exercise.WiderQuestion
 import app.recia.lesson.AppViewModel
@@ -111,6 +121,7 @@ import app.recia.music.DegreeNames
 import app.recia.music.Figure
 import app.recia.music.Harmony
 import app.recia.music.Interval
+import app.recia.music.Mode
 
 private val names get() = DegreeNames.current
 
@@ -168,6 +179,12 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is FindIntervalQuestion -> FindIntervalContent(content, question, playing, model)
                         is ChordQuestion -> ChordContent(content, question, playing, model)
                         is ProgressionQuestion -> ProgressionContent(content, question, playing, model)
+                        is ChordTypeQuestion -> ChordTypeContent(content, question, playing, model)
+                        is CompleteQuestion -> CompleteContent(content, question, playing, model)
+                        is ChromaticQuestion -> ChromaticContent(content, question, playing, model)
+                        is NewKeyQuestion -> NewKeyContent(content, question, playing, model)
+                        is ChangedBarQuestion -> ChangedBarContent(content, question, playing, model)
+                        is TranscribeQuestion -> TranscribeContent(content, question, playing, model)
                     }
                 }
                 if (content is Asking && content.aidAvailable && !content.aidVisible && content.feedback == null) {
@@ -205,11 +222,11 @@ private fun TopBar(screen: LessonScreen, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Title(text: String, size: Int = 26) =
+internal fun Title(text: String, size: Int = 26) =
     Text(text, style = display(size.sp), modifier = Modifier.padding(bottom = 14.dp).semantics { heading() })
 
 @Composable
-private fun Listen(text: String, playing: Playing?, model: AppViewModel) {
+internal fun Listen(text: String, playing: Playing?, model: AppViewModel) {
     ListenButton(text, playing?.clip == Clip.QUESTION) { model.listen() }
     // Si ricontrolla ogni volta che parte o finisce un suono.
     val muted = remember(playing?.clip) { model.player.isMuted() }
@@ -224,10 +241,12 @@ private fun Listen(text: String, playing: Playing?, model: AppViewModel) {
 @Composable
 private fun GuidedContent(guided: Guided, playing: Playing?, model: AppViewModel) {
     val list = guided.degrees.map(names::short)
-    Title(if (guided.degrees == Degree.entries) "Ascolta tutta la scala" else "Ascolta ${list.dropLast(1).joinToString(", ")} e ${list.last()}", 30)
+    Title(if (guided.degrees == Degree.entries) "Ascolta tutta la scala" + (if (guided.mode == Mode.MINOR) " minore" else "") else "Ascolta ${list.dropLast(1).joinToString(", ")} e ${list.last()}", 30)
     val one = names.withArticle(Degree.ONE).replaceFirstChar { it.uppercase() }
     fun name(degree: Degree) = names.withArticle(degree)
     val explanation = "$one è casa, la nota di riposo. " + when {
+        guided.mode == Mode.MINOR && Degree.THREE !in guided.degrees -> "In minore anche ${name(Degree.SIX)} e ${name(Degree.SEVEN)} sono mezzo tono più bassi."
+        guided.mode == Mode.MINOR && guided.degrees.size == 3 -> "In minore i numeri non cambiano, ma ${name(Degree.THREE)} è mezzo tono più basso: è lui a rendere scura la scala."
         guided.degrees == Degree.entries -> "La scala sale di un passo alla volta e dopo ${name(Degree.SEVEN)} ritrova casa, più in alto."
         Degree.SEVEN in guided.degrees -> "La novità è ${name(Degree.SEVEN)}: sta appena sotto la casa più alta e tende a salirci."
         Degree.SIX in guided.degrees -> "La novità è ${name(Degree.SIX)}: sta un passo sopra ${name(Degree.FIVE)} e tende a tornarci."
@@ -273,6 +292,20 @@ private val Examples.explanation
         Exercise.BASS_VOICE -> "Il basso è la nota più grave, quella che regge l’accordo. Dopo gli accordi lo senti da solo."
         Exercise.CHORDS -> "Ogni accordo prende il numero dal grado su cui sta il basso, scritto in cifre romane. Il I è riposo, il V vuole tornarci" +
             if (items.size > 2) ", il IV se ne allontana." else "."
+        Exercise.MODE -> "Una tonalità può essere maggiore, più luminosa, o minore, più scura. La casa resta la stessa: cambia soprattutto il 3."
+        Exercise.MINOR_DEGREES -> ""
+        Exercise.CHORD_TYPES -> "A un accordo si può aggiungere una quarta nota, la settima, che ne cambia il colore. Senti le note una alla volta e poi insieme."
+        Exercise.INVERSIONS -> "Al basso non c’è sempre la base, la nota che dà il nome all’accordo. Se c’è la terza o la quinta, è un rivolto."
+        Exercise.COLOR_CHORDS -> "Le cifre minuscole indicano accordi minori. " +
+            (if (items.size > 3) "Il ii prepara il V, il vi somiglia a casa." else if (items.first().first.startsWith("ii")) "Il ii somiglia al IV e di solito prepara il V." else "Il vi somiglia al I, ma è più scuro.")
+        Exercise.COMPLETE -> "Questi giri si trovano in moltissime canzoni. Nelle domande manca un accordo: segui il basso per trovarlo." +
+            if (items.first().first.startsWith("i–")) " In minore casa è i, e VI e VII sono maggiori." else ""
+        Exercise.OUTSIDE -> "La musica vera a volte tocca note che non stanno nella scala. Dopo la nota senti tutta la scala: c’era o no?"
+        Exercise.CHROMATIC -> "Tra due gradini a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta."
+        Exercise.KEY_CHANGE -> "A metà strada la musica può trovare una casa nuova. Alla fine senti la casa dell’inizio e poi quella d’arrivo."
+        Exercise.NEW_KEY -> "Quando casa si sposta, la nota nuova era già un gradino della scala. Dopo la musica sali dalla casa vecchia fino alla nuova."
+        Exercise.CHANGED_BAR -> "Una frase è divisa in battute da quattro battiti. La seconda volta cambia una nota: conta in quale battuta."
+        Exercise.TRANSCRIBE -> "Ora scrivi melodie celebri con i numeri. Il ritmo non conta e un numero vale in ogni ottava."
         Exercise.BASS_LINE -> "Se segui il basso, sai già quali accordi stai sentendo. Prima senti gli accordi, poi solo la nota più grave."
         Exercise.PROGRESSION -> "Un giro è una fila di accordi. Questi tre reggono moltissime canzoni: segui il basso per riconoscerli."
         Exercise.STEP -> "Un passo porta al gradino accanto della scala. Un salto ne scavalca almeno uno."
@@ -323,6 +356,10 @@ private val Exercise.wording
         Exercise.CHORD_QUALITY -> Wording("L’accordo è maggiore o minore?", "Ascolta l’accordo")
         Exercise.TOP_VOICE -> Wording("La voce più alta sale, resta o scende?", "Ascolta i due accordi")
         Exercise.BASS_VOICE -> Wording("Il basso sale, resta o scende?", "Ascolta i due accordi")
+        Exercise.MODE -> Wording("La tonalità è maggiore o minore?", "Ascolta la musica")
+        Exercise.INVERSIONS -> Wording("Quale nota dell’accordo sta al basso?", "Ascolta l’accordo")
+        Exercise.OUTSIDE -> Wording("C’è una nota fuori dalla scala?", "Tonalità e note")
+        Exercise.KEY_CHANGE -> Wording("Alla fine la casa è la stessa?", "Ascolta la musica")
         else -> Wording(title, "Ascolta")
     }
 
@@ -342,6 +379,13 @@ private val Option.icon
         Option.MAJOR -> Icons.sun
         Option.MINOR -> Icons.moon
         Option.STILL -> Icons.still
+        Option.ROOT -> Icons.bassRoot
+        Option.THIRD -> Icons.bassThird
+        Option.FIFTH -> Icons.bassFifth
+        Option.INSIDE -> Icons.scale
+        Option.OUTSIDE -> Icons.outside
+        Option.SAME_KEY -> Icons.home
+        Option.NEW_KEY -> Icons.move
     }
 
 @Composable
@@ -396,17 +440,22 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
             if (answered) NoteDrawing(question.notes, true, playing, connected = false)
             else AidText("Dopo l’accordo senti solo la prima nota e la terza: più lontane è maggiore, più vicine è minore.")
         is VoiceQuestion -> NoteDrawing(question.notes, answered, playing)
+        is ModeQuestion -> if (!answered) AidText("Dopo la musica senti l’1 e il 3: più lontani è maggiore, più vicini è minore.")
+        is InversionQuestion -> if (!answered) AidText("Dopo senti lo stesso accordo con la base al basso: il basso è rimasto lì, o è sceso?")
+        is OutsideQuestion ->
+            if (answered) { if (question.notes.size > 1) NoteDrawing(question.notes, true, playing) } else AidText("Dopo la nota senti tutta la scala: la ritrovi?")
+        is KeyChangeQuestion -> if (!answered) AidText("Dopo la musica senti la casa dell’inizio e poi quella della fine: sono la stessa nota?")
         is HomeOrNotQuestion -> if (!answered) AidText("Dopo la nota senti la strada fino a casa. Se era già casa, si ripete soltanto.")
     }
 }
 
 @Composable
-private fun AidText(text: String) =
+internal fun AidText(text: String) =
     Text(text, style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp))
 
 /** Le note alla loro altezza. Prima della risposta compaiono man mano che si sentono. [split] le divide in due melodie. */
 @Composable
-private fun NoteDrawing(notes: List<Int>, complete: Boolean, playing: Playing?, connected: Boolean = true, split: Int = notes.size) {
+internal fun NoteDrawing(notes: List<Int>, complete: Boolean, playing: Playing?, connected: Boolean = true, split: Int = notes.size) {
     val cue = playing?.cue
     var reached by remember(notes) { mutableIntStateOf(-1) }
     LaunchedEffect(cue) { if (cue != null) reached = maxOf(reached, cue) }
@@ -694,7 +743,7 @@ private fun SingContent(asking: Asking, playing: Playing?, model: AppViewModel) 
 }
 
 /** Bordo di un'opzione: scelta, giusta o sbagliata. */
-private fun optionBorder(option: Any, asking: Asking, idle: Color): Color = when {
+internal fun optionBorder(option: Any, asking: Asking, idle: Color): Color = when {
     asking.feedback != null && option == asking.question.answer -> Palette.good
     asking.feedback != null && option == asking.selection -> Palette.bad
     asking.feedback == null && option == asking.selection -> Palette.ink
@@ -774,7 +823,7 @@ private fun NumberContent(asking: Asking, question: NumberQuestion, playing: Pla
 
 /** I gradi come risposte: un tocco basta. */
 @Composable
-private fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppViewModel, spacing: Dp) {
+internal fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppViewModel, spacing: Dp) {
     val many = choices.size > 3
     DegreeRows(choices, spacing, Modifier.padding(top = 18.dp)) { degree ->
         val corner = RoundedCornerShape(22.dp)
@@ -811,10 +860,21 @@ private fun ChangedContent(asking: Asking, question: ChangedQuestion, playing: P
         "Una casella per nota, in ordine. Si accendono in entrambe le melodie.",
         style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
+    PositionChoices(question.first.size, "Nota", playing?.cue, asking, model)
+    if (answered) {
+        NoteDrawing(question.notes, true, playing, split = question.first.size)
+    } else if (asking.aidVisible) {
+        VersionButtons(model)
+    }
+}
+
+/** Caselle da scegliere per posizione, una per ogni [name]. Si accendono sia la prima sia la seconda volta che si sente la melodia. */
+@Composable
+internal fun PositionChoices(count: Int, name: String, cue: Int?, asking: Asking, model: AppViewModel, numbered: Boolean = false) {
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        question.first.indices.forEach { i ->
+        repeat(count) { i ->
             val corner = RoundedCornerShape(22.dp)
-            val lit = playing?.cue?.let { it % question.first.size == i } == true
+            val lit = cue != null && cue % count == i
             Box(
                 Modifier
                     .weight(1f)
@@ -822,16 +882,14 @@ private fun ChangedContent(asking: Asking, question: ChangedQuestion, playing: P
                     .clip(corner)
                     .background(if (lit) Palette.yellow else Color.White)
                     .border(3.dp, optionBorder(i, asking, if (lit) Palette.yellowDark else Palette.line), corner)
-                    .selectable(i == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(i) }
-                    .semantics { contentDescription = "Nota ${i + 1}" },
+                    .selectable(i == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(i) }
+                    .semantics { contentDescription = "$name ${i + 1}" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.note, null, Modifier.size(34.dp), tint = if (lit) Palette.ink else Palette.blue) }
+            ) {
+                if (numbered) Text("${i + 1}", style = display(34.sp))
+                else Icon(Icons.note, null, Modifier.size(34.dp), tint = if (lit) Palette.ink else Palette.blue)
+            }
         }
-    }
-    if (answered) {
-        NoteDrawing(question.notes, true, playing, split = question.first.size)
-    } else if (asking.aidVisible) {
-        VersionButtons(model)
     }
 }
 
@@ -920,9 +978,9 @@ private fun FindIntervalContent(asking: Asking, question: FindIntervalQuestion, 
 
 /** Per riascoltare una melodia alla volta. */
 @Composable
-private fun VersionButtons(model: AppViewModel) {
+internal fun VersionButtons(model: AppViewModel, labels: List<String> = listOf("Solo la prima", "Solo la seconda")) {
     Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf("Solo la prima", "Solo la seconda").forEachIndexed { i, text ->
+        labels.forEachIndexed { i, text ->
             SecondaryButton(text, { model.playVersion(i) }, Modifier.weight(1f), Icons.sound)
         }
     }
@@ -940,7 +998,7 @@ private fun ProgressionContent(asking: Asking, question: ProgressionQuestion, pl
     Title(if (question.bassOnly) "Quali note fa il basso?" else "Quali accordi hai sentito?")
     Listen("Tonalità e accordi", playing, model)
     if (asking.aidVisible && asking.feedback == null) AidText("Dopo gli accordi senti solo il basso.")
-    DegreeSequence(asking, question, Harmony.entries, Harmony.entries.map { it.root }, playing, model, roman = !question.bassOnly)
+    DegreeSequence(asking, question, Harmony.MAIN, Harmony.MAIN.map { it.root }, playing, model, roman = !question.bassOnly)
 }
 
 /**
@@ -948,36 +1006,44 @@ private fun ProgressionContent(asking: Asking, question: ProgressionQuestion, pl
  * Con [roman] le tessere sono accordi e ne mostrano il numero romano.
  */
 @Composable
-private fun DegreeSequence(
+internal fun DegreeSequence(
     asking: Asking, question: TileQuestion, tiles: List<Any>, degrees: List<Degree>, playing: Playing?, model: AppViewModel, roman: Boolean = false,
 ) {
     fun degree(tile: Any?) = degrees[tiles.indexOf(tile)]
-    fun name(degree: Degree) = if (roman) Harmony.on(degree).label else names.short(degree)
+    fun name(degree: Degree) = if (roman) Harmony.MAIN.first { it.root == degree }.label else names.short(degree)
     val answer = question.answer.map(::degree)
     val placed = (asking.selection as? List<*>).orEmpty().map(::degree)
     val shown = if (asking.feedback != null && playing?.clip == Clip.RIGHT) answer else placed
-    Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        answer.indices.forEach { i ->
-            val degree = shown.getOrNull(i)
-            val lit = playing != null && playing.clip != Clip.SINGLE && playing.cue == i && degree != null && asking.feedback != null
-            val corner = RoundedCornerShape(22.dp)
-            val border = when {
-                lit -> Palette.ink
-                asking.feedback != null && shown === placed -> if (degree == answer[i]) Palette.good else Palette.bad
-                else -> degree?.color ?: Palette.lineStrong
+    // Una melodia lunga va a capo, così le caselle restano leggibili.
+    val perRow = if (answer.size > 5) (answer.size + 1) / 2 else answer.size
+    val height = if (answer.size > 5) 64.dp else 88.dp
+    Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        answer.indices.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { i ->
+                    val degree = shown.getOrNull(i)
+                    val lit = playing != null && playing.clip != Clip.SINGLE && playing.cue == i && degree != null && asking.feedback != null
+                    val corner = RoundedCornerShape(22.dp)
+                    val border = when {
+                        lit -> Palette.ink
+                        asking.feedback != null && shown === placed -> if (degree == answer[i]) Palette.good else Palette.bad
+                        else -> degree?.color ?: Palette.lineStrong
+                    }
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .height(height)
+                            .clip(corner)
+                            .background(degree?.color ?: Color.White)
+                            .border(if (lit) 5.dp else 3.dp, border, corner)
+                            .clickable(enabled = asking.feedback == null && placed.isNotEmpty(), role = Role.Button, onClick = model::removeTile)
+                            .semantics { contentDescription = "Casella ${i + 1}: ${degree?.let(::name) ?: "vuota"}" },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { if (degree != null) Text(name(degree), style = display(if (answer.size > 5) 30.sp else 38.sp)) }
+                }
+                repeat(perRow - row.size) { Box(Modifier.weight(1f)) }
             }
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(88.dp)
-                    .clip(corner)
-                    .background(degree?.color ?: Color.White)
-                    .border(if (lit) 5.dp else 3.dp, border, corner)
-                    .clickable(enabled = asking.feedback == null && placed.isNotEmpty(), role = Role.Button, onClick = model::removeTile)
-                    .semantics { contentDescription = "Casella ${i + 1}: ${degree?.let(::name) ?: "vuota"}" },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) { if (degree != null) Text(name(degree), style = display(38.sp)) }
         }
     }
     val many = degrees.size > 3
@@ -1012,8 +1078,15 @@ private fun ChordContent(asking: Asking, question: ChordQuestion, playing: Playi
         Stairs(question.choices.map { it.root }, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
         if (!answered) AidText("Dopo l’accordo senti il suo basso da solo: su quale gradino sta?")
     }
-    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        question.choices.forEach { harmony ->
+    HarmonyChoices(question.choices, asking, model)
+}
+
+/** Gli accordi come risposte: un tocco basta. Quando sono cinque resta solo il numero romano. */
+@Composable
+internal fun HarmonyChoices(choices: List<Harmony>, asking: Asking, model: AppViewModel) {
+    val many = choices.size > 3
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (many) 8.dp else 12.dp)) {
+        choices.forEach { harmony ->
             val corner = RoundedCornerShape(22.dp)
             val color = harmony.root.color
             Column(
@@ -1023,13 +1096,13 @@ private fun ChordContent(asking: Asking, question: ChordQuestion, playing: Playi
                     .clip(corner)
                     .background(color)
                     .border(4.dp, optionBorder(harmony, asking, color), corner)
-                    .selectable(harmony == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(harmony) }
-                    .padding(6.dp),
+                    .selectable(harmony == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(harmony) }
+                    .padding(if (many) 2.dp else 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(harmony.label, style = display(36.sp))
-                Text("basso ${names.short(harmony.root)}", style = body(14.sp, weight = FontWeight.SemiBold), maxLines = 1)
+                Text(harmony.label, style = display(if (many) 28.sp else 36.sp), maxLines = 1)
+                if (!many) Text("basso ${names.short(harmony.root)}", style = body(14.sp, weight = FontWeight.SemiBold), maxLines = 1)
             }
         }
     }

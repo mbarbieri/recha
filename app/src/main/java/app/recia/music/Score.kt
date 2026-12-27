@@ -36,13 +36,14 @@ const val NOTE_SECONDS = 0.7
 fun melody(notes: List<Int>, noteSeconds: Double = NOTE_SECONDS, cues: List<Int?> = notes.indices.toList()): Score =
     Score(notes.mapIndexed { i, midi -> SoundEvent(i * noteSeconds, noteSeconds, midi, cue = cues[i]) })
 
-/** Accordi I–IV–V–I nella tonalità di [tonic]. */
-fun cadence(tonic: Int): Score {
+/** Accordi I–IV–V–I nella tonalità di [tonic]. In minore sono i–iv–V–i: il V resta maggiore e riporta a casa. */
+fun cadence(tonic: Int, mode: Mode = Mode.MAJOR): Score {
+    val (third, sixth) = listOf(2, 5).map { scale(it, mode) }
     val chords = listOf(
-        0 to listOf(0, 4, 7),
-        5 to listOf(0, 5, 9),
+        0 to listOf(0, third, 7),
+        5 to listOf(0, 5, sixth),
         7 to listOf(-1, 2, 7),
-        0 to listOf(0, 4, 7),
+        0 to listOf(0, third, 7),
     )
     val beat = 0.55
     return Score(chords.flatMapIndexed { i, (root, voices) ->
@@ -67,14 +68,14 @@ fun drone(midi: Int, seconds: Double): Score {
 }
 
 /** Cammina sulla scala da un gradino a un altro. Il cue è il gradino, 0 = casa. */
-fun walk(tonic: Int, from: Int, to: Int): Score {
+fun walk(tonic: Int, from: Int, to: Int, mode: Mode = Mode.MAJOR): Score {
     val steps = if (from >= to) (from downTo to).toList() else (from..to).toList()
     var time = 0.0
     return Score(steps.map { step ->
         val length = if (step == from || step == to) 0.8 else 0.45
-        SoundEvent(time, length, tonic + scale(step), cue = step).also { time += length }
+        SoundEvent(time, length, tonic + scale(step, mode), cue = step).also { time += length }
     })
 }
 
 /** Dal grado indicato si segue la scala fino alla casa più vicina. */
-fun walkHome(tonic: Int, from: Degree): Score = walk(tonic, from.step, from.homeStep)
+fun walkHome(tonic: Int, from: Degree, mode: Mode = Mode.MAJOR): Score = walk(tonic, from.step, from.homeStep, mode)

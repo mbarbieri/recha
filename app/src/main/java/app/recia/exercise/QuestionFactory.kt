@@ -3,15 +3,20 @@ package app.recia.exercise
 import app.recia.music.ALL_RHYTHMS
 import app.recia.music.BEATS_PER_BAR
 import app.recia.music.Bar
+import app.recia.music.ChordType
+import app.recia.music.Chromatic
 import app.recia.music.Degree
 import app.recia.music.Figure
+import app.recia.music.Fragment
 import app.recia.music.Harmony
 import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
+import app.recia.music.Mode
 import app.recia.music.Rhythm
 import app.recia.music.Tune
 import app.recia.music.Voice
 import app.recia.music.Voicing
+import app.recia.music.randomPhrase
 import app.recia.music.scale
 import app.recia.music.tonalMelody
 import kotlin.math.abs
@@ -31,7 +36,10 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val changedBags = mutableMapOf<Int, Bag<Int>>()
     private val intervalBags = mutableMapOf<List<Interval>, Bag<Interval>>()
     private val harmonyBags = mutableMapOf<List<Harmony>, Bag<Harmony>>()
+    private val chordTypeBags = mutableMapOf<List<ChordType>, Bag<ChordType>>()
+    private val chromaticBags = mutableMapOf<List<Chromatic>, Bag<Chromatic>>()
     private var lastProgression: List<Harmony>? = null
+    private var lastFragment: Fragment? = null
     private val pairPositions = Bag { listOf(0, 1, 2) }
     private var tonic: Int? = null
     private var questionsInKey = 0
@@ -77,8 +85,20 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.CHORD_QUALITY -> chordQuality(level, option())
             Exercise.TOP_VOICE -> voice(level, Voice.TOP, option())
             Exercise.BASS_VOICE -> voice(level, Voice.BASS, option())
-            Exercise.CHORDS -> chord(level, forced as? Harmony)
+            Exercise.CHORDS, Exercise.COLOR_CHORDS -> chord(exercise, level, forced as? Harmony)
             Exercise.BASS_LINE, Exercise.PROGRESSION -> progression(exercise, level, sequence?.filterIsInstance<Harmony>())
+            Exercise.MODE -> mode(level, option())
+            Exercise.MINOR_DEGREES ->
+                number(exercise, minorChoices(level), nextTonic(level), twoOctaves = false, forced as? Degree, Mode.MINOR)
+            Exercise.CHORD_TYPES -> chordType(level, forced as? ChordType)
+            Exercise.INVERSIONS -> inversion(level, option())
+            Exercise.COMPLETE -> complete(level, forced as? Harmony)
+            Exercise.OUTSIDE -> outside(level, option())
+            Exercise.CHROMATIC -> chromatic(level, forced as? Chromatic)
+            Exercise.KEY_CHANGE -> keyChange(level, option())
+            Exercise.NEW_KEY -> newKey(level, forced as? Degree)
+            Exercise.CHANGED_BAR -> changedBar(level, forced as? Int)
+            Exercise.TRANSCRIBE -> transcribe(level, sequence?.filterIsInstance<Degree>())
         }
     }
 
@@ -197,12 +217,14 @@ class QuestionFactory(private val random: Random = Random.Default) {
     fun degrees(level: Int, answer: Degree? = null) =
         number(Exercise.DEGREES, degreeChoices(level), nextTonic(level), twoOctaves = level >= 4, answer)
 
-    private fun number(exercise: Exercise, choices: List<Degree>, tonic: Int, twoOctaves: Boolean, answer: Degree?): NumberQuestion {
+    private fun number(
+        exercise: Exercise, choices: List<Degree>, tonic: Int, twoOctaves: Boolean, answer: Degree?, mode: Mode = Mode.MAJOR,
+    ): NumberQuestion {
         val degree = nextDegree(choices, answer)
         // Il 6 e il 7 si spostano anche in basso, dove stanno appena sotto casa.
         val octaves = listOf(1, -1).filter { tonic + 12 * it + degree.semitones in RANGE && (it > 0 || degree.homeStep == 7) }
         val octave = if (twoOctaves && octaves.isNotEmpty() && random.nextBoolean()) octaves.random(random) else 0
-        return NumberQuestion(tonic, degree, octave, choices, exercise)
+        return NumberQuestion(tonic, degree, octave, choices, exercise, mode)
     }
 
     private fun nextDegree(choices: List<Degree>, answer: Degree?) =
@@ -411,27 +433,165 @@ class QuestionFactory(private val random: Random = Random.Default) {
 
     private fun voicings(tonic: Int) = Voicing.ALL.filter { it.bass(tonic) >= LOWEST_BASS }
 
-    private fun chord(level: Int, answer: Harmony?): ChordQuestion {
-        val choices = harmonies(level)
-        val harmony = answer?.takeIf { it in choices } ?: harmonyBags.getOrPut(choices) { Bag { choices } }.next()
+    private fun chord(exercise: Exercise, level: Int, answer: Harmony?): ChordQuestion {
+        val choices = harmonies(exercise, level)
+        val harmony = nextHarmony(choices, answer)
         val tonic = nextTonic(level, CHORD_TONICS)
-        return ChordQuestion(tonic, voicing(harmony, tonic, varied = level == 3), choices)
+        return ChordQuestion(tonic, voicing(harmony, tonic, varied = level == 3), choices, exercise)
     }
 
-    private fun voicing(harmony: Harmony, tonic: Int, varied: Boolean) =
-        if (varied) voicings(tonic).filter { it.harmony == harmony }.random(random) else Voicing.close(harmony)
+    private fun nextHarmony(choices: List<Harmony>, answer: Harmony?) =
+        answer?.takeIf { it in choices } ?: harmonyBags.getOrPut(choices) { Bag { choices } }.next()
+
+    private fun voicing(harmony: Harmony, tonic: Int, varied: Boolean) = when {
+        !varied -> Voicing.close(harmony)
+        harmony in Harmony.MAIN -> voicings(tonic).filter { it.harmony == harmony }.random(random)
+        else -> Voicing(harmony, harmony.tops.random(random))
+    }
 
     private fun progression(exercise: Exercise, level: Int, answer: List<Harmony>?): ProgressionQuestion {
         val length = if (exercise == Exercise.BASS_LINE) (if (level == 3) 4 else 3) else if (level == 1) 3 else 4
         fun fits(chords: List<Harmony>) = chords.size == length && chords.zipWithNext().all { (a, b) -> a != b }
         var chords = answer?.takeIf(::fits)
-        while (chords == null) chords = List(length) { Harmony.entries.random(random) }.takeIf { fits(it) && it != lastProgression }
+        while (chords == null) chords = List(length) { Harmony.MAIN.random(random) }.takeIf { fits(it) && it != lastProgression }
         lastProgression = chords
         val tonic = nextTonic(level, CHORD_TONICS)
         return ProgressionQuestion(
             exercise, tonic, chords.map { voicing(it, tonic, varied = level == 3) },
             strongBass = exercise == Exercise.BASS_LINE && level == 1,
         )
+    }
+
+    /** Prima la cadenza, poi una melodia con il suo accordo di casa, poi la melodia da sola. Tocca sempre il 3 e finisce a casa. */
+    private fun mode(level: Int, answer: Option): ModeQuestion {
+        val steps = if (level == 1) emptyList() else tonalMelody(random, (5..8).random(random), 0)
+        // Anche al primo gradino cambia sempre: altrimenti basterebbe confrontare con la domanda prima.
+        return ModeQuestion(nextTonic(2, CHORD_TONICS), answer, steps, chord = level == 2)
+    }
+
+    private fun chordType(level: Int, answer: ChordType?): ChordTypeQuestion {
+        val choices = chordTypes(level)
+        val type = answer?.takeIf { it in choices } ?: chordTypeBags.getOrPut(choices) { Bag { choices } }.next()
+        return ChordTypeQuestion(start(ChordType.MAJOR_SEVENTH.notes.last()), type, choices)
+    }
+
+    private fun inversion(level: Int, answer: Option): InversionQuestion {
+        // Le voci sopra cambiano posizione, così la risposta sta solo nel basso.
+        val position = positions.next()
+        val root = (LOWEST_BASS + 12..RANGE.last - listOf(7, 12, 16)[position]).filter { it != lastStart }.random(random).also { lastStart = it }
+        return InversionQuestion(root, minor = level == 3 && random.nextBoolean(), position, answer, strongBass = level == 1)
+    }
+
+    /** Un giro comune a cui manca un accordo, mai il primo. All'ultimo gradino l'accordo da trovare può essere un rivolto. */
+    private fun complete(level: Int, answer: Harmony?): CompleteQuestion {
+        val mode = if (level == 2) Mode.MINOR else Mode.MAJOR
+        val choices = if (mode == Mode.MINOR) Harmony.MINOR_KEY else Harmony.MAJOR_KEY
+        val harmony = nextHarmony(choices, answer)
+        val giri = if (mode == Mode.MINOR) CompleteQuestion.MINOR else CompleteQuestion.MAJOR
+        val (giro, missing) = giri.flatMap { giro -> (1..giro.lastIndex).filter { giro[it] == harmony }.map { giro to it } }
+            .filter { it.first != lastProgression }.random(random)
+        lastProgression = giro
+        val inverted = Voicing.INVERTED.filter { it.harmony == harmony }.takeIf { level == 3 && random.nextInt(3) > 0 }.orEmpty()
+        val chords = giro.mapIndexed { i, chord -> if (i == missing && inverted.isNotEmpty()) inverted.random(random) else Voicing.close(chord) }
+        return CompleteQuestion(nextTonic(level, CHORD_TONICS), mode, chords, missing, choices)
+    }
+
+    /**
+     * Una melodia nella scala e la stessa con una nota fuori, a mezzo tono da quella che la segue. Restituisce le due melodie,
+     * in semitoni sopra casa, e la posizione della nota. Con [stranger] la nota fuori scala è quella.
+     */
+    private fun strangerInMelody(length: Int, stranger: Chromatic? = null): Triple<List<Int>, List<Int>, Int> {
+        while (true) {
+            val steps = List(length) { (0..7).random(random) }
+            if (!singable(steps)) continue
+            val inside = steps.map { scale(it) }
+            val index = (1..length - 2).random(random)
+            val note = inside[index + 1] + sign()
+            val found = Chromatic.of(note) ?: continue
+            if (stranger != null && found != stranger) continue
+            // La nota sostituita è vicina e sta dalla stessa parte: la forma della melodia non tradisce la risposta.
+            if (abs(note - inside[index]) != 1 || note == inside[index - 1]) continue
+            return Triple(inside, inside.toMutableList().also { it[index] = note }, index)
+        }
+    }
+
+    private fun outside(level: Int, answer: Option): OutsideQuestion {
+        val tonic = nextTonic(level)
+        if (level > 1) return strangerInMelody(level * 2).let { (inside, outside, index) -> OutsideQuestion(tonic, inside, outside, index, answer) }
+        val stranger = Chromatic.entries.random(random)
+        val near = listOf(stranger.lower, stranger.upper).random(random)
+        return OutsideQuestion(tonic, listOf(near.semitones), listOf(stranger.semitones), 0, answer)
+    }
+
+    private fun chromatic(level: Int, answer: Chromatic?): ChromaticQuestion {
+        val choices = chromatics(level)
+        val stranger = answer?.takeIf { it in choices } ?: chromaticBags.getOrPut(choices) { Bag { choices } }.next()
+        val tonic = nextTonic(level)
+        if (level < 3) return ChromaticQuestion(tonic, listOf(stranger.semitones), 0, choices)
+        return strangerInMelody(4, stranger).let { (_, line, index) -> ChromaticQuestion(tonic, line, index, choices) }
+    }
+
+    /** Un inizio che fissa la tonalità e un finale, uguale in ogni tonalità, che porta alla casa di arrivo. */
+    private fun chordPath(tonic: Int, shift: Int, mode: Mode): KeyPath {
+        val start = listOf(
+            listOf(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT, Harmony.TONIC),
+            listOf(Harmony.TONIC, Harmony.SUPERTONIC, Harmony.DOMINANT, Harmony.TONIC),
+        ).random(random)
+        val end = if (mode == Mode.MINOR) {
+            listOf(Harmony.MINOR_SUBDOMINANT, Harmony.DOMINANT, Harmony.MINOR_TONIC)
+        } else {
+            listOf(listOf(Harmony.SUBDOMINANT, Harmony.SUPERTONIC).random(random), Harmony.DOMINANT, Harmony.TONIC)
+        }
+        return KeyPath(tonic, shift, mode, start.map(Voicing::close), end.map(Voicing::close))
+    }
+
+    /** Una tonalità da cui anche il basso della casa nuova resta udibile. */
+    private fun tonicBefore(shift: Int) = nextTonic(2, CHORD_TONICS.filter { it + shift - 12 >= LOWEST_BASS })
+
+    private fun keyChange(level: Int, answer: Option): KeyChangeQuestion {
+        val changes = answer == Option.NEW_KEY
+        if (level < 3) {
+            val shift = if (!changes) 0 else if (level == 1) listOf(-4, -3, 3).random(random) else listOf(-5, 5).random(random)
+            return KeyChangeQuestion(chordPath(tonicBefore(shift), shift, Mode.MAJOR))
+        }
+        // Verso il 5 la nota nuova è il 7 della casa nuova, verso il 4 è il suo 4: la melodia deve toccarla.
+        val shift = if (changes) listOf(-5, 5).random(random) else 0
+        val needed = if (shift == -5) -1 else if (shift == 5) 3 else null
+        val first = tonalMelody(random, 6, 0)
+        val second = generateSequence { tonalMelody(random, 7, 0) }.first { needed == null || needed in it }
+        return KeyChangeQuestion(KeyPath(tonicBefore(shift), shift, Mode.MAJOR, melodies = listOf(first, second)))
+    }
+
+    private fun newKey(level: Int, answer: Degree?): NewKeyQuestion {
+        val choices = newKeys(level)
+        val degree = nextDegree(choices, answer)
+        // La casa nuova può stare sotto la vecchia. Sul 2, sul 3 e sul 6 la tonalità vicina è minore.
+        val shift = if (degree.semitones > 5) degree.semitones - 12 else degree.semitones
+        val mode = if (degree == Degree.FOUR || degree == Degree.FIVE) Mode.MAJOR else Mode.MINOR
+        return NewKeyQuestion(chordPath(tonicBefore(shift), shift, mode), degree, choices)
+    }
+
+    private fun changedBar(level: Int, answer: Int?): ChangedBarQuestion {
+        val length = level + 1
+        val bar = answer?.takeIf { it < length } ?: changedBags.getOrPut(-length) { Bag { (0 until length).toList() } }.next()
+        while (true) {
+            val phrase = randomPhrase(random, length)
+            // Mai la prima nota della frase né l'ultima: quelle si notano anche senza ricordare il resto.
+            val note = phrase[bar].indices.filter { (bar > 0 || it > 0) && (bar < length - 1 || it < phrase[bar].lastIndex) }.random(random)
+            val step = phrase[bar][note].step + listOf(-3, -2, 2, 3).random(random)
+            val changed = phrase[bar].toMutableList().also { it[note] = it[note].copy(step = step) }
+            val line = phrase.flatMapIndexed { i, notes -> if (i == bar) changed else notes }.map { it.step }
+            if (step in -1..7 && line.zipWithNext().all { (a, b) -> abs(a - b) in 1..4 }) return ChangedBarQuestion(nextTonic(2), phrase, bar, changed)
+        }
+    }
+
+    private fun transcribe(level: Int, answer: List<Degree>?): TranscribeQuestion {
+        val fragments = FRAGMENTS[if (level == 1) 0 else 1]
+        val same = fragments.filter { fragment -> fragment.notes.map { Degree.at(it.step) } == answer }
+        val fragment = same.ifEmpty { fragments.filter { it.tune != lastFragment?.tune } }.random(random)
+        lastFragment = fragment
+        val tonics = TONICS.filter { tonic -> fragment.notes.all { tonic + scale(it.step) in RANGE } }
+        return TranscribeQuestion(nextTonic(2, tonics), fragment, accompanied = level == 3)
     }
 
     /** Al primo gradino la tonalità cambia ogni quattro domande, poi a ogni domanda. */
@@ -485,9 +645,41 @@ class QuestionFactory(private val random: Random = Random.Default) {
         /** Il basso più grave, sol1: sotto, dall'altoparlante di un telefono si perde. */
         const val LOWEST_BASS = 43
 
-        /** Prima riposo e tensione, poi si aggiunge il IV. */
-        fun harmonies(level: Int): List<Harmony> =
-            if (level == 1) listOf(Harmony.TONIC, Harmony.DOMINANT) else Harmony.entries
+        /**
+         * Nel livello 6 prima riposo e tensione, poi si aggiunge il IV. Nel livello 7 il vi si confronta con il I e il V,
+         * il ii con il IV e il V, poi si mescolano tutti.
+         */
+        fun harmonies(exercise: Exercise, level: Int): List<Harmony> = when {
+            exercise == Exercise.CHORDS -> if (level == 1) listOf(Harmony.TONIC, Harmony.DOMINANT) else Harmony.MAIN
+            level == 1 -> listOf(Harmony.TONIC, Harmony.DOMINANT, Harmony.SUBMEDIANT)
+            level == 2 -> listOf(Harmony.SUPERTONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT)
+            else -> Harmony.MAJOR_KEY
+        }
+
+        /** Prima i gradi stabili, con il 3 abbassato, poi il 6 e il 7. */
+        fun minorChoices(level: Int): List<Degree> = when (level) {
+            1 -> Degree.TRIAD
+            2 -> listOf(Degree.FIVE, Degree.SIX, Degree.SEVEN)
+            else -> Degree.entries
+        }
+
+        fun chordTypes(level: Int): List<ChordType> = when (level) {
+            1 -> listOf(ChordType.MAJOR, ChordType.MINOR, ChordType.SEVENTH)
+            2 -> listOf(ChordType.SEVENTH, ChordType.MINOR_SEVENTH, ChordType.MAJOR_SEVENTH)
+            else -> ChordType.entries
+        }
+
+        fun chromatics(level: Int): List<Chromatic> =
+            if (level == 1) listOf(Chromatic.FLAT_THREE, Chromatic.SHARP_FOUR, Chromatic.FLAT_SEVEN) else Chromatic.entries
+
+        fun newKeys(level: Int): List<Degree> = when (level) {
+            1 -> listOf(Degree.FOUR, Degree.FIVE)
+            2 -> listOf(Degree.FOUR, Degree.FIVE, Degree.SIX)
+            else -> listOf(Degree.TWO, Degree.THREE, Degree.FOUR, Degree.FIVE, Degree.SIX)
+        }
+
+        /** I pezzi da trascrivere: prima cinque o sei note, poi sette o otto. */
+        val FRAGMENTS by lazy { listOf(Fragment.all(5..6), Fragment.all(7..8)) }
 
         fun knownDegrees(numberLevel: Int): List<Degree> =
             if (numberLevel == 1) listOf(Degree.ONE, Degree.FIVE) else Degree.TRIAD

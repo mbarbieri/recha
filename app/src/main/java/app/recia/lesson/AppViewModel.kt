@@ -14,16 +14,23 @@ import app.recia.audio.AndroidPlayer
 import app.recia.audio.Clip
 import app.recia.audio.Microphone
 import app.recia.audio.Player
+import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQualityQuestion
 import app.recia.exercise.ChordQuestion
+import app.recia.exercise.ChordTypeQuestion
+import app.recia.exercise.ChromaticQuestion
+import app.recia.exercise.CompleteQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
 import app.recia.exercise.FindIntervalQuestion
+import app.recia.exercise.InversionQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
 import app.recia.exercise.KeyIntervalQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MissingQuestion
+import app.recia.exercise.ModeQuestion
+import app.recia.exercise.NewKeyQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.ProgressionQuestion
@@ -34,18 +41,25 @@ import app.recia.exercise.SingQuestion
 import app.recia.exercise.TapQuestion
 import app.recia.exercise.TapRhythmQuestion
 import app.recia.exercise.TileQuestion
+import app.recia.exercise.TranscribeQuestion
 import app.recia.exercise.check
 import app.recia.music.BEATS_PER_BAR
 import app.recia.music.Bar
+import app.recia.music.ChordType
+import app.recia.music.Chromatic
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
+import app.recia.music.FamousTune
 import app.recia.music.Figure
 import app.recia.music.Harmony
+import app.recia.music.Fragment
 import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
+import app.recia.music.Mode
 import app.recia.music.Score
 import app.recia.music.Voicing
 import app.recia.music.cadence
+import app.recia.music.chords
 import app.recia.music.melody
 import app.recia.music.pair
 import app.recia.music.phrase
@@ -96,7 +110,7 @@ data class LessonScreen(
 sealed interface Content
 
 /** Ascolto dei gradi della scala, che si possono toccare. */
-data class Guided(val tonic: Int, val degrees: List<Degree>) : Content
+data class Guided(val tonic: Int, val degrees: List<Degree>, val mode: Mode = Mode.MAJOR) : Content
 
 /** Un esempio per ogni risposta possibile. */
 data class Examples(val exercise: Exercise, val items: List<Pair<String, Score>>) : Content
@@ -334,7 +348,11 @@ class AppViewModel(
             // Dopo ogni nota si sente anche dove si ferma; dopo gli accordi, la voce da seguire.
             exercise == Exercise.PULL || exercise == Exercise.TOP_VOICE || exercise == Exercise.BASS_VOICE ->
                 Examples(exercise, options!!.map { it.label to factory.question(exercise, 1, it).aidedSound })
-            exercise.stage == 6 -> chordExamples(exercise)
+            exercise.stage == 6 || exercise == Exercise.COLOR_CHORDS -> chordExamples(exercise)
+            // Tra i gradi del minore si sente sempre casa.
+            exercise == Exercise.MINOR_DEGREES ->
+                Guided(factory.nextTonic(1), (listOf(Degree.ONE) + QuestionFactory.minorChoices(level(exercise))).distinct(), Mode.MINOR)
+            exercise.stage > 6 -> advancedExamples(exercise)
             exercise == Exercise.CHANGED -> Examples(
                 exercise,
                 listOf("Cambia la prima nota", "Cambia la seconda nota", "Cambia l’ultima nota").mapIndexed { i, name -> example(name, i, 1) },
@@ -398,6 +416,55 @@ class AppViewModel(
         )
     }
 
+    /** Gli esempi dei livelli 7 e 8. Dove si può, tutti nella stessa tonalità: così cambia solo ciò che si deve notare. */
+    private fun advancedExamples(exercise: Exercise): Examples {
+        val level = level(exercise)
+        val names = DegreeNames.current
+        val items: List<Pair<String, Score>> = when (exercise) {
+            Exercise.MODE -> (factory.question(exercise, 1) as ModeQuestion).let { question ->
+                Option.of(exercise)!!.map { it.label to question.play(it) }
+            }
+            Exercise.CHORD_TYPES -> (factory.question(exercise, level) as ChordTypeQuestion).let { question ->
+                question.choices.map { it.label to question.split(it) }
+            }
+            Exercise.INVERSIONS -> (factory.question(exercise, 1) as InversionQuestion).let { question ->
+                question.options.map { "${it.label} al basso" to question.withBass(it) }
+            }
+            Exercise.COMPLETE -> {
+                val mode = if (level == 2) Mode.MINOR else Mode.MAJOR
+                val tonic = factory.nextTonic(1, QuestionFactory.CHORD_TONICS)
+                (if (mode == Mode.MINOR) CompleteQuestion.MINOR else CompleteQuestion.MAJOR).take(3).mapIndexed { i, giro ->
+                    val chords = chords(giro.map(Voicing::close), tonic, 1.0)
+                    giro.joinToString("–") { it.label } to if (i == 0) cadence(tonic, mode).then(chords, 0.4) else chords
+                }
+            }
+            Exercise.CHROMATIC -> QuestionFactory.chromatics(level).let { choices ->
+                val question = ChromaticQuestion(factory.nextTonic(1), listOf(choices.first().semitones), 0, choices)
+                choices.mapIndexed { i, chromatic ->
+                    val name = "${chromatic.label}: tra ${names.withArticle(chromatic.lower)} e ${names.withArticle(chromatic.upper)}"
+                    name to question.between(chromatic).let { if (i == 0) cadence(question.tonic).then(it, 0.4) else it }
+                }
+            }
+            Exercise.NEW_KEY -> QuestionFactory.newKeys(level).map { degree ->
+                val question = factory.question(exercise, level, degree) as NewKeyQuestion
+                "Casa va ${names.on(degree)}" to question.aidedSound
+            }
+            Exercise.CHANGED_BAR ->
+                listOf("Cambia la prima battuta", "Cambia la seconda battuta").mapIndexed { i, name -> name to factory.question(exercise, 1, i).sound }
+            Exercise.TRANSCRIBE -> {
+                val tonic = factory.nextTonic(1)
+                listOf("Fra Martino" to 4, "Inno alla gioia" to 8).mapIndexed { i, (title, size) ->
+                    val fragment = Fragment(FamousTune.ALL.first { it.title == title }, 0, size)
+                    val score = fragment.score(tonic, 0.5, accompanied = false)
+                    val degrees = fragment.notes.joinToString("–") { names.short(Degree.at(it.step)) }
+                    "$title: $degrees" to if (i == 0) cadence(tonic).then(score, 0.4) else score
+                }
+            }
+            else -> Option.of(exercise)!!.map { it.label to factory.question(exercise, 1, it).aidedSound }
+        }
+        return Examples(exercise, items)
+    }
+
     private fun chordExamples(exercise: Exercise): Examples {
         val level = level(exercise)
         if (exercise == Exercise.CHORD_QUALITY) {
@@ -408,7 +475,7 @@ class AppViewModel(
         val tonic = factory.nextTonic(1, QuestionFactory.CHORD_TONICS)
         fun chords(vararg harmonies: Harmony) = ProgressionQuestion(exercise, tonic, harmonies.map(Voicing::close))
         val items = when (exercise) {
-            Exercise.CHORDS -> QuestionFactory.harmonies(level).map { harmony ->
+            Exercise.CHORDS, Exercise.COLOR_CHORDS -> QuestionFactory.harmonies(exercise, level).map { harmony ->
                 val chord = Voicing.close(harmony)
                 "${harmony.label}: il basso è ${DegreeNames.current.withArticle(harmony.root)}" to ChordQuestion(tonic, chord, emptyList()).withBass(chord)
             }
@@ -474,11 +541,13 @@ class AppViewModel(
         player.play(Clip.SINGLE to examples.score(i))
     }
 
-    /** Aiuto di «Stessa melodia?» e «Quale nota cambia?»: si riascolta una melodia alla volta. */
+    /** Aiuto di «Stessa melodia?», «Quale nota cambia?» e «Quale battuta cambia?»: si riascolta una melodia alla volta. */
     fun playVersion(version: Int) {
         val score = when (val question = asking?.question) {
             is MelodyQuestion -> question.play(version)
             is ChangedQuestion -> question.play(version)
+            is ChangedBarQuestion -> question.play(version)
+            is TranscribeQuestion -> question.half(second = version == 1)
             else -> return
         }
         player.play(Clip.SINGLE to score)
@@ -489,7 +558,7 @@ class AppViewModel(
         // Il 7 porta alla casa sopra: ci si arriva prima di tornare indietro.
         val up = if (Degree.SEVEN in guided.degrees) steps + 7 else steps
         val order = up + up.dropLast(1).reversed().ifEmpty { listOf(0) }
-        return cadence(guided.tonic).then(melody(order.map { guided.tonic + scale(it) }, 0.9, order), 0.4)
+        return cadence(guided.tonic, guided.mode).then(melody(order.map { guided.tonic + scale(it, guided.mode) }, 0.9, order), 0.4)
     }
 
     /** Cambia tonalità durante l'ascolto guidato, per sentire che i gradi restano gli stessi. */
@@ -501,19 +570,22 @@ class AppViewModel(
 
     /** Un gradino toccato nel disegno della scala. */
     fun playStep(step: Int) {
+        var mode = Mode.MAJOR
         val tonic = when (val content = lesson?.content) {
-            is Guided -> content.tonic
+            is Guided -> content.tonic.also { mode = content.mode }
             is Asking -> when (val question = content.question) {
-                is NumberQuestion -> question.home
+                is NumberQuestion -> question.home.also { mode = question.mode }
                 is MissingQuestion -> question.tonic
                 is KeyIntervalQuestion -> question.tonic
                 // Nel registro del basso, come nella domanda.
                 is ChordQuestion -> question.tonic - 12
+                is ChromaticQuestion -> question.tonic
+                is NewKeyQuestion -> question.path.tonic
                 else -> return
             }
             else -> return
         }
-        player.play(Clip.SINGLE to melody(listOf(tonic + scale(step)), cues = listOf(step)))
+        player.play(Clip.SINGLE to melody(listOf(tonic + scale(step, mode)), cues = listOf(step)))
     }
 
     /** Toccare una risposta la conferma subito. */
@@ -654,6 +726,8 @@ class AppViewModel(
                 }
                 is Interval -> confusions += listOf(question.answer as Interval, given).sorted().joinToString(" e ") { it.definite }
                 is Harmony -> confusions += listOf(question.answer as Harmony, given).sorted().joinToString(" e ") { it.withArticle }
+                is ChordType -> confusions += listOf(question.answer as ChordType, given).sorted().joinToString(" e ") { it.withArticle }
+                is Chromatic -> confusions += listOf(question.answer as Chromatic, given).sorted().joinToString(" e ") { it.withArticle }
             }
             mistakes += question.exercise
             // La sfida è di cinque domande diverse: gli errori tornano nelle lezioni.
@@ -688,7 +762,7 @@ class AppViewModel(
         val notes = buildList {
             if (mistakes.isNotEmpty()) add("Da allenare: " + mistakes.distinct().joinToString(", ") { "«${it.title}»" })
             if (skipped.isNotEmpty()) add("Ciò che hai saltato torna nei ripassi, a partire da domani")
-            if (plan().testStage == null) add("I livelli dopo il ${Exercise.stages.size} non ci sono ancora: per ora le lezioni sono di ripasso")
+            if (plan().testStage == null) add("Hai superato tutti i livelli: ora le lezioni sono di ripasso")
         }
         screen = EndScreen(
             title = when (skipped.size) {

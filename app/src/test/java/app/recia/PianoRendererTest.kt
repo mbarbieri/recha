@@ -73,9 +73,9 @@ class PianoRendererTest {
         }
     }
 
-    @Test fun `gli accordi del livello 6 non distorcono`() {
+    @Test fun `gli accordi e la musica dei livelli 6, 7 e 8 non distorcono`() {
         val factory = QuestionFactory(Random(2))
-        for (exercise in Exercise.entries.filter { it.stage == 6 }) for (level in 1..3) repeat(6) {
+        for (exercise in Exercise.entries.filter { it.stage >= 6 }) for (level in 1..3) repeat(6) {
             val peak = renderer.render(factory.question(exercise, level).aidedSound).maxOf { abs(it.toInt()) }
             assertTrue("$exercise $level: picco $peak", peak in 8000..32000)
         }

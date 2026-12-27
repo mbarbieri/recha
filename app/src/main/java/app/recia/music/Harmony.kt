@@ -1,19 +1,31 @@
 package app.recia.music
 
 /**
- * Gli accordi principali di una tonalità maggiore, tutti e tre maggiori. [root] è il grado al basso,
+ * Gli accordi di una tonalità. Quelli in cifre minuscole sono minori. [root] è il grado che dà il nome all'accordo,
  * [tops] i gradini che la nota più alta può avere e [closeTop] quello con cui le voci si muovono meno, come nella cadenza.
+ * [mode] è la scala da cui vengono le note: il V è uguale in maggiore e in minore.
  */
-enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val closeTop: Int) {
+enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val closeTop: Int, val mode: Mode = Mode.MAJOR) {
     TONIC("I", Degree.ONE, listOf(2, 4, 7), 4),
     SUBDOMINANT("IV", Degree.FOUR, listOf(3, 5, 7), 5),
-    DOMINANT("V", Degree.FIVE, listOf(4, 6, 8), 4);
+    DOMINANT("V", Degree.FIVE, listOf(4, 6, 8), 4),
+    SUPERTONIC("ii", Degree.TWO, listOf(3, 5, 8), 3),
+    SUBMEDIANT("vi", Degree.SIX, listOf(5, 7), 5),
+    MINOR_TONIC("i", Degree.ONE, listOf(2, 4, 7), 4, Mode.MINOR),
+    MINOR_SUBDOMINANT("iv", Degree.FOUR, listOf(3, 5, 7), 5, Mode.MINOR),
+    MINOR_SUBMEDIANT("VI", Degree.SIX, listOf(5, 7), 5, Mode.MINOR),
+    MINOR_SUBTONIC("VII", Degree.SEVEN, listOf(6, 8), 6, Mode.MINOR);
 
     /** «l’accordo IV» */
     val withArticle get() = "l’accordo $label"
 
     companion object {
-        fun on(root: Degree) = entries.first { it.root == root }
+        /** I tre accordi del livello 6. */
+        val MAIN = listOf(TONIC, SUBDOMINANT, DOMINANT)
+
+        /** Con il ii e il vi, nell'ordine dei gradi. */
+        val MAJOR_KEY = listOf(TONIC, SUPERTONIC, SUBDOMINANT, DOMINANT, SUBMEDIANT)
+        val MINOR_KEY = listOf(MINOR_TONIC, MINOR_SUBDOMINANT, DOMINANT, MINOR_SUBMEDIANT, MINOR_SUBTONIC)
     }
 }
 
@@ -22,19 +34,24 @@ enum class Voice { TOP, BASS }
 
 /**
  * Un accordo di pianoforte: il basso e tre voci vicine. [top] è il gradino della nota più alta e
- * [lowBass] porta il basso un'ottava sotto.
+ * [lowBass] porta il basso un'ottava sotto. Nei rivolti il basso non è la fondamentale: [inversion] 1 è la terza, 2 la quinta.
  */
-data class Voicing(val harmony: Harmony, val top: Int, val lowBass: Boolean = false) {
+data class Voicing(val harmony: Harmony, val top: Int, val lowBass: Boolean = false, val inversion: Int = 0) {
+    private val bassStep get() = harmony.root.step + 2 * inversion
+
+    /** Il grado che si sente al basso. */
+    val bassDegree get() = Degree.at(bassStep)
+
     /** Il basso parte dalla casa un'ottava sotto [tonic]. */
-    fun bass(tonic: Int) = tonic - 12 + harmony.root.semitones - if (lowBass) 12 else 0
+    fun bass(tonic: Int) = tonic - 12 + scale(bassStep, harmony.mode) - if (lowBass) 12 else 0
 
     /** Le tre voci sopra il basso, dalla più bassa. */
     fun upper(tonic: Int): List<Int> {
         val steps = (top downTo top - 6).filter { Math.floorMod(it - harmony.root.step, 7) in listOf(0, 2, 4) }
-        return steps.take(3).reversed().map { tonic + scale(it) }
+        return steps.take(3).reversed().map { tonic + scale(it, harmony.mode) }
     }
 
-    fun voice(voice: Voice, tonic: Int) = if (voice == Voice.TOP) tonic + scale(top) else bass(tonic)
+    fun voice(voice: Voice, tonic: Int) = if (voice == Voice.TOP) tonic + scale(top, harmony.mode) else bass(tonic)
 
     /** [strongBass] mette il basso in primo piano. Il [cue] è lo stesso per tutto l'accordo. */
     fun score(tonic: Int, seconds: Double, cue: Int?, strongBass: Boolean = false) = Score(
@@ -45,8 +62,27 @@ data class Voicing(val harmony: Harmony, val top: Int, val lowBass: Boolean = fa
     companion object {
         fun close(harmony: Harmony) = Voicing(harmony, harmony.closeTop)
 
-        /** Tutte le posizioni. Solo il V ha anche il basso sotto casa: il IV sarebbe troppo grave per un telefono. */
-        val ALL = Harmony.entries.flatMap { harmony -> harmony.tops.map { Voicing(harmony, it) } } +
+        /** Le posizioni del livello 6. Solo il V ha anche il basso sotto casa: il IV sarebbe troppo grave per un telefono. */
+        val ALL = Harmony.MAIN.flatMap { harmony -> harmony.tops.map { Voicing(harmony, it) } } +
             Harmony.DOMINANT.tops.map { Voicing(Harmony.DOMINANT, it, lowBass = true) }
+
+        /** Il I e il V con la terza al basso: il 3 e il 7 non sono la fondamentale di nessun altro accordo del giro. */
+        val INVERTED = listOf(Voicing(Harmony.TONIC, 4, inversion = 1), Voicing(Harmony.TONIC, 7, inversion = 1), Voicing(Harmony.DOMINANT, 6, inversion = 1), Voicing(Harmony.DOMINANT, 8, inversion = 1))
     }
+}
+
+/** Accordi in fila, ognuno lungo [seconds]. Il cue è la posizione dell'accordo. */
+fun chords(voicings: List<Voicing>, tonic: Int, seconds: Double, strongBass: Boolean = false) =
+    voicings.mapIndexed { i, chord -> chord.score(tonic, seconds, i, strongBass) }.reduce { a, b -> a.then(b, 0.0) }
+
+/** I tipi di accordo del livello 7, con i semitoni sopra la nota di base. */
+enum class ChordType(val label: String, val notes: List<Int>, val description: String) {
+    MAJOR("Maggiore", listOf(0, 4, 7), "ha tre note ed è stabile e luminoso"),
+    MINOR("Minore", listOf(0, 3, 7), "ha tre note ed è stabile, ma più scuro"),
+    SEVENTH("Settima", listOf(0, 4, 7, 10), "è un maggiore con una nota in più, che lo rende teso"),
+    MINOR_SEVENTH("Minore settima", listOf(0, 3, 7, 10), "è un minore con una nota in più: resta scuro, ma morbido"),
+    MAJOR_SEVENTH("Settima maggiore", listOf(0, 4, 7, 11), "è un maggiore con una nota a mezzo tono dalla base: luminoso e sospeso");
+
+    /** «l’accordo di settima maggiore» */
+    val withArticle get() = "l’accordo " + if (this == SEVENTH || this == MAJOR_SEVENTH) "di ${label.lowercase()}" else label.lowercase()
 }

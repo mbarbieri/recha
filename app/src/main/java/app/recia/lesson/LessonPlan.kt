@@ -62,7 +62,8 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
 
     /**
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
-     * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7», il IV in «Quale accordo è?».
+     * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7», il IV in «Quale accordo è?»,
+     * e allo stesso modo i gradi, gli accordi e le case nuove dei livelli 7 e 8.
      * Con gli intervalli resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
      */
     private fun novelty(exercise: Exercise): List<Step> {
@@ -128,7 +129,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
      * Dodici domande miste su un livello, da porre all'ultimo gradino richiesto. «Batti il tempo» compare una volta sola,
      * perché dura molto; le domande in più vanno agli esercizi in cui è più difficile indovinare a caso.
      * Dal livello 2 al 4 si comincia ascoltando i gradi, perché chi sa già la musica può non conoscere questi nomi.
-     * Nel livello 6 si ascoltano gli accordi I, IV e V. I nomi degli intervalli invece sono quelli di sempre.
+     * Nei livelli 6 e 7 si ascoltano gli accordi, nell'8 le note fuori scala. I nomi degli intervalli invece sono quelli di sempre.
      */
     fun test(stage: Int): List<Step> {
         val exercises = skills.map { it.exercise }.filter { it.stage == stage }
@@ -140,6 +141,8 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
             3 -> Exercise.DEGREES
             4 -> Exercise.SCALE_DEGREES
             6 -> Exercise.CHORDS
+            7 -> Exercise.COLOR_CHORDS
+            8 -> Exercise.CHROMATIC
             else -> null
         }
         return listOfNotNull(names?.let(::GuidedListening)) + questions
@@ -156,8 +159,11 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         const val MIXED = "Domande miste"
         const val CHALLENGE = "Sfida del giorno"
 
-        /** Al secondo gradino presentano un grado o un accordo mai sentito. */
-        private val NEW_DEGREE_AT_TWO = setOf(Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES, Exercise.CHORDS)
+        /** Al secondo gradino presentano un grado, un accordo o una tonalità mai sentiti. */
+        private val NEW_DEGREE_AT_TWO = setOf(
+            Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES, Exercise.CHORDS, Exercise.MINOR_DEGREES,
+            Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.COMPLETE, Exercise.CHROMATIC, Exercise.NEW_KEY,
+        )
 
         fun hasAid(exercise: Exercise) = exercise !in setOf(Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY)
 
