@@ -27,6 +27,10 @@ object Palette {
     val yellowDark = Color(0xFFD98A00)
     val coral = Color(0xFFFF8E78)
     val coralDark = Color(0xFFD9604A)
+    val mint = Color(0xFF8ADBA6)
+    val mintDark = Color(0xFF47A86A)
+    val lilac = Color(0xFFC6ABF7)
+    val lilacDark = Color(0xFF8F6CD0)
     val sky = Color(0xFF86C9F7)
     val skyDark = Color(0xFF4E9BD0)
     val goodBackground = Color(0xFFD5F2E8)
@@ -39,13 +43,17 @@ object Palette {
 val Degree.color
     get() = when (this) {
         Degree.ONE -> Palette.yellow
+        Degree.TWO -> Palette.mint
         Degree.THREE -> Palette.coral
+        Degree.FOUR -> Palette.lilac
         Degree.FIVE -> Palette.sky
     }
 val Degree.darkColor
     get() = when (this) {
         Degree.ONE -> Palette.yellowDark
+        Degree.TWO -> Palette.mintDark
         Degree.THREE -> Palette.coralDark
+        Degree.FOUR -> Palette.lilacDark
         Degree.FIVE -> Palette.skyDark
     }
 

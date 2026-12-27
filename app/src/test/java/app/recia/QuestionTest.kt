@@ -1,6 +1,7 @@
 package app.recia
 
 import app.recia.exercise.BeatQuestion
+import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.DirectionQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.FindHomeQuestion
@@ -13,16 +14,24 @@ import app.recia.exercise.OptionQuestion
 import app.recia.exercise.Question
 import app.recia.exercise.QuestionFactory
 import app.recia.exercise.RANGE
+import app.recia.exercise.RebuildQuestion
 import app.recia.exercise.ResolvedQuestion
+import app.recia.exercise.RhythmQuestion
 import app.recia.exercise.SameQuestion
 import app.recia.exercise.Shape
 import app.recia.exercise.SingQuestion
+import app.recia.exercise.StepQuestion
 import app.recia.exercise.TapQuestion
+import app.recia.exercise.TapRhythmQuestion
 import app.recia.exercise.check
 import app.recia.lesson.Ask
 import app.recia.lesson.LessonPlan
+import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.Instrument
+import app.recia.music.MIXED_RHYTHMS
+import app.recia.music.Rhythm
+import app.recia.music.onsets
 import app.recia.music.walkHome
 import kotlin.math.abs
 import kotlin.random.Random
@@ -49,7 +58,7 @@ class QuestionTest {
         val answers = List(800) { factory.shape(1).answer }
         Shape.entries.forEach { shape -> assertEquals(200, answers.count { it == shape }) }
         val degrees = List(600) { factory.number(2).answer }
-        Degree.entries.forEach { degree -> assertEquals(200, degrees.count { it == degree }) }
+        Degree.TRIAD.forEach { degree -> assertEquals(200, degrees.count { it == degree }) }
         assertFalse(degrees.windowed(4).any { it.toSet().size == 1 })
     }
 
@@ -93,7 +102,7 @@ class QuestionTest {
                 seen += "FORMA ${shape.answer}<-$given: ${feedback.title} | ${feedback.text}"
             }
             val number = factory.number(2)
-            Degree.entries.forEach { given ->
+            Degree.TRIAD.forEach { given ->
                 val feedback = number.check(given)
                 assertEquals(given == number.answer, feedback.correct)
                 seen += "NUMERO ${number.answer}<-$given: ${feedback.title} | ${feedback.text}"
@@ -204,18 +213,103 @@ class QuestionTest {
                 is OptionQuestion -> q.options
                 is FindHomeQuestion -> listOf(0, 1, 2)
                 is SingQuestion -> listOf(q.tonic + 0.0, q.tonic + 12.4, q.tonic - 1.0, q.tonic + 4.0)
+                is NumberQuestion -> q.choices
+                is RhythmQuestion -> q.choices
+                is ComposeQuestion -> MIXED_RHYTHMS
+                is TapRhythmQuestion -> MIXED_RHYTHMS.map { r -> r.onsets().map { (it * 700).toLong() } }
                 else -> return@repeat
             }
             answers.forEach { given ->
                 val f = q.check(given)
                 assertEquals(f.correct, f.mine == null && f.right == null)
                 listOfNotNull(f.mine, f.right).forEach { score ->
-                    assertTrue("$q", score.events.isNotEmpty() && score.events.all { it.instrument == Instrument.CLICK || it.gain == 0f || it.midi in 41..84 })
+                    assertTrue("$q", score.events.isNotEmpty() && score.events.all { it.instrument == Instrument.CLICK || it.gain == 0f || it.midi in 41..85 })
                 }
                 seen += "$exercise: ${f.title} | ${f.text}" + if (f.correct) "" else " | ${f.mineLabel} / ${f.rightLabel}"
             }
         }
         seen.forEach(::println)
+    }
+
+    @Test fun `passi e salti hanno la distanza del gradino`() = each(200, Exercise.STEP) { level, q ->
+        q as StepQuestion
+        assertTrue(q.first in 0..4 && q.second in 0..4)
+        assertEquals(if (q.answer == Option.STEP) 1 else listOf(4, 3, 2)[level - 1], abs(q.first - q.second))
+    }
+
+    @Test fun `i gradi nuovi arrivano uno alla volta`() {
+        each(400, Exercise.DEGREES) { level, q ->
+            q as NumberQuestion
+            assertEquals(Exercise.DEGREES, q.exercise)
+            assertEquals(QuestionFactory.degreeChoices(level), q.choices)
+            assertTrue(q.answer in q.choices)
+            if (level < 4) assertFalse(q.upperOctave)
+            val note = q.sound.events.maxBy { it.start }.midi
+            assertEquals(q.answer.semitones, (note - q.tonic) % 12)
+            assertTrue(note in RANGE)
+        }
+        assertEquals(Degree.entries.toSet(), List(100) { (factory.question(Exercise.DEGREES, 3) as NumberQuestion).answer }.toSet())
+        // Nel livello 2 il 2 e il 4 non compaiono mai.
+        for (level in 1..3) repeat(100) {
+            assertTrue((factory.question(Exercise.NUMBER, level) as NumberQuestion).choices.all { it in Degree.TRIAD })
+            assertTrue((factory.question(Exercise.REBUILD, level) as RebuildQuestion).answer.all { it in Degree.TRIAD })
+        }
+    }
+
+    @Test fun `le melodie da scrivere passano da note vicine a salti`() = each(200, Exercise.DEGREE_MELODY) { level, q ->
+        q as RebuildQuestion
+        val distances = q.answer.zipWithNext { a, b -> abs(a.step - b.step) }
+        assertEquals(if (level == 3) 4 else 3, q.answer.size)
+        assertTrue(0 !in distances)
+        if (level == 1) assertTrue(distances.all { it == 1 })
+        if (level == 2) assertTrue(distances.any { it > 1 })
+    }
+
+    @Test fun `i disegni dei ritmi si somigliano sempre di piu`() {
+        val positions = mutableListOf<Int>()
+        each(300, Exercise.RHYTHM) { level, q ->
+            q as RhythmQuestion
+            assertEquals(3, q.choices.toSet().size)
+            positions += q.choices.indexOf(q.answer)
+            val distances = listOf(0 to 1, 0 to 2, 1 to 2).map { (a, b) -> q.choices[a].zip(q.choices[b]).count { (x, y) -> x != y } }
+            when (level) {
+                1 -> assertTrue(distances.all { it >= 2 })
+                2 -> assertEquals(listOf(1, 1, 2), distances.sorted())
+                3 -> assertEquals(1, q.choices.map { it.onsets().size }.toSet().size)
+            }
+        }
+        (0..2).forEach { i -> assertEquals(300, positions.count { it == i }) }
+    }
+
+    @Test fun `il ritmo suona dopo quattro clic e con le note al posto giusto`() {
+        for (exercise in listOf(Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM)) each(100, exercise) { level, q ->
+            val bar = when (q) { is RhythmQuestion -> q.bar; is ComposeQuestion -> q.bar; else -> (q as TapRhythmQuestion).bar }
+            @Suppress("UNCHECKED_CAST") val rhythm = q.answer as Rhythm
+            val notes = q.sound.events.filter { it.instrument == Instrument.PIANO && it.gain > 0 }
+            assertEquals(rhythm.onsets().size, notes.size)
+            notes.zip(rhythm.onsets()).forEach { (note, onset) -> assertEquals(4 + onset, note.start / bar.beat, 1e-6) }
+            val clicked = exercise != Exercise.COMPOSE || level == 1
+            assertEquals(if (clicked) 8 else 4, q.sound.events.count { it.instrument == Instrument.CLICK })
+            assertEquals(exercise != Exercise.RHYTHM && level == 3, notes.map { it.midi }.toSet().size > 1)
+        }
+    }
+
+    @Test fun `un errore torna con la stessa risposta, se il gradino la prevede ancora`() {
+        for (exercise in listOf(Exercise.DEGREE_MELODY, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM)) for (from in 1..3) for (to in 1..3) repeat(20) {
+            val answer = factory.question(exercise, from).answer
+            val again = factory.question(exercise, to, answer).answer
+            if (from == to) assertEquals(answer, again)
+        }
+    }
+
+    @Test fun `un ritmo battuto si riconosce a ogni velocita e non si confonde con un altro`() {
+        val random = Random(4)
+        for (answer in MIXED_RHYTHMS) for (tapped in MIXED_RHYTHMS) for (speed in listOf(0.7, 1.0, 1.4)) {
+            val q = TapRhythmQuestion(Bar(80, List(8) { 60 }, true), answer)
+            // Tocchi imprecisi, fino a 35 millesimi di secondo.
+            val taps = tapped.onsets().map { (5000 + it * 750 * speed).toLong() + random.nextLong(-35, 36) }
+            assertEquals("$answer $tapped $speed", answer == tapped, q.check(taps).correct)
+        }
     }
 
     @Test fun `nei tocchi conta la regolarita e la velocita`() {

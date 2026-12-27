@@ -2,8 +2,11 @@ package app.recia.exercise
 
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
+import app.recia.music.Figure
+import app.recia.music.Rhythm
 import app.recia.music.Score
 import app.recia.music.melody
+import app.recia.music.onsets
 import app.recia.music.walk
 import app.recia.music.walkHome
 import kotlin.math.abs
@@ -39,6 +42,10 @@ fun Question.check(given: Any): Feedback = when (this) {
         @Suppress("UNCHECKED_CAST")
         checkSequence(given as List<Degree>)
     }
+    is StepQuestion -> checkStep(given)
+    is RhythmQuestion -> checkRhythm((given as List<*>).filterIsInstance<Figure>())
+    is ComposeQuestion -> checkCompose((given as List<*>).filterIsInstance<Figure>())
+    is TapRhythmQuestion -> checkTapRhythm((given as List<*>).filterIsInstance<Long>())
 }
 
 private const val RIGHT = "Giusto!"
@@ -226,7 +233,9 @@ private fun ShapeQuestion.checkShape(given: Shape): Feedback {
 
 private fun stepsHome(degree: Degree) = when (degree) {
     Degree.ONE -> "non serve nessun passo"
+    Degree.TWO -> "basta un passo per arrivare a casa"
     Degree.THREE -> "bastano due passi per arrivare a casa"
+    Degree.FOUR -> "servono tre passi per arrivare a casa"
     Degree.FIVE -> "servono quattro passi per arrivare a casa"
 }
 
@@ -234,15 +243,19 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
     if (given == answer) {
         val text = when (answer) {
             Degree.ONE -> "Sei a casa."
+            Degree.TWO -> "Un passo sopra casa."
             Degree.THREE -> "Due passi sopra casa."
+            Degree.FOUR -> "Tre passi sopra casa."
             Degree.FIVE -> "Quattro passi sopra casa."
         }
         return Feedback(true, "Giusto, è ${names.withArticle(answer)}!", text)
     }
     val pair = setOf(given, answer)
     val text = when {
-        pair == setOf(Degree.THREE, Degree.FIVE) ->
-            "${names.from(Degree.THREE).cap()} bastano due passi per arrivare a casa, ${names.from(Degree.FIVE)} ne servono quattro."
+        Degree.ONE !in pair -> {
+            val (low, high) = pair.sorted()
+            "${names.from(low).cap()} ${stepsHome(low)}, ${names.from(high)} ne servono ${if (high.step == 2) "due" else if (high.step == 3) "tre" else "quattro"}."
+        }
         answer == Degree.ONE ->
             "Questa nota era già casa: non doveva più muoversi. ${names.from(given).cap()} ${stepsHome(given)}."
         else ->
@@ -266,6 +279,86 @@ private fun RebuildQuestion.checkSequence(given: List<Degree>): Feedback {
         else -> " Le altre sono giuste."
     }
     return Feedback(false, if (wrong.size == 1) "Quasi" else "Riascolta la differenza", detail + rest, play(given), play(answer))
+}
+
+private fun StepQuestion.checkStep(given: Any): Feedback {
+    val between = abs(second - first) - 1
+    val skipped = if (between == 1) "c’è un gradino" else if (between == 2) "ci sono due gradini" else "ci sono tre gradini"
+    if (given == answer) {
+        return Feedback(true, RIGHT, if (between == 0) "Le due note sono su gradini vicini." else "In mezzo $skipped.")
+    }
+    fun pair(to: Int) = melody(listOf(note(first), note(to)), cues = listOf(null, null))
+    val real = melody(listOf(note(first), note(second)))
+    if (between == 0) {
+        return Feedback(
+            false, "Era un passo", "Le due note sono su gradini vicini: in mezzo non ce n’è nessun altro.",
+            pair(first + leap), real, "Un salto", "Il passo",
+        )
+    }
+    // Si sentono anche i gradini scavalcati; nel disegno si accendono solo le due note della domanda.
+    val path = walk(tonic, first, second).let { score ->
+        Score(score.events.mapIndexed { i, e -> e.copy(cue = if (i == 0) 0 else if (i == score.events.lastIndex) 1 else null) })
+    }
+    return Feedback(
+        false, "Era un salto", "In mezzo $skipped: ${if (between == 1) "ascoltalo" else "ascoltali"}.",
+        pair(if (second > first) first + 1 else first - 1), path, "Un passo", "Il salto, a passi",
+    )
+}
+
+private val BEATS = listOf("primo", "secondo", "terzo", "quarto")
+
+/** Il primo battito in cui i due ritmi differiscono. */
+private fun rhythmDifference(given: Rhythm, answer: Rhythm): String {
+    val wrong = answer.indices.filter { given[it] != answer[it] }
+    val first = if (answer[wrong.first()] == Figure.EIGHTHS) "c’erano due note, non una" else "c’era una nota sola, non due"
+    val rest = when (wrong.size) {
+        1 -> " Il resto è giusto."
+        2 -> " È diverso anche il ${BEATS[wrong[1]]}."
+        else -> " Sono diversi anche altri battiti."
+    }
+    return "Nel ${BEATS[wrong.first()]} battito $first.$rest"
+}
+
+private fun Rhythm.pairs(): String {
+    val beats = indices.filter { this[it] == Figure.EIGHTHS }.map { "nel ${BEATS[it]}" }
+    return listOf(beats.dropLast(1).joinToString(", "), beats.last()).filter { it.isNotEmpty() }.joinToString(" e ") + " battito"
+}
+
+private fun RhythmQuestion.checkRhythm(given: Rhythm): Feedback {
+    if (given == answer) {
+        val text = when (answer.toSet().singleOrNull()) {
+            Figure.QUARTER -> "Una nota per ogni battito."
+            Figure.EIGHTHS -> "Due note per ogni battito."
+            null -> "Due note ${answer.pairs()}."
+        }
+        return Feedback(true, RIGHT, text)
+    }
+    val text = rhythmDifference(given, answer).replace(" Il resto è giusto.", " Il resto è uguale.")
+    return Feedback(false, "Era un altro ritmo", text, bar.play(given), bar.play(answer))
+}
+
+private fun ComposeQuestion.checkCompose(given: Rhythm): Feedback {
+    if (given == answer) return Feedback(true, RIGHT, "Due note ${answer.pairs()}.")
+    val title = if (answer.indices.count { given[it] != answer[it] } == 1) "Quasi" else "Riascolta la differenza"
+    return Feedback(false, title, rhythmDifference(given, answer), bar.play(given), bar.play(answer))
+}
+
+/** Conta il rapporto tra un tocco e l'altro, non la velocità né l'istante esatto. */
+private fun TapRhythmQuestion.checkTapRhythm(taps: List<Long>): Feedback {
+    val expected = answer.onsets().zipWithNext { a, b -> b - a }
+    val intervals = taps.zipWithNext { a, b -> (b - a).toDouble() }
+    val beat = intervals.sum() / expected.sum()
+    val text = when {
+        taps.size != expected.size + 1 -> "Hai battuto ${taps.size} note, erano ${expected.size + 1}."
+        intervals.zip(expected).all { (interval, length) -> abs(interval / beat - length) < 0.22 } ->
+            return Feedback(true, RIGHT, "Due note ${answer.pairs()}.")
+        else -> "Il numero di note è giusto, ma non la loro distanza."
+    }
+    val fast = if (answer.count { it == Figure.EIGHTHS } == 1) "Le due note veloci erano" else "Le coppie veloci erano"
+    return Feedback(
+        false, "Non ancora", "$text $fast ${answer.pairs()}.",
+        tapsScore(taps), bar.play(answer), "I tuoi tocchi", "Con il clic",
+    )
 }
 
 private fun String.cap() = replaceFirstChar { it.uppercase() }
