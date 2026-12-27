@@ -3,9 +3,12 @@ package app.recia.exercise
 import app.recia.music.Degree
 import app.recia.music.DegreeNames
 import app.recia.music.Figure
+import app.recia.music.Harmony
 import app.recia.music.Interval
 import app.recia.music.Rhythm
 import app.recia.music.Score
+import app.recia.music.Voice
+import app.recia.music.Voicing
 import app.recia.music.melody
 import app.recia.music.onsets
 import app.recia.music.scale
@@ -55,6 +58,10 @@ fun Question.check(given: Any): Feedback = when (this) {
     is IsolatedIntervalQuestion -> checkInterval(given as Interval)
     is KeyIntervalQuestion -> checkInterval(given as Interval)
     is FindIntervalQuestion -> checkFindInterval(given as Int)
+    is ChordQualityQuestion -> checkQuality(given)
+    is VoiceQuestion -> checkVoice(given)
+    is ChordQuestion -> checkChord(given as Harmony)
+    is ProgressionQuestion -> checkProgression((given as List<*>).filterIsInstance<Harmony>())
 }
 
 private const val RIGHT = "Giusto!"
@@ -474,6 +481,70 @@ private fun FindIntervalQuestion.checkFindInterval(given: Int): Feedback {
         // «La seconda» e «la terza» sono anche nomi di intervalli: le coppie si chiamano per numero.
         false, "Era la coppia ${answer + 1}", "La coppia ${given + 1} era ${chosen.indefinite}, ${chosen.compare(target)}.",
         candidate(given), candidate(answer), "Coppia ${given + 1}", "Coppia ${answer + 1}",
+    )
+}
+
+private fun ChordQualityQuestion.checkQuality(given: Any): Feedback {
+    val third = if (answer == Option.MAJOR) Interval.MAJOR_THIRD else Interval.MINOR_THIRD
+    val text = "Sopra la nota di base c’è ${third.indefinite}."
+    if (given == answer) return Feedback(true, "Giusto, è ${answer.label.lowercase()}!", text)
+    val where = if (answer == Option.MAJOR) "più alta" else "più bassa"
+    val other = if (answer == Option.MAJOR) Option.MINOR else Option.MAJOR
+    return Feedback(
+        false, "Era ${answer.label.lowercase()}", "Cambia una nota sola, la terza: qui è mezzo tono $where. $text",
+        split(other, lit = false), split(answer), other.label, answer.label,
+    )
+}
+
+private fun VoiceQuestion.checkVoice(given: Any): Feedback {
+    val (name, short) = if (voice == Voice.TOP) "La voce alta" to "Solo la voce alta" else "Il basso" to "Solo il basso"
+    val (first, second) = notes
+    fun moves(from: Int, to: Int) = if (to > from) "sale" else if (to < from) "scende" else "resta fermo"
+    val text = if (first == second) {
+        "$name ripete la stessa nota."
+    } else {
+        "$name ${moves(first, second)} di ${Interval.of(second - first).indefinite}."
+    }
+    if (given == answer) return Feedback(true, RIGHT, text)
+    // Chi sbaglia spesso ha seguito l'altra voce.
+    val (a, b) = notes(if (voice == Voice.TOP) Voice.BASS else Voice.TOP)
+    val followed = if (b > a) Option.UP else if (b < a) Option.DOWN else Option.STILL
+    val hint = if (given != followed) "" else if (voice == Voice.TOP) " È il basso che ${moves(a, b)}." else " È la voce alta che ${if (a == b) "resta ferma" else moves(a, b)}."
+    return Feedback(false, "Era «${answer.label.lowercase()}»", "$text$hint Ora ${if (voice == Voice.TOP) "senti solo la voce alta" else "senti solo il basso"}.", sound, alone, "Gli accordi", short)
+}
+
+/** Che effetto fa un accordo dentro la tonalità. */
+private val Harmony.effect
+    get() = when (this) {
+        Harmony.TONIC -> "è casa, l’accordo di riposo"
+        Harmony.SUBDOMINANT -> "si allontana da casa, senza fretta di tornarci"
+        Harmony.DOMINANT -> "è in tensione e vuole tornare a casa"
+    }
+
+private fun ChordQuestion.checkChord(given: Harmony): Feedback {
+    val effect = "L’accordo ${answer.label} ${answer.effect}."
+    if (given == answer) return Feedback(true, "Giusto, è ${answer.withArticle}!", effect)
+    return Feedback(
+        false, "Era ${answer.withArticle}", "Il basso era ${names.withArticle(answer.root)}, non ${names.withArticle(given.root)}. $effect",
+        withBass(Voicing.close(given)), withBass(chord), "Accordo ${given.label}", "Accordo ${answer.label}",
+    )
+}
+
+private fun ProgressionQuestion.checkProgression(given: List<Harmony>): Feedback {
+    val all = answer.joinToString("–") { if (bassOnly) names.short(it.root) else it.label }
+    val wrong = answer.indices.filter { given[it] != answer[it] }
+    if (wrong.isEmpty()) return Feedback(true, RIGHT, if (bassOnly) "Il basso fa $all." else "Il giro è $all.")
+    val i = wrong.first()
+    val detail = if (bassOnly) {
+        "La ${ORDINALS[i]} nota del basso era ${names.withArticle(answer[i].root)}, non ${names.withArticle(given[i].root)}."
+    } else {
+        "Il ${BEATS[i]} accordo era ${answer[i].label}, non ${given[i].label}: il basso stava ${names.on(answer[i].root)}."
+    }
+    val rest = if (wrong.size > 1) " In tutto era $all." else " Il resto è giusto."
+    val mine = replaced(given)
+    return Feedback(
+        false, if (wrong.size == 1) "Quasi" else "Riascolta la differenza", detail + rest,
+        if (bassOnly) bassLine(mine) else play(mine), if (bassOnly) bassLine(chords) else play(chords),
     )
 }
 

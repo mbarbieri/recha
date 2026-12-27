@@ -5,13 +5,17 @@ import app.recia.music.BEATS_PER_BAR
 import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.Figure
+import app.recia.music.Harmony
 import app.recia.music.Interval
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Rhythm
 import app.recia.music.Tune
+import app.recia.music.Voice
+import app.recia.music.Voicing
 import app.recia.music.scale
 import app.recia.music.tonalMelody
 import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.random.Random
 
 /** Note usate nelle domande: da sol2 a sol4 in notazione italiana, circa 196–784 Hz. */
@@ -26,6 +30,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val degreeBags = mutableMapOf<List<Degree>, Bag<Degree>>()
     private val changedBags = mutableMapOf<Int, Bag<Int>>()
     private val intervalBags = mutableMapOf<List<Interval>, Bag<Interval>>()
+    private val harmonyBags = mutableMapOf<List<Harmony>, Bag<Harmony>>()
+    private var lastProgression: List<Harmony>? = null
     private val pairPositions = Bag { listOf(0, 1, 2) }
     private var tonic: Int? = null
     private var questionsInKey = 0
@@ -68,6 +74,11 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.INTERVALS_TOGETHER -> isolated(exercise, level, up = true, forced as? Interval)
             Exercise.INTERVALS_IN_KEY -> inKey(level, forced as? Interval)
             Exercise.FIND_INTERVAL -> findInterval(level)
+            Exercise.CHORD_QUALITY -> chordQuality(level, option())
+            Exercise.TOP_VOICE -> voice(level, Voice.TOP, option())
+            Exercise.BASS_VOICE -> voice(level, Voice.BASS, option())
+            Exercise.CHORDS -> chord(level, forced as? Harmony)
+            Exercise.BASS_LINE, Exercise.PROGRESSION -> progression(exercise, level, sequence?.filterIsInstance<Harmony>())
         }
     }
 
@@ -368,11 +379,66 @@ class QuestionFactory(private val random: Random = Random.Default) {
         return FindIntervalQuestion(start(reach), up, candidates, answer, referenceStart = start(reach))
     }
 
+    private fun chordQuality(level: Int, answer: Option): ChordQualityQuestion {
+        if (level < 3) return ChordQualityQuestion(start(7), answer, broken = level == 1)
+        val position = positions.next()
+        // La nota più alta, e per il basso un registro che un telefono fa ancora sentire.
+        val top = listOf(7, 12, 16)[position]
+        val root = (LOWEST_BASS + 12..RANGE.last - top).filter { it != lastStart }.random(random).also { lastStart = it }
+        return ChordQualityQuestion(root, answer, broken = false, position, bass = true)
+    }
+
+    /** La voce seguita fa prima salti ampi, poi passi piccoli; alla fine l'altra voce va dalla parte opposta. */
+    private fun voice(level: Int, voice: Voice, answer: Option): VoiceQuestion {
+        val tonic = nextTonic(level, CHORD_TONICS)
+        val other = if (voice == Voice.TOP) Voice.BASS else Voice.TOP
+        val chords = voicings(tonic)
+        fun move(voice: Voice, a: Voicing, b: Voicing) = b.voice(voice, tonic) - a.voice(voice, tonic)
+        val (first, second) = chords.flatMap { a -> chords.map { a to it } }.filter { (a, b) ->
+            val mine = move(voice, a, b)
+            val others = move(other, a, b)
+            val fits = when {
+                // Una voce ferma non inganna solo se si muove l'altra.
+                mine == 0 -> level == 1 || others != 0
+                level == 1 -> abs(mine) >= 5
+                level == 2 -> voice == Voice.BASS || abs(mine) <= 2
+                else -> mine.sign == -others.sign
+            }
+            fits && mine.sign == when (answer) { Option.UP -> 1; Option.DOWN -> -1; else -> 0 }
+        }.random(random)
+        return VoiceQuestion(tonic, listOf(first, second), voice, strongBass = voice == Voice.BASS && level == 1)
+    }
+
+    private fun voicings(tonic: Int) = Voicing.ALL.filter { it.bass(tonic) >= LOWEST_BASS }
+
+    private fun chord(level: Int, answer: Harmony?): ChordQuestion {
+        val choices = harmonies(level)
+        val harmony = answer?.takeIf { it in choices } ?: harmonyBags.getOrPut(choices) { Bag { choices } }.next()
+        val tonic = nextTonic(level, CHORD_TONICS)
+        return ChordQuestion(tonic, voicing(harmony, tonic, varied = level == 3), choices)
+    }
+
+    private fun voicing(harmony: Harmony, tonic: Int, varied: Boolean) =
+        if (varied) voicings(tonic).filter { it.harmony == harmony }.random(random) else Voicing.close(harmony)
+
+    private fun progression(exercise: Exercise, level: Int, answer: List<Harmony>?): ProgressionQuestion {
+        val length = if (exercise == Exercise.BASS_LINE) (if (level == 3) 4 else 3) else if (level == 1) 3 else 4
+        fun fits(chords: List<Harmony>) = chords.size == length && chords.zipWithNext().all { (a, b) -> a != b }
+        var chords = answer?.takeIf(::fits)
+        while (chords == null) chords = List(length) { Harmony.entries.random(random) }.takeIf { fits(it) && it != lastProgression }
+        lastProgression = chords
+        val tonic = nextTonic(level, CHORD_TONICS)
+        return ProgressionQuestion(
+            exercise, tonic, chords.map { voicing(it, tonic, varied = level == 3) },
+            strongBass = exercise == Exercise.BASS_LINE && level == 1,
+        )
+    }
+
     /** Al primo gradino la tonalità cambia ogni quattro domande, poi a ogni domanda. */
-    fun nextTonic(level: Int): Int {
+    fun nextTonic(level: Int, from: List<Int> = TONICS): Int {
         val current = tonic
-        if (current == null || level > 1 || questionsInKey >= 4) {
-            tonic = TONICS.filter { it != current }.random(random)
+        if (current !in from || level > 1 || questionsInKey >= 4) {
+            tonic = from.filter { it != current }.random(random)
             questionsInKey = 0
         }
         questionsInKey++
@@ -412,6 +478,16 @@ class QuestionFactory(private val random: Random = Random.Default) {
         }
 
         val TONICS = (56..66).toList()
+
+        /** Con gli accordi restano udibili sia la nota più alta sia il basso. */
+        val CHORD_TONICS = (58..65).toList()
+
+        /** Il basso più grave, sol1: sotto, dall'altoparlante di un telefono si perde. */
+        const val LOWEST_BASS = 43
+
+        /** Prima riposo e tensione, poi si aggiunge il IV. */
+        fun harmonies(level: Int): List<Harmony> =
+            if (level == 1) listOf(Harmony.TONIC, Harmony.DOMINANT) else Harmony.entries
 
         fun knownDegrees(numberLevel: Int): List<Degree> =
             if (numberLevel == 1) listOf(Degree.ONE, Degree.FIVE) else Degree.TRIAD

@@ -73,6 +73,14 @@ class PianoRendererTest {
         }
     }
 
+    @Test fun `gli accordi del livello 6 non distorcono`() {
+        val factory = QuestionFactory(Random(2))
+        for (exercise in Exercise.entries.filter { it.stage == 6 }) for (level in 1..3) repeat(6) {
+            val peak = renderer.render(factory.question(exercise, level).aidedSound).maxOf { abs(it.toInt()) }
+            assertTrue("$exercise $level: picco $peak", peak in 8000..32000)
+        }
+    }
+
     @Test fun `il microfono riconosce l'altezza delle note e il silenzio`() {
         for (midi in 45..76) {
             val audio = renderer.render(melody(listOf(midi), noteSeconds = 1.0))

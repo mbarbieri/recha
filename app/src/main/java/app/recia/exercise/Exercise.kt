@@ -4,12 +4,15 @@ import app.recia.music.BEATS_PER_BAR
 import app.recia.music.Bar
 import app.recia.music.Degree
 import app.recia.music.Figure
+import app.recia.music.Harmony
 import app.recia.music.Instrument
 import app.recia.music.Interval
 import app.recia.music.Rhythm
 import app.recia.music.Score
 import app.recia.music.SoundEvent
 import app.recia.music.Tune
+import app.recia.music.Voice
+import app.recia.music.Voicing
 import app.recia.music.cadence
 import app.recia.music.drone
 import app.recia.music.melody
@@ -23,7 +26,7 @@ import kotlin.math.abs
  * Gli esercizi nell'ordine del percorso, con i nomi dei loro gradini di difficoltà.
  * I progressi sono salvati con il nome della costante: non va cambiato.
  *
- * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli.
+ * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli, 6 = Accordi.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
@@ -66,6 +69,12 @@ enum class Exercise(
     INTERVALS_TOGETHER(
         5, "Due note insieme", INTERVAL_LEVELS.dropLast(1) + listOf("Intervalli ampi (facoltativo)", "Tutti e dodici (facoltativo)"), required = 3,
     ),
+    CHORD_QUALITY(6, "Maggiore o minore?", listOf("Una nota alla volta", "Tutte insieme", "Con il basso")),
+    TOP_VOICE(6, "Segui la voce alta", listOf("Salti ampi", "Passi piccoli", "Il basso va al contrario")),
+    BASS_VOICE(6, "Segui il basso", listOf("Basso in primo piano", "Volume normale", "La voce alta va al contrario")),
+    CHORDS(6, "Quale accordo è?", listOf("I o V", "I, IV o V", "Posizioni diverse")),
+    BASS_LINE(6, "Scrivi il basso", listOf("Basso in primo piano", "Volume normale", "Quattro accordi")),
+    PROGRESSION(6, "Ricostruisci il giro", listOf("Tre accordi", "Quattro accordi", "Posizioni diverse")),
     ;
 
     /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
@@ -101,6 +110,12 @@ enum class Exercise(
             INTERVALS_IN_KEY -> INTERVALS_UP
             FIND_INTERVAL -> INTERVALS_UP
             INTERVALS_TOGETHER -> FIND_INTERVAL
+            CHORD_QUALITY -> INTERVALS_TOGETHER
+            TOP_VOICE -> BASS_VOICE
+            BASS_VOICE -> TOP_VOICE
+            CHORDS -> BASS_LINE
+            BASS_LINE -> CHORDS
+            PROGRESSION -> BASS_LINE
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -112,7 +127,7 @@ enum class Exercise(
     companion object {
         /** Gli esercizi che entrano in lezioni, ripassi e sfide. */
         val path = entries.filter { !it.optional }
-        val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore", "Intervalli")
+        val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore", "Intervalli", "Accordi")
     }
 }
 
@@ -126,7 +141,7 @@ enum class Shape(val label: String, val first: Int, val second: Int) {
     DOWN_UP("Scende e sale", -1, 1),
 }
 
-/** Le risposte degli esercizi con due sole scelte. */
+/** Le risposte degli esercizi con due o tre scelte fisse. */
 enum class Option(val label: String) {
     SAME("Uguale"), DIFFERENT("Diverso"),
     UP("Sale"), DOWN("Scende"),
@@ -137,10 +152,12 @@ enum class Option(val label: String) {
     HOME("Casa"), NOT_HOME("Non casa"),
     STEP("Passo"), LEAP("Salto"),
     FIRST("Il primo"), SECOND("Il secondo"),
+    MAJOR("Maggiore"), MINOR("Minore"),
+    STILL("Resta"),
     ;
 
     companion object {
-        /** Le due scelte di un esercizio, o null se si risponde in un altro modo. */
+        /** Le scelte di un esercizio, o null se si risponde in un altro modo. */
         fun of(exercise: Exercise): List<Option>? = when (exercise) {
             Exercise.SAME -> listOf(SAME, DIFFERENT)
             Exercise.DIRECTION -> listOf(UP, DOWN)
@@ -152,6 +169,8 @@ enum class Option(val label: String) {
             Exercise.STEP -> listOf(STEP, LEAP)
             Exercise.PULL -> listOf(UP, DOWN)
             Exercise.WIDER -> listOf(FIRST, SECOND)
+            Exercise.CHORD_QUALITY -> listOf(MAJOR, MINOR)
+            Exercise.TOP_VOICE, Exercise.BASS_VOICE -> listOf(UP, STILL, DOWN)
             else -> null
         }
     }
@@ -167,7 +186,7 @@ sealed interface Question {
     val aidedSound: Score get() = sound
 }
 
-/** Domanda con due scelte. */
+/** Domanda con due o tre scelte fisse. */
 sealed interface OptionQuestion : Question {
     override val answer: Option
     val options get() = Option.of(exercise)!!
@@ -439,6 +458,94 @@ data class FindIntervalQuestion(
     val reference get() = pair(referenceStart, target, up, cues = listOf(null, null))
     fun candidate(i: Int) = pair(first, candidates[i], up, cues = listOf(i, i))
     override val sound get() = candidates.indices.map(::candidate).reduce { all, next -> all.then(next, 0.5) }
+}
+
+/**
+ * Un accordo fuori tonalità. [position] dice quante note, a partire dalla fondamentale, salgono di un'ottava;
+ * [bass] aggiunge la fondamentale un'ottava sotto.
+ */
+data class ChordQualityQuestion(
+    val root: Int,
+    override val answer: Option,
+    val broken: Boolean,
+    val position: Int = 0,
+    val bass: Boolean = false,
+) : OptionQuestion {
+    override val exercise get() = Exercise.CHORD_QUALITY
+    val notes get() = notesFor(answer)
+
+    fun third(quality: Option) = if (quality == Option.MAJOR) 4 else 3
+
+    /** Le note dalla più bassa. Cambiando [quality] si muove solo la terza. */
+    fun notesFor(quality: Option): List<Int> {
+        val triad = listOf(0, third(quality), 7).mapIndexed { i, note -> root + note + if (i < position) 12 else 0 }.sorted()
+        return if (bass) listOf(root - 12) + triad else triad
+    }
+
+    fun together(quality: Option) = notesFor(quality).let { notes ->
+        Score(notes.mapIndexed { i, midi -> SoundEvent(0.0, 1.6, midi, if (bass && i == 0) 0.55f else 0.45f) })
+    }
+
+    /** Le note una alla volta e poi insieme. Senza [lit] il disegno resta spento. */
+    fun split(quality: Option, lit: Boolean = true) = notesFor(quality).let { notes ->
+        melody(notes, 0.5, notes.indices.map { it.takeIf { lit } }).then(together(quality), 0.05)
+    }
+
+    /** Solo fondamentale e terza: è la distanza che distingue i due accordi. */
+    fun thirds(quality: Option) = melody(listOf(root, root + third(quality)), 0.8, listOf(null, null))
+    override val sound get() = if (broken) split(answer) else together(answer)
+    override val aidedSound get() = sound.then(thirds(answer), 0.4)
+}
+
+private const val CHORD_SECONDS = 1.2
+
+/** Due accordi della stessa tonalità, di cui si segue una sola [voice]. Il cue è la posizione dell'accordo. */
+data class VoiceQuestion(val tonic: Int, val chords: List<Voicing>, val voice: Voice, val strongBass: Boolean) : OptionQuestion {
+    override val exercise get() = if (voice == Voice.TOP) Exercise.TOP_VOICE else Exercise.BASS_VOICE
+    val notes get() = notes(voice)
+    override val answer get() = notes.let { (a, b) -> if (b > a) Option.UP else if (b < a) Option.DOWN else Option.STILL }
+    fun notes(voice: Voice) = chords.map { it.voice(voice, tonic) }
+
+    /** Solo la voce da seguire. */
+    val alone get() = melody(notes, 0.9)
+    override val sound get() = chords.mapIndexed { i, chord -> chord.score(tonic, CHORD_SECONDS, i, strongBass) }.reduce { a, b -> a.then(b, 0.0) }
+    override val aidedSound get() = sound.then(alone, 0.5)
+}
+
+/** Cadenza, poi un accordo della tonalità. Il cue è il gradino del basso. */
+data class ChordQuestion(val tonic: Int, val chord: Voicing, val choices: List<Harmony>) : Question {
+    override val exercise get() = Exercise.CHORDS
+    override val answer get() = chord.harmony
+
+    /** Un accordo e poi il suo basso da solo. */
+    fun withBass(chord: Voicing) = chord.harmony.root.step.let { step ->
+        chord.score(tonic, 1.6, step).then(melody(listOf(chord.bass(tonic)), 1.0, listOf(step)), 0.3)
+    }
+    override val sound get() = cadence(tonic).then(chord.score(tonic, 1.6, null), PAUSE_AFTER_CADENCE)
+    override val aidedSound get() = cadence(tonic).then(withBass(chord), PAUSE_AFTER_CADENCE)
+}
+
+/** Cadenza, poi tre o quattro accordi da rimettere in fila: solo il loro basso in «Scrivi il basso», interi nell'altro esercizio. */
+data class ProgressionQuestion(
+    override val exercise: Exercise,
+    val tonic: Int,
+    val chords: List<Voicing>,
+    val strongBass: Boolean = false,
+) : TileQuestion {
+    override val answer get() = chords.map { it.harmony }
+    val bassOnly get() = exercise == Exercise.BASS_LINE
+
+    /** Una tessera suona come ciò che si scrive: una nota o un accordo. */
+    override fun tile(tile: Any) = Voicing.close(tile as Harmony).let {
+        if (bassOnly) melody(listOf(it.bass(tonic)), cues = listOf(null)) else it.score(tonic, 0.9, null)
+    }
+    fun play(chords: List<Voicing>) = chords.mapIndexed { i, chord -> chord.score(tonic, CHORD_SECONDS, i, strongBass) }.reduce { a, b -> a.then(b, 0.0) }
+    fun bassLine(chords: List<Voicing>) = melody(chords.map { it.bass(tonic) })
+
+    /** Gli accordi [given] messi al posto di quelli sentiti: dove sono giusti suonano identici. */
+    fun replaced(given: List<Harmony>) = given.zip(chords) { harmony, chord -> if (harmony == chord.harmony) chord else Voicing.close(harmony) }
+    override val sound get() = cadence(tonic).then(play(chords), PAUSE_AFTER_CADENCE)
+    override val aidedSound get() = sound.then(bassLine(chords), 0.5)
 }
 
 /** I tocchi come clic, per riascoltarsi. */

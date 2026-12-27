@@ -1,6 +1,6 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.7 contiene i livelli 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore) e 5 (Intervalli), completi.
+App Android per allenare l'orecchio relativo. La versione 0.8 contiene i livelli 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli) e 6 (Accordi), completi.
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
@@ -19,6 +19,9 @@ Alcuni esercizi:
 - **Quale nota manca?** Cadenza, poi una scala che salta un grado: quale?
 - **Ricostruisci la melodia.** Cadenza, poi da tre a cinque note su tutta la scala, da riscrivere con le tessere da 1 a 7.
 - **Intervalli in salita, in discesa, insieme.** Due note: seconda, terza, quinta? All'inizio aiutano delle canzoni di riferimento.
+- **Segui la voce alta, segui il basso.** Due accordi: la voce indicata sale, resta o scende?
+- **Quale accordo è?** Cadenza, poi un accordo: I, IV o V?
+- **Ricostruisci il giro.** Cadenza, poi tre o quattro accordi da rimettere in fila seguendo il basso.
 
 ## Compilare
 
@@ -29,7 +32,7 @@ Servono JDK 17 o successivo e Android SDK 36. Android Studio apre direttamente q
 
 ## Com'è fatto
 
-- `music/`: gradi, melodie, cadenze, ritmi, intervalli con le loro canzoni (tutte di pubblico dominio). Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
+- `music/`: gradi, melodie, cadenze, ritmi, accordi, intervalli con le loro canzoni (tutte di pubblico dominio). Per passare dai numeri a do, mi, sol si cambia `DegreeNames.current`.
 - `audio/`: `PianoRenderer` crea l'audio dai campioni, `Player` lo riproduce e dice quale nota sta suonando.
 - `exercise/`: elenco degli esercizi, generazione delle domande e spiegazioni degli errori.
 - `lesson/`: `LessonPlan` sceglie che cosa fare oggi, `Progress` salva gradini, ripassi e giorni.
