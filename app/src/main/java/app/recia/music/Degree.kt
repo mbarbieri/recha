@@ -1,5 +1,7 @@
 package app.recia.music
 
+import app.recia.text.tr
+
 /** I gradi della scala maggiore. [step] conta i passi sopra casa. */
 enum class Degree(val semitones: Int, val step: Int) {
     ONE(0, 0), TWO(2, 1), THREE(4, 2), FOUR(5, 3), FIVE(7, 4), SIX(9, 5), SEVEN(11, 6);
@@ -39,7 +41,7 @@ enum class Chromatic(val semitones: Int, val label: String, val lower: Degree, v
     FLAT_SIX(8, "♭6", Degree.FIVE, Degree.SIX),
     FLAT_SEVEN(10, "♭7", Degree.SIX, Degree.SEVEN);
 
-    val withArticle get() = "il $label"
+    val withArticle get() = tr("il $label", "the $label")
 
     companion object {
         /** La nota fuori scala a questi semitoni da casa, in qualsiasi ottava; null se è della scala. */
@@ -60,16 +62,16 @@ class DegreeNames(
     fun short(degree: Degree) = short.getValue(degree)
 
     /** «l’1», «il 3» */
-    fun withArticle(degree: Degree) = article.getValue(degree)
+    fun withArticle(degree: Degree) = tr(article.getValue(degree), "the ${short(degree)}")
 
     /** «dall’1», «dal 3» */
-    fun from(degree: Degree) = from.getValue(degree)
+    fun from(degree: Degree) = tr(from.getValue(degree), "from ${short(degree)}")
 
     /** «all’1», «al 3» */
-    fun to(degree: Degree) = to.getValue(degree)
+    fun to(degree: Degree) = tr(to.getValue(degree), "to ${short(degree)}")
 
     /** «sull’1», «sul 3» */
-    fun on(degree: Degree) = on.getValue(degree)
+    fun on(degree: Degree) = tr(on.getValue(degree), "on ${short(degree)}")
 
     companion object {
         val numbers = DegreeNames(

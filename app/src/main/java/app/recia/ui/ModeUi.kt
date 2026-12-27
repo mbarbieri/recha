@@ -26,14 +26,16 @@ import app.recia.exercise.GuitarModeQuestion
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.Asking
 import app.recia.music.GuitarMode
+import app.recia.text.midSentence
+import app.recia.text.tr
 
 /** Si sceglie un modo, o la nota che lo distingue. Dopo la risposta il modo si vede sulla tastiera e si può suonare. */
 @Composable
 internal fun GuitarModeContent(asking: Asking, question: GuitarModeQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title(if (question.byNote) "Quale nota hai sentito?" else "Che modo è?")
-    Listen("Nota di fondo e melodia", playing, model)
-    if (asking.aidVisible && !answered) AidText("Alla fine senti da sola la nota che decide, poi quella stabile più vicina.")
+    Title(if (question.byNote) tr("Quale nota hai sentito?", "Which note did you hear?") else tr("Che modo è?", "Which mode is it?"))
+    Listen(tr("Nota di fondo e melodia", "Drone and melody"), playing, model)
+    if (asking.aidVisible && !answered) AidText(tr("Alla fine senti da sola la nota che decide, poi quella stabile più vicina.", "At the end you’ll hear the deciding note on its own, then the nearest stable one."))
     Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         question.choices.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -47,7 +49,7 @@ internal fun GuitarModeContent(asking: Asking, question: GuitarModeQuestion, pla
         val shown = asking.selection.takeIf { playing?.clip == Clip.MINE } as? GuitarMode ?: question.answer
         val board = question.board(shown)
         val scale = board.positions(shown.notes)
-        AidText("${shown.label}: tocca le note per suonarle.")
+        AidText(tr("${shown.label}: tocca le note per suonarle.", "${shown.label}: tap the notes to play them."))
         Board(board, playing?.cue, asking.leftHanded, { true }, model::touch) { if (it in scale) Mark.NUMBER else Mark.NOTHING }
     }
 }
@@ -66,7 +68,7 @@ private fun ModeTile(mode: GuitarMode, asking: Asking, question: GuitarModeQuest
         verticalArrangement = Arrangement.Center,
     ) {
         Text(if (question.byNote) note.label else mode.label, style = display(if (question.byNote) 34.sp else 21.sp), maxLines = 1)
-        val small = if (question.byNote) mode.label.lowercase() else "con " + mode.signature { it.label }
+        val small = if (question.byNote) mode.label.midSentence() else tr("con ", "with ") + mode.signature { it.label }
         Text(small, style = body(15.sp, if (question.byNote) Palette.ink else Palette.muted, FontWeight.SemiBold), maxLines = 1)
     }
 }

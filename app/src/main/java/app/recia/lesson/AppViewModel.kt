@@ -86,6 +86,12 @@ import app.recia.music.phrase
 import app.recia.music.picked
 import app.recia.music.scale
 import app.recia.music.tonalMelody
+import app.recia.text.joined
+import app.recia.text.Language
+import app.recia.text.LanguageChoice
+import app.recia.text.midSentence
+import app.recia.text.quoted
+import app.recia.text.tr
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.random.Random
@@ -123,7 +129,7 @@ data class HomeScreen(
 }
 
 /** Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni. */
-data class SettingsScreen(val guitar: Guitar, val daily: Boolean, val tapping: Boolean) : Screen
+data class SettingsScreen(val guitar: Guitar, val daily: Boolean, val tapping: Boolean, val language: LanguageChoice) : Screen
 
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
@@ -194,6 +200,10 @@ class AppViewModel(
 ) : ViewModel() {
     val player = createPlayer(viewModelScope)
 
+    init {
+        Language.current = progress.language()
+    }
+
     private var tab = Tab.PATH
     var screen by mutableStateOf(if (progress.isNew()) WelcomeScreen else home())
         private set
@@ -254,7 +264,13 @@ class AppViewModel(
     private fun levelSixDone() = plan().testStage.let { it == null || it > 6 }
 
     fun openSettings() {
-        screen = SettingsScreen(guitar(), pathFinished(), !progress.skipsTapping)
+        screen = SettingsScreen(guitar(), pathFinished(), !progress.skipsTapping, progress.languageChoice)
+    }
+
+    fun setLanguage(choice: LanguageChoice) {
+        progress.languageChoice = choice
+        Language.current = progress.language()
+        openSettings()
     }
 
     fun setGuitar(on: Boolean) {
@@ -378,6 +394,8 @@ class AppViewModel(
     /** Quando l'app non è in primo piano non deve partire nessun suono. */
     fun onVisible(value: Boolean) {
         visible = value
+        // La lingua del telefono può essere cambiata mentre l'app era in secondo piano.
+        if (value) Language.current = progress.language()
         if (!value) {
             stopSinging()
             player.stop()
@@ -428,16 +446,16 @@ class AppViewModel(
             number = steps.take(index + 1).count { it is Ask }.coerceAtLeast(1),
             total = steps.count { it is Ask },
             phase = when {
-                step !is Ask && skipped.isNotEmpty() && mode == TEST -> "Livello ${skipped.last()} superato! Ora il livello $testing"
-                mode in MIXED_MODES || step !is Ask -> step.phase
+                step !is Ask && skipped.isNotEmpty() && mode == TEST -> tr("Livello ${skipped.last()} superato! Ora il livello $testing", "Level ${skipped.last()} passed! Now level $testing")
+                mode in MIXED_MODES || step !is Ask -> step.phase.text
                 else -> step.exercise.let { it.levels[level(it) - 1] }
             },
             content = content,
             leavingNote = when {
-                mode == TRIAL -> "È solo una prova: i tuoi progressi restano come prima."
-                mode != TEST -> "Le risposte date restano valide, ma la prossima volta riparti dalla prima domanda."
-                skipped.isEmpty() -> "Il test si interrompe e i tuoi progressi restano come prima."
-                else -> "Il livello ${skipped.last()} resta superato. Il livello $testing lo farai con le lezioni."
+                mode == TRIAL -> tr("È solo una prova: i tuoi progressi restano come prima.", "This is only a trial: your progress stays as it was.")
+                mode != TEST -> tr("Le risposte date restano valide, ma la prossima volta riparti dalla prima domanda.", "The answers you gave still count, but next time you’ll start from the first question.")
+                skipped.isEmpty() -> tr("Il test si interrompe e i tuoi progressi restano come prima.", "The test will stop and your progress stays as it was.")
+                else -> tr("Il livello ${skipped.last()} resta superato. Il livello $testing lo farai con le lezioni.", "Level ${skipped.last()} stays passed. You’ll do level $testing in the lessons.")
             },
         )
         listen(delayMillis = 300)
@@ -479,36 +497,36 @@ class AppViewModel(
             exercise.stage > 6 -> advancedExamples(exercise)
             exercise == Exercise.CHANGED -> Examples(
                 exercise,
-                listOf("Cambia la prima nota", "Cambia la seconda nota", "Cambia l’ultima nota").mapIndexed { i, name -> example(name, i, 1) },
+                listOf(tr("Cambia la prima nota", "The first note changes"), tr("Cambia la seconda nota", "The second note changes"), tr("Cambia l’ultima nota", "The last note changes")).mapIndexed { i, name -> example(name, i, 1) },
             )
             exercise == Exercise.RHYTHM || exercise == Exercise.COMPOSE || exercise == Exercise.TAP_RHYTHM -> {
                 val bar = Bar.random(Random.Default, factory.nextTonic(2), clicked = true, melodic = false)
                 Examples(
                     exercise,
                     listOf(
-                        "Semiminime" to bar.question(List(BEATS_PER_BAR) { Figure.QUARTER }),
-                        "Crome, a due a due" to bar.question(List(BEATS_PER_BAR) { Figure.EIGHTHS }),
-                        "Insieme" to bar.question(MIXED_RHYTHMS.random()),
+                        tr("Semiminime", "Quarter notes") to bar.question(List(BEATS_PER_BAR) { Figure.QUARTER }),
+                        tr("Crome, a due a due", "Eighth notes, two by two") to bar.question(List(BEATS_PER_BAR) { Figure.EIGHTHS }),
+                        tr("Insieme", "Together") to bar.question(MIXED_RHYTHMS.random()),
                     ),
                 )
             }
             exercise.listensAtEveryLevel -> intervalExamples(exercise)
             exercise == Exercise.WIDER -> {
                 val first = factory.nextTonic(2)
-                val sizes = listOf("Stretto" to Interval.MAJOR_SECOND, "Più ampio" to Interval.FIFTH, "Molto ampio" to Interval.OCTAVE)
+                val sizes = listOf(tr("Stretto", "Narrow") to Interval.MAJOR_SECOND, tr("Più ampio", "Wider") to Interval.FIFTH, tr("Molto ampio", "Very wide") to Interval.OCTAVE)
                 Examples(exercise, sizes.map { (name, interval) -> name to pair(first, interval, up = true) })
             }
             options != null -> Examples(exercise, options.map { example(it.label, it) })
             exercise == Exercise.SHAPE -> Examples(exercise, Shape.entries.map { example(it.label, it) })
             exercise == Exercise.TAP -> {
                 val tune = (factory.question(exercise, 1) as TapQuestion).tune
-                Examples(exercise, listOf("Con il clic" to tune.score(2).with(tune.clicks(0, 8)), "Solo musica" to tune.score(2)))
+                Examples(exercise, listOf(tr("Con il clic", "With the click") to tune.score(2).with(tune.clicks(0, 8)), tr("Solo musica", "Music only") to tune.score(2)))
             }
             else -> {
                 val steps = tonalMelody(Random.Default, 6, 0)
                 val tonic = factory.nextTonic(2)
                 val home = melody(listOf(tonic), 1.2)
-                Examples(exercise, listOf("Una melodia" to phrase(steps.map { tonic + scale(it) }), "La sua casa" to home))
+                Examples(exercise, listOf(tr("Una melodia", "A melody") to phrase(steps.map { tonic + scale(it) }), tr("La sua casa", "Its home") to home))
             }
         }
     }
@@ -528,7 +546,7 @@ class AppViewModel(
                     Exercise.INTERVALS_IN_KEY -> {
                         val steps = listOf(interval.from.step, interval.from.step + interval.number - 1)
                         val notes = melody(steps.map { tonic + scale(it) })
-                        val high = if (steps.last() == 7) " in alto" else ""
+                        val high = if (steps.last() == 7) tr(" in alto", " up high") else ""
                         "${interval.label}: ${DegreeNames.current.from(interval.from)} ${DegreeNames.current.to(interval.to)}$high" to
                             if (i == 0) cadence(tonic).then(notes, 0.4) else notes
                     }
@@ -552,7 +570,7 @@ class AppViewModel(
                 question.choices.map { it.label to question.split(it) }
             }
             Exercise.INVERSIONS -> (factory.question(exercise, 1) as InversionQuestion).let { question ->
-                question.options.map { "${it.label} al basso" to question.withBass(it) }
+                question.options.map { tr("${it.label} al basso", "${it.label} in the bass") to question.withBass(it) }
             }
             Exercise.COMPLETE -> {
                 val mode = if (level == 2) Mode.MINOR else Mode.MAJOR
@@ -565,23 +583,23 @@ class AppViewModel(
             Exercise.CHROMATIC -> QuestionFactory.chromatics(level).let { choices ->
                 val question = ChromaticQuestion(factory.nextTonic(1), listOf(choices.first().semitones), 0, choices)
                 choices.mapIndexed { i, chromatic ->
-                    val name = "${chromatic.label}: tra ${names.withArticle(chromatic.lower)} e ${names.withArticle(chromatic.upper)}"
+                    val name = tr("${chromatic.label}: tra ${names.withArticle(chromatic.lower)} e ${names.withArticle(chromatic.upper)}", "${chromatic.label}: between ${names.withArticle(chromatic.lower)} and ${names.withArticle(chromatic.upper)}")
                     name to question.between(chromatic).let { if (i == 0) cadence(question.tonic).then(it, 0.4) else it }
                 }
             }
             Exercise.NEW_KEY -> QuestionFactory.newKeys(level).map { degree ->
                 val question = factory.question(exercise, level, degree) as NewKeyQuestion
-                "Casa va ${names.on(degree)}" to question.aidedSound
+                tr("Casa va ${names.on(degree)}", "Home moves ${names.to(degree)}") to question.aidedSound
             }
             Exercise.CHANGED_BAR ->
-                listOf("Cambia la prima battuta", "Cambia la seconda battuta").mapIndexed { i, name -> name to factory.question(exercise, 1, i).sound }
+                listOf(tr("Cambia la prima battuta", "The first bar changes"), tr("Cambia la seconda battuta", "The second bar changes")).mapIndexed { i, name -> name to factory.question(exercise, 1, i).sound }
             Exercise.TRANSCRIBE -> {
                 val tonic = factory.nextTonic(1)
-                listOf("Fra Martino" to 4, "Inno alla gioia" to 8).mapIndexed { i, (title, size) ->
-                    val fragment = Fragment(FamousTune.ALL.first { it.title == title }, 0, size)
+                listOf(FamousTune.FRERE_JACQUES to 4, FamousTune.ODE_TO_JOY to 8).mapIndexed { i, (tune, size) ->
+                    val fragment = Fragment(tune, 0, size)
                     val score = fragment.score(tonic, 0.5, accompanied = false)
                     val degrees = fragment.notes.joinToString("–") { names.short(Degree.at(it.step)) }
-                    "$title: $degrees" to if (i == 0) cadence(tonic).then(score, 0.4) else score
+                    "${tune.title}: $degrees" to if (i == 0) cadence(tonic).then(score, 0.4) else score
                 }
             }
             else -> Option.of(exercise)!!.map { it.label to factory.question(exercise, 1, it).aidedSound }
@@ -604,13 +622,13 @@ class AppViewModel(
             Exercise.BLUES_CHORDS -> same<BluesChordQuestion> { q ->
                 BluesFactory.chords(level).mapIndexed { i, chord ->
                     val sound = q.withBass(chord)
-                    "${chord.label}: il basso è ${DegreeNames.current.withArticle(chord.root)}" to if (i == 0) bluesCadence(q.tonic).then(sound, 0.4) else sound
+                    tr("${chord.label}: il basso è ${DegreeNames.current.withArticle(chord.root)}", "${chord.label}: the bass is ${DegreeNames.current.withArticle(chord.root)}") to if (i == 0) bluesCadence(q.tonic).then(sound, 0.4) else sound
                 }
             }
             Exercise.TWELVE_BARS -> same<TwelveBarQuestion> { q ->
-                listOf("Prima riga: I, I, I, I", "Seconda riga: IV, IV, I, I", "Terza riga: V, IV, I, V").mapIndexed { i, name -> name to q.row(i + 1) }
+                listOf(tr("Prima riga: I, I, I, I", "First row: I, I, I, I"), tr("Seconda riga: IV, IV, I, I", "Second row: IV, IV, I, I"), tr("Terza riga: V, IV, I, V", "Third row: V, IV, I, V")).mapIndexed { i, name -> name to q.row(i + 1) }
             }
-            Exercise.BLUE_NOTE -> same<BlueNoteQuestion> { q -> listOf("Senza la blue note" to q.play(q.without), "Con la blue note" to q.play(q.with)) }
+            Exercise.BLUE_NOTE -> same<BlueNoteQuestion> { q -> listOf(tr("Senza la blue note", "Without the blue note") to q.play(q.without), tr("Con la blue note", "With the blue note") to q.play(q.with)) }
             Exercise.PENTATONIC -> same<PentatonicQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(answer = it).sound } }
             else -> same<BendingQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(start = 5, answer = it).sound } }
         }
@@ -630,12 +648,12 @@ class AppViewModel(
                 val example = GuitarModeQuestion(exercise, question.board, emptyList(), pair.first, pair.toList())
                 pair.toList().map { mode ->
                     val steps = (if (example.tell == 4) listOf(0, 2, 3) else listOf(0, 2, 4)) + example.tell
-                    "${example.note(mode).label}: ${mode.label.lowercase()}" to example.copy(steps = steps).play(mode)
+                    "${example.note(mode).label}: ${mode.label.midSentence()}" to example.copy(steps = steps).play(mode)
                 }
             }
         } else {
             ModeFactory.choices(exercise, level).map { mode ->
-                "${mode.label}, con ${mode.signature { it.withArticle }}" to question.copy(steps = (0..7).toList()).play(mode)
+                tr("${mode.label}, con ${mode.signature { it.withArticle }}", "${mode.label}, with ${mode.signature { it.withArticle }}") to question.copy(steps = (0..7).toList()).play(mode)
             }
         }
         return Examples(exercise, items)
@@ -671,10 +689,10 @@ class AppViewModel(
         val items = when (exercise) {
             Exercise.CHORDS, Exercise.COLOR_CHORDS -> QuestionFactory.harmonies(exercise, level).map { harmony ->
                 val chord = Voicing.close(harmony)
-                "${harmony.label}: il basso è ${DegreeNames.current.withArticle(harmony.root)}" to ChordQuestion(tonic, chord, emptyList()).withBass(chord)
+                tr("${harmony.label}: il basso è ${DegreeNames.current.withArticle(harmony.root)}", "${harmony.label}: the bass is ${DegreeNames.current.withArticle(harmony.root)}") to ChordQuestion(tonic, chord, emptyList()).withBass(chord)
             }
             Exercise.BASS_LINE -> chords(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT).let {
-                listOf("Tre accordi" to it.play(it.chords), "Solo il loro basso" to it.bassLine(it.chords))
+                listOf(tr("Tre accordi", "Three chords") to it.play(it.chords), tr("Solo il loro basso", "Just their bass") to it.bassLine(it.chords))
             }
             else -> listOf(
                 chords(Harmony.TONIC, Harmony.DOMINANT, Harmony.TONIC),
@@ -933,17 +951,17 @@ class AppViewModel(
         } else {
             when (val given = asking.selection) {
                 is Degree -> if (question is NumberQuestion) {
-                    confusions += listOf(question.answer, given).sorted().joinToString(" e ", transform = DegreeNames.current::withArticle)
+                    confusions += listOf(question.answer, given).sorted().map(DegreeNames.current::withArticle).joined()
                 }
-                is Interval -> confusions += listOf(question.answer as Interval, given).sorted().joinToString(" e ") { it.definite }
-                is BluesChord -> confusions += listOf(question.answer as BluesChord, given).sorted().joinToString(" e ") { it.withArticle }
+                is Interval -> confusions += listOf(question.answer as Interval, given).sorted().map { it.definite }.joined()
+                is BluesChord -> confusions += listOf(question.answer as BluesChord, given).sorted().map { it.withArticle }.joined()
                 is Position -> if (question is FindNoteQuestion) {
-                    confusions += listOf(question.answer, question.board.note(given)).sortedBy { it.semitones }.joinToString(" e ") { it.withArticle }
+                    confusions += listOf(question.answer, question.board.note(given)).sortedBy { it.semitones }.map { it.withArticle }.joined()
                 }
-                is GuitarMode -> confusions += listOf(question.answer as GuitarMode, given).sorted().joinToString(" e ") { it.withArticle }
-                is Harmony -> confusions += listOf(question.answer as Harmony, given).sorted().joinToString(" e ") { it.withArticle }
-                is ChordType -> confusions += listOf(question.answer as ChordType, given).sorted().joinToString(" e ") { it.withArticle }
-                is Chromatic -> confusions += listOf(question.answer as Chromatic, given).sorted().joinToString(" e ") { it.withArticle }
+                is GuitarMode -> confusions += listOf(question.answer as GuitarMode, given).sorted().map { it.withArticle }.joined()
+                is Harmony -> confusions += listOf(question.answer as Harmony, given).sorted().map { it.withArticle }.joined()
+                is ChordType -> confusions += listOf(question.answer as ChordType, given).sorted().map { it.withArticle }.joined()
+                is Chromatic -> confusions += listOf(question.answer as Chromatic, given).sorted().map { it.withArticle }.joined()
             }
             mistakes += question.exercise
             // La sfida è di cinque domande diverse: gli errori tornano nelle lezioni.
@@ -982,19 +1000,19 @@ class AppViewModel(
             plan().testStage?.takeIf { it > stage }?.let { return startTest(it) }
         }
         val notes = buildList {
-            if (mistakes.isNotEmpty()) add("Da allenare: " + mistakes.distinct().joinToString(", ") { "«${it.title}»" })
-            if (skipped.isNotEmpty()) add("Ciò che hai saltato torna nei ripassi, a partire da domani")
+            if (mistakes.isNotEmpty()) add(tr("Da allenare: ", "To practice: ") + mistakes.distinct().joinToString(", ") { quoted(it.title) })
+            if (skipped.isNotEmpty()) add(tr("Ciò che hai saltato torna nei ripassi, a partire da domani", "What you skipped comes back in the reviews, starting tomorrow"))
             if (plan().testStage == null) add(PATH_FINISHED)
         }
         screen = EndScreen(
             title = when (skipped.size) {
-                0 -> if (stage == 1) "Si parte dal livello 1" else "Si continua dal livello $stage"
-                1 -> "Livello ${skipped.single()} superato"
-                else -> "Livelli ${skipped.dropLast(1).joinToString(", ")} e ${skipped.last()} superati"
+                0 -> if (stage == 1) tr("Si parte dal livello 1", "You start from level 1") else tr("Si continua dal livello $stage", "You continue from level $stage")
+                1 -> tr("Livello ${skipped.single()} superato", "Level ${skipped.single()} passed")
+                else -> tr("Livelli ${skipped.map(Int::toString).joined()} superati", "Levels ${skipped.map(Int::toString).joined()} passed")
             },
             right = right,
             total = right + mistakes.size,
-            comparison = if (passed) null else "Per saltare il livello $stage ne servono ${LessonPlan.TEST_PASS} su ${LessonPlan.TEST_QUESTIONS}",
+            comparison = if (passed) null else tr("Per saltare il livello $stage ne servono ${LessonPlan.TEST_PASS} su ${LessonPlan.TEST_QUESTIONS}", "To skip level $stage you need ${LessonPlan.TEST_PASS} out of ${LessonPlan.TEST_QUESTIONS}"),
             notes = notes,
             streak = progress.streak(),
         )
@@ -1015,47 +1033,47 @@ class AppViewModel(
         val names = DegreeNames.current
         val notes = buildList {
             confusions.groupingBy { it }.eachCount().maxByOrNull { it.value }?.let { (pair, times) ->
-                add("Hai scambiato $pair" + if (times == 1) " una volta" else ": $times volte")
+                add(tr("Hai scambiato $pair", "You mixed up $pair") + if (times == 1) tr(" una volta", " once") else tr(": $times volte", " $times times"))
             }
             lastChanges.forEach { (exercise, change) ->
-                val level = exercise.levels[progress.level(exercise) - 1].lowercase()
+                val level = exercise.levels[progress.level(exercise) - 1].midSentence()
                 add(
-                    "«${exercise.title}»: " + when (change) {
-                        LevelChange.UP -> "sali a $level"
-                        LevelChange.DOWN -> "torni a $level"
-                        LevelChange.ACQUIRED -> "abilità acquisita"
+                    quoted(exercise.title) + ": " + when (change) {
+                        LevelChange.UP -> tr("sali a $level", "up to $level")
+                        LevelChange.DOWN -> tr("torni a $level", "back to $level")
+                        LevelChange.ACQUIRED -> tr("abilità acquisita", "skill acquired")
                     },
                 )
             }
             if (mode == SESSION) addAll(themeNotes())
             if (mode == LESSON && pathFinished()) add(PATH_FINISHED)
         }
-        val comparison = previous?.let { if (mode == CHALLENGE) "Nella sfida precedente erano $it" else "La volta scorsa erano $it" }
+        val comparison = previous?.let { if (mode == CHALLENGE) tr("Nella sfida precedente erano $it", "You got $it in the previous challenge") else tr("La volta scorsa erano $it", "You got $it last time") }
         screen = EndScreen(title(names), right, total, comparison, notes, progress.streak())
     }
 
     private fun finishTrial() {
-        screen = EndScreen("Prova finita", right, steps.count { it is Ask }, null, themeNotes() + "I tuoi progressi sono rimasti come prima", null)
+        screen = EndScreen(tr("Prova finita", "Trial finished"), right, steps.count { it is Ask }, null, themeNotes() + tr("I tuoi progressi sono rimasti come prima", "Your progress stayed as it was"), null)
     }
 
     private fun themeNotes() = laddersBefore.mapNotNull { (theme, before) ->
         val step = ladder(theme).step
         if (step == before.step) return@mapNotNull null
-        "«${theme.label}» ${if (step > before.step) "sale" else "scende"} di difficoltà: ${Ladder.STEPS[step - 1].lowercase()}"
+        tr("«${theme.label}» ${if (step > before.step) "sale" else "scende"} di difficoltà: ${Ladder.STEPS[step - 1].midSentence()}", "“${theme.label}” gets ${if (step > before.step) "harder" else "easier"}: ${Ladder.STEPS[step - 1].midSentence()}")
     }
 
     private fun title(names: DegreeNames): String {
-        if (mode == SESSION) return "Sessione finita"
+        if (mode == SESSION) return tr("Sessione finita", "Session finished")
         if (degreesHeard.size < 2) return when (mode) {
-            LESSON -> "Lezione finita"
-            CHALLENGE -> "Sfida finita"
-            else -> "Esercizio finito"
+            LESSON -> tr("Lezione finita", "Lesson finished")
+            CHALLENGE -> tr("Sfida finita", "Challenge finished")
+            else -> tr("Esercizio finito", "Exercise finished")
         }
         val degrees = degreesHeard.sorted().map(names::short)
-        val list = degrees.dropLast(1).joinToString(", ") + " e " + degrees.last()
-        val words = listOf("una sola", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove", "dieci", "undici", "dodici")
+        val list = degrees.joined()
+        val words = listOf(tr("una sola", "one"), tr("due", "two"), tr("tre", "three"), tr("quattro", "four"), tr("cinque", "five"), tr("sei", "six"), tr("sette", "seven"), tr("otto", "eight"), tr("nove", "nine"), tr("dieci", "ten"), tr("undici", "eleven"), tr("dodici", "twelve"))
         val keys = keysHeard.size
-        return "Oggi hai distinto $list in ${words[keys - 1]} tonalità"
+        return tr("Oggi hai distinto $list in ${words[keys - 1]} tonalità", "Today you told $list apart in ${words[keys - 1]} ${if (keys == 1) "key" else "keys"}")
     }
 
     companion object {
@@ -1064,7 +1082,7 @@ class AppViewModel(
         private const val TEST = "test"
         private const val SESSION = "sessione"
         private const val TRIAL = "prova"
-        private const val PATH_FINISHED = "Hai finito il percorso: da adesso c’è la sessione quotidiana"
+        private val PATH_FINISHED get() = tr("Hai finito il percorso: da adesso c’è la sessione quotidiana", "You’ve finished the path: from now on there’s the daily session")
 
         /** Più esercizi insieme, scelti dal piano e non dall'utente. */
         private val MIXED_MODES = setOf(LESSON, CHALLENGE, TEST, SESSION, TRIAL)

@@ -1,5 +1,7 @@
 package app.recia.music
 
+import app.recia.text.Words
+import app.recia.text.en
 import kotlin.random.Random
 
 /** Una nota di una melodia: il gradino della scala e quanto dura, in battiti. */
@@ -18,7 +20,8 @@ fun phraseScore(notes: List<PhraseNote>, tonic: Int, beat: Double): Score {
  * la nota dura un battito e le stanghette separano le battute. [chords] ha gli accordi di ogni battuta, come gradini della fondamentale.
  * Con [pickup] le note prima della prima stanghetta sono un levare, senza accordi.
  */
-class FamousTune(val title: String, val beatsPerBar: Int, notes: String, chords: String, pickup: Boolean = false) {
+class FamousTune(private val name: Words, val beatsPerBar: Int, notes: String, chords: String, pickup: Boolean = false) {
+    val title get() = name.text
     private val bars = notes.split("|").map { bar ->
         bar.trim().split(" ").map { note -> note.split(":").let { PhraseNote(it[0].toInt(), it.getOrNull(1)?.toDouble() ?: 1.0) } }
     }
@@ -44,28 +47,30 @@ class FamousTune(val title: String, val beatsPerBar: Int, notes: String, chords:
     }
 
     companion object {
+        val ODE_TO_JOY = FamousTune("Inno alla gioia" en "Ode to Joy", 4, "2 2 3 4|4 3 2 1|0 0 1 2|2:1.5 1:.5 1:2|2 2 3 4|4 3 2 1|0 0 1 2|1:1.5 0:.5 0:2", "0|4|0|4|0|4|0|4 0")
+        val FRERE_JACQUES = FamousTune("Fra Martino" en "Frère Jacques", 4, "0 1 2 0|0 1 2 0|2 3 4:2|2 3 4:2|4:.5 5:.5 4:.5 3:.5 2 0|4:.5 5:.5 4:.5 3:.5 2 0|0 -3 0:2|0 -3 0:2", "0|0|0|0|0|0|0|0")
         val ALL = listOf(
-            FamousTune("Inno alla gioia", 4, "2 2 3 4|4 3 2 1|0 0 1 2|2:1.5 1:.5 1:2|2 2 3 4|4 3 2 1|0 0 1 2|1:1.5 0:.5 0:2", "0|4|0|4|0|4|0|4 0"),
-            FamousTune("Fra Martino", 4, "0 1 2 0|0 1 2 0|2 3 4:2|2 3 4:2|4:.5 5:.5 4:.5 3:.5 2 0|4:.5 5:.5 4:.5 3:.5 2 0|0 -3 0:2|0 -3 0:2", "0|0|0|0|0|0|0|0"),
-            FamousTune("Brilla brilla la stellina", 4, "0 0 4 4|5 5 4:2|3 3 2 2|1 1 0:2|4 4 3 3|2 2 1:2", "0|3 0|3 0|4 0|0 3|0 4"),
-            FamousTune("Jingle Bells", 4, "2 2 2:2|2 2 2:2|2 4 0:1.5 1:.5|2:4|3 3 3:1.5 3:.5|3 2 2 2:.5 2:.5|2 1 1 2|1:2 4:2", "0|0|0|0|3|0|4|4"),
-            FamousTune("Deck the Halls", 4, "4:1.5 3:.5 2 1|0 1 2 0|1:.5 2:.5 3:.5 1:.5 2:1.5 1:.5|0 -1 0:2", "0|0|4 0|4 0"),
-            FamousTune("Yankee Doodle", 4, "0 0 1 2|0 2 1 -3|0 0 1 2|0:2 -1:2|0 0 1 2|3 2 1 0|-1 -3 -2 -1|0:2 0:2", "0|0 4|0|0 4|0|3|4|0"),
-            FamousTune("Nella vecchia fattoria", 4, "7 7 7 4|5 5 4:2|9 9 8 8|7:4", "0|3 0|0 4|0"),
-            FamousTune("Au clair de la lune", 4, "0 0 0 1|2:2 1:2|0 2 1 1|0:4", "0|0 4|0 4|0"),
-            FamousTune("London Bridge", 4, "4:1.5 5:.5 4 3|2 3 4:2|1 2 3:2|2 3 4:2|4:1.5 5:.5 4 3|2 3 4:2|1:2 4:2|2 0:3", "0|0|4|0|0|0|4|0"),
-            FamousTune("Minuetto in sol", 3, "4 0:.5 1:.5 2:.5 3:.5|4 0 0|5 3:.5 4:.5 5:.5 6:.5|7 0 0|3 4:.5 3:.5 2:.5 1:.5|2 3:.5 2:.5 1:.5 0:.5|-1 0:.5 1:.5 2:.5 0:.5|1:3", "0|0|3|0|3|0|4|4"),
-            FamousTune("Largo «Dal nuovo mondo»", 4, "2:1.5 4:.5 4:2|2:1.5 1:.5 0:2|1 2 4:1.5 2:.5|1:4", "0|0|0|4"),
-            FamousTune("Astro del ciel", 3, "4:1.5 5:.5 4|2:3|4:1.5 5:.5 4|2:3|8:2 8|6:3|7:2 7|4:3|5:2 5|7:1.5 6:.5 5|4:1.5 5:.5 4|2:3", "0|0|0|0|4|4|0|0|3|3|0|0"),
-            FamousTune("Oh! Susanna", 4, "0:.5 1:.5|2 4 4:1.5 5:.5|4 2 0:1.5 1:.5|2 2 1 0|1:3 0:.5 1:.5|2 4 4:1.5 5:.5|4 2 0:1.5 1:.5|2 2 1 1|0:4", "0|0|0|4|0|0|0 4|0", pickup = true),
-            FamousTune("Valzer delle candele", 4, "-3|0:1.5 0:.5 0 2|1:1.5 0:.5 1 2|0:1.5 0:.5 2 4|5:3 5|4:1.5 2:.5 2 0|1:1.5 0:.5 1 2|0:1.5 -2:.5 -2 -3|0:4", "0|4|0|3|0|4|3 4|0", pickup = true),
-            FamousTune("Ninna nanna di Brahms", 3, "2:.5 2:.5|4:2 2:.5 2:.5|4:2 2:.5 4:.5|7 6 5|5 4 1:.5 2:.5|3:2 1:.5 2:.5|3:2 1:.5 3:.5|6:.5 5:.5 4 6|7:3", "0|0|0|0|4|4|4|0", pickup = true),
-            FamousTune("Tanti auguri a te", 3, "-3:.5 -3:.5|-2 -3 0|-1:2 -3:.5 -3:.5|-2 -3 1|0:2 -3:.5 -3:.5|4 2 0|-1 -2 3:.5 3:.5|2 0 1|0:3", "0|4|4|0|0|3|0 0 4|0", pickup = true),
-            FamousTune("When the Saints", 4, "0 2 3|4:5 0 2 3|4:5 0 2 3|4:2 2:2|0:2 2:2|1:4", "0|0|0|0|0|0|4", pickup = true),
-            FamousTune("Piccola serenata notturna", 4, "0:1.5 -3:.5 0:1.5 -3:.5|0:.5 -3:.5 0:.5 2:.5 4:2|3:1.5 1:.5 3:1.5 1:.5|3:.5 1:.5 -1:.5 1:.5 -3:2", "0|0|4|4"),
-            FamousTune("Mary Had a Little Lamb", 4, "2 1 0 1|2 2 2:2|1 1 1:2|2 4 4:2|2 1 0 1|2 2 2 2|1 1 2 1|0:4", "0|0|4|0|0|0|4|0"),
-            FamousTune("Good King Wenceslas", 4, "0 0 0 1|0 0 -3:2|-2 -3 -2 -1|0:2 0:2", "0|0|4|0"),
-            FamousTune("Joy to the World", 2, "7 6:.75 5:.25|4:1.5 3:.5|2 1|0:1.5 4:.5|5:1.5 5:.5|6:1.5 6:.5|7:2", "0|0|0 4|0|3|4|0"),
+            ODE_TO_JOY,
+            FRERE_JACQUES,
+            FamousTune("Brilla brilla la stellina" en "Twinkle, Twinkle, Little Star", 4, "0 0 4 4|5 5 4:2|3 3 2 2|1 1 0:2|4 4 3 3|2 2 1:2", "0|3 0|3 0|4 0|0 3|0 4"),
+            FamousTune("Jingle Bells" en "Jingle Bells", 4, "2 2 2:2|2 2 2:2|2 4 0:1.5 1:.5|2:4|3 3 3:1.5 3:.5|3 2 2 2:.5 2:.5|2 1 1 2|1:2 4:2", "0|0|0|0|3|0|4|4"),
+            FamousTune("Deck the Halls" en "Deck the Halls", 4, "4:1.5 3:.5 2 1|0 1 2 0|1:.5 2:.5 3:.5 1:.5 2:1.5 1:.5|0 -1 0:2", "0|0|4 0|4 0"),
+            FamousTune("Yankee Doodle" en "Yankee Doodle", 4, "0 0 1 2|0 2 1 -3|0 0 1 2|0:2 -1:2|0 0 1 2|3 2 1 0|-1 -3 -2 -1|0:2 0:2", "0|0 4|0|0 4|0|3|4|0"),
+            FamousTune("Nella vecchia fattoria" en "Old MacDonald", 4, "7 7 7 4|5 5 4:2|9 9 8 8|7:4", "0|3 0|0 4|0"),
+            FamousTune("Au clair de la lune" en "Au clair de la lune", 4, "0 0 0 1|2:2 1:2|0 2 1 1|0:4", "0|0 4|0 4|0"),
+            FamousTune("London Bridge" en "London Bridge", 4, "4:1.5 5:.5 4 3|2 3 4:2|1 2 3:2|2 3 4:2|4:1.5 5:.5 4 3|2 3 4:2|1:2 4:2|2 0:3", "0|0|4|0|0|0|4|0"),
+            FamousTune("Minuetto in sol" en "Minuet in G", 3, "4 0:.5 1:.5 2:.5 3:.5|4 0 0|5 3:.5 4:.5 5:.5 6:.5|7 0 0|3 4:.5 3:.5 2:.5 1:.5|2 3:.5 2:.5 1:.5 0:.5|-1 0:.5 1:.5 2:.5 0:.5|1:3", "0|0|3|0|3|0|4|4"),
+            FamousTune("Largo «Dal nuovo mondo»" en "Largo from the New World Symphony", 4, "2:1.5 4:.5 4:2|2:1.5 1:.5 0:2|1 2 4:1.5 2:.5|1:4", "0|0|0|4"),
+            FamousTune("Astro del ciel" en "Silent Night", 3, "4:1.5 5:.5 4|2:3|4:1.5 5:.5 4|2:3|8:2 8|6:3|7:2 7|4:3|5:2 5|7:1.5 6:.5 5|4:1.5 5:.5 4|2:3", "0|0|0|0|4|4|0|0|3|3|0|0"),
+            FamousTune("Oh! Susanna" en "Oh! Susanna", 4, "0:.5 1:.5|2 4 4:1.5 5:.5|4 2 0:1.5 1:.5|2 2 1 0|1:3 0:.5 1:.5|2 4 4:1.5 5:.5|4 2 0:1.5 1:.5|2 2 1 1|0:4", "0|0|0|4|0|0|0 4|0", pickup = true),
+            FamousTune("Valzer delle candele" en "Auld Lang Syne", 4, "-3|0:1.5 0:.5 0 2|1:1.5 0:.5 1 2|0:1.5 0:.5 2 4|5:3 5|4:1.5 2:.5 2 0|1:1.5 0:.5 1 2|0:1.5 -2:.5 -2 -3|0:4", "0|4|0|3|0|4|3 4|0", pickup = true),
+            FamousTune("Ninna nanna di Brahms" en "Brahms’ Lullaby", 3, "2:.5 2:.5|4:2 2:.5 2:.5|4:2 2:.5 4:.5|7 6 5|5 4 1:.5 2:.5|3:2 1:.5 2:.5|3:2 1:.5 3:.5|6:.5 5:.5 4 6|7:3", "0|0|0|0|4|4|4|0", pickup = true),
+            FamousTune("Tanti auguri a te" en "Happy Birthday", 3, "-3:.5 -3:.5|-2 -3 0|-1:2 -3:.5 -3:.5|-2 -3 1|0:2 -3:.5 -3:.5|4 2 0|-1 -2 3:.5 3:.5|2 0 1|0:3", "0|4|4|0|0|3|0 0 4|0", pickup = true),
+            FamousTune("When the Saints" en "When the Saints", 4, "0 2 3|4:5 0 2 3|4:5 0 2 3|4:2 2:2|0:2 2:2|1:4", "0|0|0|0|0|0|4", pickup = true),
+            FamousTune("Piccola serenata notturna" en "Eine kleine Nachtmusik", 4, "0:1.5 -3:.5 0:1.5 -3:.5|0:.5 -3:.5 0:.5 2:.5 4:2|3:1.5 1:.5 3:1.5 1:.5|3:.5 1:.5 -1:.5 1:.5 -3:2", "0|0|4|4"),
+            FamousTune("Mary Had a Little Lamb" en "Mary Had a Little Lamb", 4, "2 1 0 1|2 2 2:2|1 1 1:2|2 4 4:2|2 1 0 1|2 2 2 2|1 1 2 1|0:4", "0|0|4|0|0|0|4|0"),
+            FamousTune("Good King Wenceslas" en "Good King Wenceslas", 4, "0 0 0 1|0 0 -3:2|-2 -3 -2 -1|0:2 0:2", "0|0|4|0"),
+            FamousTune("Joy to the World" en "Joy to the World", 2, "7 6:.75 5:.25|4:1.5 3:.5|2 1|0:1.5 4:.5|5:1.5 5:.5|6:1.5 6:.5|7:2", "0|0|0 4|0|3|4|0"),
         )
     }
 }

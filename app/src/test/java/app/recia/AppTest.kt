@@ -78,6 +78,7 @@ import app.recia.music.Mode
 import app.recia.music.Position
 import app.recia.music.Score
 import app.recia.music.onsets
+import app.recia.text.LanguageChoice
 import app.recia.ui.ReciaApp
 import app.recia.ui.ReciaTheme
 import java.io.File
@@ -108,7 +109,7 @@ class FakePlayer : Player {
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w390dp-h844dp-420dpi")
+@Config(sdk = [35], qualifiers = "it-w390dp-h844dp-420dpi")
 class AppTest {
     @get:Rule val compose = createComposeRule()
 
@@ -250,7 +251,7 @@ class AppTest {
 
     /** I progressi salvati dalla 0.2 restano validi. */
     @Test
-    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
     fun lezioneSuSchermoPiccoloDopoLaVersione02() {
         context.getSharedPreferences("progressi", Context.MODE_PRIVATE).edit()
             .putInt("gradino_NUMBER", 2).putInt("gradino_REBUILD", 3).putString("risposte_SHAPE", "1101").commit()
@@ -348,7 +349,7 @@ class AppTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
     fun impostazioniSuSchermoPiccolo() {
         progress.markWelcomed()
         model.show(Tab.PATH)
@@ -724,7 +725,7 @@ class AppTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
     fun livelli3A8EBluesSuSchermoPiccolo() {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
         for (exercise in Exercise.entries.filter { it.stage >= 3 }) {
@@ -1092,7 +1093,7 @@ class AppTest {
 
     /** Le domande più lunghe entrano anche in uno schermo piccolo con caratteri grandi. */
     @Test
-    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
     fun oltreIlPercorsoSuSchermoPiccolo() {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
         val seen = mutableSetOf<Exercise>()
@@ -1162,5 +1163,85 @@ class AppTest {
         }
         val plan = LessonPlan(progress.skills(), day)
         assertEquals(Exercise.DIRECTION, plan.focus)
+    }
+
+    /** Tutto ciò che si legge o che legge TalkBack sullo schermo. */
+    private fun assertEnglishScreen() {
+        compose.waitForIdle()
+        compose.onAllNodes(SemanticsMatcher("ogni nodo") { true }, useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+            (node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
+                // In Impostazioni la scelta dell'italiano resta in italiano.
+                .filter { it != "Italiano" }.forEach(::assertEnglish)
+        }
+    }
+
+    private fun english(name: String) { assertEnglishScreen(); shot("en_$name") }
+
+    @Test fun inInglese() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        compose.onNodeWithText("Parto da zero").performClick()
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        shot("impostazioni_lingua")
+        compose.onNodeWithText("English").performClick()
+        english("impostazioni")
+        compose.onNodeWithContentDescription("Back").performClick()
+        english("percorso")
+        compose.onNodeWithText("Same or different?").performClick()
+        english("gradini")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Challenge").performClick()
+        english("sfida")
+        compose.onNodeWithText("Path").performClick()
+        compose.onNodeWithText("Today’s lesson, 5 minutes").performClick()
+        var wrongs = 0
+        while (model.screen is LessonScreen) {
+            assertEnglishScreen()
+            val content = (model.screen as LessonScreen).content
+            if (content is Asking) { answer(if (wrongs++ % 3 == 0) wrong(content) else right(content)); assertEnglishScreen(); model.next() } else model.next()
+        }
+        english("fine")
+        model.goHome()
+        // Più avanti nel percorso, con ripassi e percorso finito.
+        progress.acquireFromTest(Exercise.path)
+        day = day.plusDays(2)
+        model.goHome()
+        english("sessione")
+        model.show(Tab.PROGRESS)
+        english("progressi")
+        compose.onNodeWithText("Credits").performScrollTo().performClick()
+        english("crediti")
+        compose.onNodeWithText("Close").performClick()
+        model.show(Tab.CHALLENGE)
+        english("sfida_sessione")
+        model.startLesson()
+        while (model.screen is LessonScreen) {
+            val content = (model.screen as LessonScreen).content
+            if (content is Asking) answer(right(content))
+            assertEnglishScreen()
+            model.next()
+        }
+        english("fine_sessione")
+        // La scelta resta, e si può tornare alla lingua del telefono.
+        assertEquals(LanguageChoice.ENGLISH, Progress(context).languageChoice)
+        model.setLanguage(LanguageChoice.PHONE)
+        compose.onNodeWithText("Impostazioni").assertExists()
+    }
+
+    @Test fun inIngleseOgniEsercizio() {
+        progress.languageChoice = LanguageChoice.ENGLISH
+        model.onVisible(true)
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        for (exercise in Exercise.entries) for (level in exercise.levels.indices.map { it + 1 }) {
+            model.startPractice(exercise, level)
+            if ((model.screen as LessonScreen).content !is Asking) {
+                if (level == 1) english("${exercise.name}_0") else assertEnglishScreen()
+                model.next()
+            }
+            if (level == 1) english("${exercise.name}_1") else assertEnglishScreen()
+            answer(wrong(asking()))
+            passTime(5_000)
+            if (level == 1) english("${exercise.name}_2") else assertEnglishScreen()
+            model.goHome()
+        }
     }
 }

@@ -3,21 +3,23 @@ package app.recia.lesson
 import app.recia.exercise.Exercise
 import app.recia.exercise.Option
 import app.recia.exercise.Track
+import app.recia.text.Words
+import app.recia.text.en
 import java.time.LocalDate
 import kotlin.random.Random
 
 sealed interface Step {
-    val phase: String
+    val phase: Words
 }
 
 /** Esempi da ascoltare senza rispondere. */
 data class GuidedListening(val exercise: Exercise) : Step {
-    override val phase = "Ascolto guidato"
+    override val phase = "Ascolto guidato" en "Guided listening"
 }
 
 /** Una domanda ancora da generare. [forced] ripropone la risposta di un errore precedente. */
 data class Ask(
-    override val phase: String,
+    override val phase: Words,
     val exercise: Exercise,
     val aidVisible: Boolean = false,
     val forced: Any? = null,
@@ -94,7 +96,7 @@ class LessonPlan(
             ask(MIXED, mixed(6, if (second != null) listOf(focus, second) else pool(focus), focus))
     }
 
-    private fun ask(phase: String, exercises: List<Exercise>) = exercises.map { Ask(phase, it) }
+    private fun ask(phase: Words, exercises: List<Exercise>) = exercises.map { Ask(phase, it) }
 
     /**
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
@@ -107,7 +109,7 @@ class LessonPlan(
         if (level > 1 && !(level == 2 && exercise in NEW_DEGREE_AT_TWO)) {
             return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel }) + List(3) { Ask(TODAY, exercise) }
         }
-        return listOf(GuidedListening(exercise)) + List(3) { Ask("Novità", exercise, aidVisible = hasAid(exercise)) }
+        return listOf(GuidedListening(exercise)) + List(3) { Ask("Novità" en "New", exercise, aidVisible = hasAid(exercise)) }
     }
 
     /** Prima i ripassi in scadenza, poi gli ultimi errori, poi il resto. */
@@ -165,7 +167,7 @@ class LessonPlan(
         val exercises = main.map { it.exercise }.filter { it.stage == stage }
         val tapping = exercises.filter { it == Exercise.TAP }
         val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
-        val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size), random))
+        val questions = ask("Test, livello $stage" en "Test, level $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size), random))
         val names = when (stage) {
             2 -> Exercise.NUMBER
             3 -> Exercise.DEGREES
@@ -184,11 +186,11 @@ class LessonPlan(
         /** Risposte giuste che bastano per saltare un livello. */
         const val TEST_PASS = 10
 
-        const val REVIEW = "Ripasso"
-        const val TODAY = "Esercizio di oggi"
-        const val MIXED = "Domande miste"
-        const val CHALLENGE = "Sfida del giorno"
-        const val GUITAR = "Percorso chitarra"
+        val REVIEW = "Ripasso" en "Review"
+        val TODAY = "Esercizio di oggi" en "Today’s exercise"
+        val MIXED = "Domande miste" en "Mixed questions"
+        val CHALLENGE = "Sfida del giorno" en "Daily challenge"
+        val GUITAR = "Percorso chitarra" en "Guitar path"
 
         /** Le domande che un errore precedente non può sostituire. */
         private val KEPT_PHASES = setOf(REVIEW, TODAY, SessionPlan.REAL)
@@ -210,7 +212,7 @@ class LessonPlan(
         fun practice(exercise: Exercise, level: Int, introduced: Boolean): List<Step> {
             val count = if (exercise == Exercise.TAP || exercise == Exercise.SING) 5 else 10
             val questions = List(count) { i ->
-                Ask(exercise.levels[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
+                Ask(exercise.levelWords[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
             }
             return if (introduced && !exercise.listensAtEveryLevel) questions else listOf(GuidedListening(exercise)) + questions
         }

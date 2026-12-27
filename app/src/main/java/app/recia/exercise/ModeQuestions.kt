@@ -6,6 +6,7 @@ import app.recia.music.GuitarMode
 import app.recia.music.Score
 import app.recia.music.overGround
 import app.recia.music.picked
+import app.recia.text.tr
 
 private const val NOTE = 0.4
 
@@ -45,29 +46,29 @@ data class GuitarModeQuestion(
 
 /** Come si riconosce una nota che cambia il colore della scala: quanto dista da casa, dal 5 o dal 4. */
 private fun color(note: BluesNote) = when (note) {
-    BluesNote.SIX -> "Il 6 sta un tono sopra il 5: è il colore del dorico."
-    BluesNote.FLAT_SIX -> "Il ♭6 sta mezzo tono sopra il 5 e ci vuole scendere: è il colore della scala minore."
-    BluesNote.SEVEN -> "Il 7 sta mezzo tono sotto casa e ci vuole salire: è il colore della scala maggiore."
-    BluesNote.FLAT_SEVEN -> "Il ♭7 sta un tono sotto casa: è il colore del misolidio."
-    BluesNote.TWO -> "Il 2 sta un tono sopra casa: è quello della scala minore."
-    BluesNote.FLAT_TWO -> "Il ♭2 sta mezzo tono sopra casa e la stringe da vicino: è il colore del frigio."
-    BluesNote.FOUR -> "Il 4 sta un tono sotto il 5: è quello della scala maggiore."
-    BluesNote.SHARP_FOUR -> "Il ♯4 sta mezzo tono sotto il 5 e resta sospeso: è il colore del lidio."
-    BluesNote.FIVE -> "Il 5 è fermo, quasi quanto casa: il frigio ce l’ha, il locrio no."
-    BluesNote.FLAT_FIVE -> "Il ♭5 sta mezzo tono sopra il 4 e non trova riposo: è il colore del locrio."
+    BluesNote.SIX -> tr("Il 6 sta un tono sopra il 5: è il colore del dorico.", "The 6 is a whole step above the 5: it’s the color of Dorian.")
+    BluesNote.FLAT_SIX -> tr("Il ♭6 sta mezzo tono sopra il 5 e ci vuole scendere: è il colore della scala minore.", "The ♭6 is a half step above the 5 and wants to fall to it: it’s the color of the minor scale.")
+    BluesNote.SEVEN -> tr("Il 7 sta mezzo tono sotto casa e ci vuole salire: è il colore della scala maggiore.", "The 7 is a half step below home and wants to rise to it: it’s the color of the major scale.")
+    BluesNote.FLAT_SEVEN -> tr("Il ♭7 sta un tono sotto casa: è il colore del misolidio.", "The ♭7 is a whole step below home: it’s the color of Mixolydian.")
+    BluesNote.TWO -> tr("Il 2 sta un tono sopra casa: è quello della scala minore.", "The 2 is a whole step above home: it’s the one in the minor scale.")
+    BluesNote.FLAT_TWO -> tr("Il ♭2 sta mezzo tono sopra casa e la stringe da vicino: è il colore del frigio.", "The ♭2 is a half step above home and presses right up against it: it’s the color of Phrygian.")
+    BluesNote.FOUR -> tr("Il 4 sta un tono sotto il 5: è quello della scala maggiore.", "The 4 is a whole step below the 5: it’s the one in the major scale.")
+    BluesNote.SHARP_FOUR -> tr("Il ♯4 sta mezzo tono sotto il 5 e resta sospeso: è il colore del lidio.", "The ♯4 is a half step below the 5 and stays floating: it’s the color of Lydian.")
+    BluesNote.FIVE -> tr("Il 5 è fermo, quasi quanto casa: il frigio ce l’ha, il locrio no.", "The 5 is steady, almost as much as home: Phrygian has it, Locrian doesn’t.")
+    BluesNote.FLAT_FIVE -> tr("Il ♭5 sta mezzo tono sopra il 4 e non trova riposo: è il colore del locrio.", "The ♭5 is a half step above the 4 and never comes to rest: it’s the color of Locrian.")
     else -> error("$note non distingue due modi")
 }
 
 internal fun GuitarModeQuestion.checkGuitarMode(given: GuitarMode): Feedback {
     fun name(mode: GuitarMode) = if (byNote) note(mode).withArticle else mode.withArticle
     val description = if (byNote) color(note(answer)) else answer.description
-    if (given == answer) return Feedback(true, "Giusto, è ${name(answer)}!", description)
+    if (given == answer) return Feedback(true, tr("Giusto, è ${name(answer)}!", "Correct, it’s ${name(answer)}!"), description)
     val differences = heardDifferences(given)
     val step = differences.firstOrNull { answer.note(it) in answer.signature } ?: differences.first()
     val (mine, right) = listOf(given, answer).map { if (byNote) note(it).label else it.label }
     return Feedback(
-        false, "Era ${name(answer)}", "Hai sentito ${answer.note(step).withArticle}, non ${given.note(step).withArticle}. $description",
-        play(given), play(answer), if (byNote) "Con il $mine" else mine, if (byNote) "Con il $right" else right,
+        false, tr("Era ${name(answer)}", "It was ${name(answer)}"), tr("Hai sentito ${answer.note(step).withArticle}, non ${given.note(step).withArticle}. $description", "You heard ${answer.note(step).withArticle}, not ${given.note(step).withArticle}. $description"),
+        play(given), play(answer), if (byNote) tr("Con il $mine", "With the $mine") else mine, if (byNote) tr("Con il $right", "With the $right") else right,
     )
 }
 

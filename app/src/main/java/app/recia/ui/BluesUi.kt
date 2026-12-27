@@ -49,6 +49,9 @@ import app.recia.music.BluesNote
 import app.recia.music.Fretboard
 import app.recia.music.Position
 import app.recia.music.TWELVE_BARS
+import app.recia.text.joined
+import app.recia.text.midSentence
+import app.recia.text.tr
 
 private val WRONG = Color(0xFFB23A12)
 
@@ -62,7 +65,7 @@ internal val BluesNote.brush
 /** Come appare un punto della tastiera. */
 internal enum class Mark { NOTHING, DOT, NUMBER, START, RIGHT, WRONG }
 
-private val STRING_NAMES = listOf("mi sottile", "si", "sol", "re", "la", "mi grave")
+private val STRING_NAMES get() = listOf(tr("mi sottile", "high E"), tr("si", "B"), tr("sol", "G"), tr("re", "D"), tr("la", "A"), tr("mi grave", "low E"))
 private val STRING_WIDTHS = listOf(1f, 1.5f, 2f, 2.5f, 3.5f, 4f)
 
 /**
@@ -81,7 +84,7 @@ internal fun Board(
                     val position = Position(string, fret)
                     val lit = active == position.cue
                     val shown = mark(position)
-                    val name = "Corda ${STRING_NAMES[string]}, tasto $fret" + if (shown > Mark.DOT || lit) ", ${board.note(position).label}" else ""
+                    val name = tr("Corda ${STRING_NAMES[string]}, tasto $fret", "${STRING_NAMES[string]} string, fret $fret") + if (shown > Mark.DOT || lit) ", ${board.note(position).label}" else ""
                     Box(
                         Modifier
                             .weight(1f)
@@ -132,16 +135,16 @@ private fun litPoint(playing: Playing?) = playing?.takeIf { it.clip != Clip.QUES
 internal fun GuidedBoardContent(guided: GuidedBoard, playing: Playing?, model: AppViewModel) {
     val mode = guided.board.mode
     val list = guided.notes.map { it.withArticle }
-    Title(if (mode != null) "Il modo ${mode.label.lowercase()}" else if (guided.exercise == Exercise.LICK) "Le note di un lick" else "Ascolta le note sulla tastiera", 30)
+    Title(if (mode != null) tr("Il modo ${mode.label.midSentence()}", "The ${mode.label.midSentence()} mode") else if (guided.exercise == Exercise.LICK) tr("Le note di un lick", "The notes of a lick") else tr("Ascolta le note sulla tastiera", "Listen to the notes on the fretboard"), 30)
     val text = when {
-        mode != null -> "${mode.description} La nota di fondo è sempre l’1."
-        guided.exercise == Exercise.LICK -> "Un lick è una breve frase. Ne sentirai uno e lo ripeterai qui, una nota alla volta."
-        else -> "Qui ci sono ${list.dropLast(1).joinToString(", ")} e ${list.last()}. L’1 è casa, e il disegno resta uguale anche quando la mano si sposta."
+        mode != null -> tr("${mode.description} La nota di fondo è sempre l’1.", "${mode.description} The drone is always the 1.")
+        guided.exercise == Exercise.LICK -> tr("Un lick è una breve frase. Ne sentirai uno e lo ripeterai qui, una nota alla volta.", "A lick is a short phrase. You’ll hear one and repeat it here, one note at a time.")
+        else -> tr("Qui ci sono ${list.joined()}. L’1 è casa, e il disegno resta uguale anche quando la mano si sposta.", "Here are ${list.joined()}. The 1 is home, and the pattern stays the same even when your hand moves.")
     }
-    Text("$text Tocca i punti per sentirli: non devi rispondere.", style = body(17.sp, Palette.muted))
+    Text(tr("$text Tocca i punti per sentirli: non devi rispondere.", "$text Tap the dots to hear them: you don’t have to answer."), style = body(17.sp, Palette.muted))
     val marked = guided.board.positions(guided.notes, guided.strings)
     Board(guided.board, playing?.cue, guided.leftHanded, { it in marked }, model::touch) { if (it in marked) Mark.NUMBER else Mark.NOTHING }
-    Column(Modifier.padding(top = 18.dp)) { Listen("Riascolta", playing, model) }
+    Column(Modifier.padding(top = 18.dp)) { Listen(tr("Riascolta", "Listen again"), playing, model) }
 }
 
 @Composable
@@ -151,9 +154,9 @@ internal fun FindNoteContent(asking: Asking, question: FindNoteQuestion, playing
     val scale = board.positions(board.scale)
     val marked = question.marked
     val mode = board.mode
-    Title("Dov’è l’ultima nota?")
-    Listen(if (mode == null) "Tonalità e nota" else "Scala e nota", playing, model)
-    if (mode != null) AidText("Modo ${mode.label.lowercase()}: prima senti la scala, poi la nota.")
+    Title(tr("Dov’è l’ultima nota?", "Where’s the last note?"))
+    Listen(if (mode == null) tr("Tonalità e nota", "Key and note") else tr("Scala e nota", "Scale and note"), playing, model)
+    if (mode != null) AidText(tr("Modo ${mode.label.midSentence()}: prima senti la scala, poi la nota.", "${mode.label} mode: first you hear the scale, then the note."))
     Board(board, litPoint(playing), asking.leftHanded, { answered || marked == null || it in marked }, model::touch) { position ->
         when {
             answered && position == question.target -> Mark.RIGHT
@@ -166,7 +169,7 @@ internal fun FindNoteContent(asking: Asking, question: FindNoteQuestion, playing
             else -> Mark.DOT
         }
     }
-    if (!answered && marked == null) Hint("Vale in ogni ottava. Il numero 1 è casa.")
+    if (!answered && marked == null) Hint(tr("Vale in ogni ottava. Il numero 1 è casa.", "Any octave counts. Number 1 is home."))
 }
 
 @Composable
@@ -184,9 +187,9 @@ internal fun LickContent(asking: Asking, question: LickQuestion, playing: Playin
     fun isRight(i: Int) = placed[i].midi == right[i].midi
     val firstWrong = if (answered) right.indices.firstOrNull { !isRight(it) } else null
     val mode = board.mode
-    Title(if (mode == null) "Ripeti il lick" else "Ripeti la frase")
-    Listen(if (mode == null) "Tonalità e lick" else "Scala e frase", playing, model)
-    if (mode != null) AidText("Modo ${mode.label.lowercase()}: prima senti la scala, poi la frase.")
+    Title(if (mode == null) tr("Ripeti il lick", "Repeat the lick") else tr("Ripeti la frase", "Repeat the phrase"))
+    Listen(if (mode == null) tr("Tonalità e lick", "Key and lick") else tr("Scala e frase", "Scale and phrase"), playing, model)
+    if (mode != null) AidText(tr("Modo ${mode.label.midSentence()}: prima senti la scala, poi la frase.", "${mode.label} mode: first you hear the scale, then the phrase."))
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         right.indices.forEach { i ->
             val note = shown.getOrNull(i)?.let(board::note)
@@ -202,7 +205,7 @@ internal fun LickContent(asking: Asking, question: LickQuestion, playing: Playin
                     .then(if (note != null) Modifier.background(note.brush) else Modifier.background(Color.White))
                     .border(3.dp, edge, corner)
                     .clickable(!answered && placed.size > question.given.size, role = Role.Button, onClick = model::removeTile)
-                    .semantics { contentDescription = "Nota ${i + 1}: ${note?.label ?: "vuota"}" },
+                    .semantics { contentDescription = tr("Nota ${i + 1}: ${note?.label ?: "vuota"}", "Note ${i + 1}: ${note?.label ?: "empty"}") },
                 contentAlignment = Alignment.Center,
             ) { if (note != null) Text(note.label, style = display(24.sp)) }
         }
@@ -217,15 +220,15 @@ internal fun LickContent(asking: Asking, question: LickQuestion, playing: Playin
             else -> Mark.DOT
         }
     }
-    if (!answered) Hint("La prima nota è già data. Tocca una casella per togliere l’ultima.")
+    if (!answered) Hint(tr("La prima nota è già data. Tocca una casella per togliere l’ultima.", "The first note is given. Tap a box to remove the last one."))
 }
 
 @Composable
 internal fun BluesChordContent(asking: Asking, question: BluesChordQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title(if (question.shuffle) "Su quale accordo è il ritmo?" else "Quale accordo è l’ultimo?")
-    Listen(if (question.shuffle) "Tonalità e ritmo" else "Tonalità e accordo", playing, model)
-    if (asking.aidVisible && !answered) AidText("Dopo l’accordo senti solo il suo basso.")
+    Title(if (question.shuffle) tr("Su quale accordo è il ritmo?", "Which chord is the rhythm on?") else tr("Quale accordo è l’ultimo?", "Which chord is the last one?"))
+    Listen(if (question.shuffle) tr("Tonalità e ritmo", "Key and rhythm") else tr("Tonalità e accordo", "Key and chord"), playing, model)
+    if (asking.aidVisible && !answered) AidText(tr("Dopo l’accordo senti solo il suo basso.", "After the chord you’ll hear just its bass."))
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         question.choices.forEach { chord ->
             val corner = RoundedCornerShape(22.dp)
@@ -244,14 +247,14 @@ internal fun BluesChordContent(asking: Asking, question: BluesChordQuestion, pla
 @Composable
 internal fun TwelveBarContent(asking: Asking, question: TwelveBarQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title(if (question.rows) "Quale riga del giro è?" else "In quale battuta si ferma?")
-    Listen(if (question.rows) "Tonalità e quattro battute" else "Ascolta il giro", playing, model)
+    Title(if (question.rows) tr("Quale riga del giro è?", "Which row of the 12 bars is it?") else tr("In quale battuta si ferma?", "Which bar does it stop on?"))
+    Listen(if (question.rows) tr("Tonalità e quattro battute", "Key and four bars") else tr("Ascolta il giro", "Hear the 12 bars"), playing, model)
     if (!question.rows) {
-        AidText(if (question.from == 1) "Parte dalla prima battuta e si ferma all’inizio di un’altra. Toccala." else "Parte dalla battuta con la freccia e si ferma all’inizio di un’altra. Toccala.")
+        AidText(if (question.from == 1) tr("Parte dalla prima battuta e si ferma all’inizio di un’altra. Toccala.", "It starts at the first bar and stops at the beginning of another one. Tap that bar.") else tr("Parte dalla battuta con la freccia e si ferma all’inizio di un’altra. Toccala.", "It starts at the bar with the arrow and stops at the beginning of another one. Tap that bar."))
     } else if (asking.aidVisible && !answered) {
         // Gli accordi si leggono mentre suonano, senza dire in quale riga si è.
         val bar = playing?.takeIf { it.clip == Clip.QUESTION }?.cue
-        AidText(if (bar == null) "Mentre ascolti, qui leggi l’accordo che suona." else "Adesso suona: ${TWELVE_BARS[bar - 1].roman}")
+        AidText(if (bar == null) tr("Mentre ascolti, qui leggi l’accordo che suona.", "While you listen, the chord being played shows here.") else tr("Adesso suona: ${TWELVE_BARS[bar - 1].roman}", "Now playing: ${TWELVE_BARS[bar - 1].roman}"))
     }
     val lit = playing?.cue?.takeIf { answered }
     fun answerOf(bar: Int) = if (question.rows) (bar + 3) / 4 else bar
@@ -266,7 +269,7 @@ internal fun TwelveBarContent(asking: Asking, question: TwelveBarQuestion, playi
                     Box(
                         Modifier.weight(1f).height(76.dp).clip(corner).background(chord.root.color).border(4.dp, edge, corner)
                             .selectable(answerOf(bar) == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(answerOf(bar)) }
-                            .semantics { contentDescription = "Battuta $bar, accordo ${chord.roman}" + if (start) ", partenza" else "" },
+                            .semantics { contentDescription = tr("Battuta $bar, accordo ${chord.roman}", "Bar $bar, ${chord.roman} chord") + if (start) tr(", partenza", ", start") else "" },
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -277,7 +280,7 @@ internal fun TwelveBarContent(asking: Asking, question: TwelveBarQuestion, playi
                             Box(
                                 Modifier.align(Alignment.TopStart).padding(6.dp).size(20.dp).clip(CircleShape).background(Palette.ink),
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.play, "Partenza", Modifier.size(14.dp), tint = Color.White) }
+                            ) { Icon(Icons.play, tr("Partenza", "Start"), Modifier.size(14.dp), tint = Color.White) }
                         }
                     }
                 }
