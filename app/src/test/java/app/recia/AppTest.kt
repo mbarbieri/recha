@@ -393,6 +393,23 @@ class AppTest {
         assertEquals(lick.given, asking().selection)
     }
 
+    @Test fun scalaBluesMaggiore() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        model.show(Tab.PATH)
+        compose.onNodeWithText("Tappa 3: blues, la scala maggiore").performScrollTo()
+        shot("maggiore_percorso")
+        for (exercise in Exercise.guitar.filter { it.stage == 11 }) for (level in listOf(1, 3)) {
+            model.startPractice(exercise, level)
+            if ((model.screen as LessonScreen).content !is Asking) { shot("maggiore_${exercise.name}_${level}_ascolto"); model.next() }
+            shot("maggiore_${exercise.name}_${level}_domanda")
+            answer(wrong(asking()))
+            assertFalse(asking().feedback!!.correct)
+            passTime(2_000)
+            shot("maggiore_${exercise.name}_${level}_errore")
+            model.goHome()
+        }
+    }
+
     @Test fun bluesNellaSessioneQuotidiana() {
         progress.markWelcomed()
         progress.acquireFromTest(Exercise.path)
@@ -468,7 +485,7 @@ class AppTest {
         model.show(Tab.PROGRESS)
         compose.setContent { ReciaTheme { ReciaApp(model) } }
         shot("progressi")
-        compose.onNodeWithText("Percorso").performClick()
+        model.show(Tab.PATH)
         shot("percorso")
     }
 

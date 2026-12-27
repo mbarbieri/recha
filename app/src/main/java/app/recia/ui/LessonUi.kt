@@ -69,6 +69,7 @@ import app.recia.exercise.BeatQuestion
 import app.recia.exercise.BendingQuestion
 import app.recia.exercise.BlueNoteQuestion
 import app.recia.exercise.BluesChordQuestion
+import app.recia.exercise.BluesScaleQuestion
 import app.recia.exercise.ChangedBarQuestion
 import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ChordQualityQuestion
@@ -330,9 +331,10 @@ private val Examples.explanation
         Exercise.BLUES_CHORDS -> tr("Il blues usa tre accordi, tutti di settima. Si riconoscono dal basso: dopo ogni accordo lo senti da solo.", "The blues uses three chords, all seventh chords. You can tell them by the bass: after each chord you’ll hear it on its own.")
         Exercise.TWELVE_BARS -> tr("Il blues più comune dura 12 battute, in tre righe da quattro. Ascoltandole in fila senti il giro intero.", "The most common blues lasts 12 bars, in three rows of four. Listen to them in order and you’ll hear the whole form.")
         // Hanno la loro tastiera da toccare.
-        Exercise.FIND_NOTE, Exercise.LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE -> ""
+        Exercise.FIND_NOTE, Exercise.LICK, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE -> ""
         Exercise.BLUE_NOTE -> tr("Tra il 4 e il 5 c’è una nota in più, il ♭5: è la blue note, che graffia e vuole subito muoversi.", "Between the 4 and the 5 there’s an extra note, the ♭5: it’s the blue note, gritty and eager to move on.")
         Exercise.PENTATONIC -> tr("Due scale di cinque note, sopra lo stesso accordo. La differenza più chiara è la terza: bassa nella minore, alta nella maggiore.", "Two five-note scales over the same chord. The clearest difference is the third: low in minor, high in major.")
+        Exercise.BLUES_SCALES -> tr("Il ♭3 c’è in tutte e due. Nella maggiore ha accanto il 3 e il suono è più dolce, nella minore il 3 non c’è mai.", "Both have the ♭3. In major the 3 sits next to it and the sound is sweeter, in minor the 3 is never there.")
         Exercise.BENDING -> tr("Tirando la corda la nota sale. Dal 4, mezzo tono arriva al ♭5 e un tono al 5.", "Bending the string raises the note. From the 4, a half step reaches the ♭5 and a whole step the 5.")
         Exercise.MODE_COLOR -> tr("Sotto suona sempre la stessa nota di fondo, che è casa. Cambia una nota sola, e con lei il colore di tutta la scala.", "The same drone always plays underneath, and it’s home. Just one note changes, and with it the color of the whole scale.")
         Exercise.MODES -> tr("Un modo è una scala con un colore suo, sopra la nota di fondo. ", "A mode is a scale with its own color, over the drone. ") +
@@ -396,6 +398,7 @@ private val Exercise.wording
         Exercise.BLUES_SEVENTH -> Wording(tr("L’accordo è maggiore o di settima?", "Is the chord major or a seventh?"), tr("Ascolta l’accordo", "Hear the chord"))
         Exercise.BLUE_NOTE -> Wording(tr("Nella frase c’è la blue note?", "Is the blue note in the phrase?"), tr("Accordo e frase", "Chord and phrase"))
         Exercise.PENTATONIC -> Wording(tr("La pentatonica è minore o maggiore?", "Is the pentatonic minor or major?"), tr("Accordo e frase", "Chord and phrase"))
+        Exercise.BLUES_SCALES -> Wording(tr("La scala blues è minore o maggiore?", "Is the blues scale minor or major?"), tr("Accordo e frase", "Chord and phrase"))
         Exercise.BENDING -> Wording(tr("Quanto sale la nota tirata?", "How far up does the bent note go?"), tr("Ascolta il bending", "Hear the bend"))
         else -> Wording(title, tr("Ascolta", "Listen"))
     }
@@ -490,6 +493,7 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
         is SeventhQuestion -> if (!answered) AidText(tr("Dopo l’accordo senti l’1 e il ♭7: il ♭7 c’era già?", "After the chord you’ll hear the 1 and the ♭7: was the ♭7 already there?"))
         is BlueNoteQuestion -> if (!answered) AidText(tr("Dopo senti la frase senza blue note: è uguale a prima?", "Then you’ll hear the phrase without the blue note: is it the same as before?"))
         is PentatonicQuestion -> if (!answered) AidText(tr("Dopo la frase senti solo l’1 e la terza: più vicini è minore, più lontani è maggiore.", "After the phrase you’ll hear just the 1 and the third: closer is minor, farther apart is major."))
+        is BluesScaleQuestion -> if (!answered) AidText(tr("Dopo la frase senti il ♭3 da solo: se sale al 3 è maggiore, se scende all’1 è minore.", "After the phrase you’ll hear the ♭3 on its own: if it rises to the 3 it’s major, if it falls to the 1 it’s minor."))
         is BendingQuestion -> if (!answered) AidText(tr("Dopo senti la nota di partenza e quella d’arrivo.", "Then you’ll hear the starting note and the one it reaches."))
         is HomeOrNotQuestion -> if (!answered) AidText(tr("Dopo la nota senti la strada fino a casa. Se era già casa, si ripete soltanto.", "After the note you’ll hear the way home. If it was already home, it just repeats."))
     }

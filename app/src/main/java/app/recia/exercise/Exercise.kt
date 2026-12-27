@@ -34,7 +34,8 @@ import kotlin.math.abs
  * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli, 6 = Accordi, 7 = Minore e colori,
  * 8 = Musica reale.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
- * Il percorso [Track.GUITAR] è facoltativo e ha quattro tappe: 9 = Il giro, 10 = Le note, 11 = Dorico e misolidio, 12 = Frigio, lidio e locrio.
+ * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
+ * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -232,28 +233,41 @@ enum class Exercise(
         10, "Ripeti il lick" en "Repeat the lick",
         listOf("Tre note" en "Three notes", "Quattro note" en "Four notes", "Cinque note con il ♭5" en "Five notes with the ♭5"), track = Track.GUITAR,
     ),
+    BLUES_SCALES(
+        11, "Quale scala blues?" en "Which blues scale?",
+        listOf("La scala in fila" en "The scale in order", "Frase di sei note" en "Six-note phrase", "Frase di quattro note" en "Four-note phrase"), track = Track.GUITAR,
+    ),
+    MAJOR_NOTE(
+        11, "Trova la nota, in maggiore" en "Find the note, in major",
+        listOf("1, 2 o 3" en "1, 2 or 3", "♭3, 3 o 6" en "♭3, 3 or 6", "Tutte e sei, senza numeri" en "All six, no numbers", "Tastiera vuota" en "Empty fretboard"),
+        track = Track.GUITAR,
+    ),
+    MAJOR_LICK(
+        11, "Ripeti il lick maggiore" en "Repeat the major lick",
+        listOf("Tre note" en "Three notes", "Quattro note" en "Four notes", "Cinque note" en "Five notes"), track = Track.GUITAR,
+    ),
     MODE_COLOR(
-        11, "La nota che cambia" en "The note that changes",
+        12, "La nota che cambia" en "The note that changes",
         listOf("6 o ♭6" en "6 or ♭6", "7 o ♭7" en "7 or ♭7", "Dentro una frase" en "Inside a phrase"), track = Track.GUITAR,
     ),
     MODES(
-        11, "Che modo è?" en "Which mode is it?",
+        12, "Che modo è?" en "Which mode is it?",
         listOf("Dorico o misolidio" en "Dorian or Mixolydian", "Anche maggiore e minore" en "Major and minor too", "Una frase" en "A phrase"), track = Track.GUITAR,
     ),
     MODE_NOTE(
-        11, "Trova la nota del modo" en "Find the note in the mode",
+        12, "Trova la nota del modo" en "Find the note in the mode",
         listOf("Nel dorico" en "In Dorian", "Nel misolidio" en "In Mixolydian", "Tutti e due, senza numeri" en "Both, no numbers", "Tastiera vuota" en "Empty fretboard"), track = Track.GUITAR,
     ),
     MORE_COLORS(
-        12, "Altre note che cambiano" en "More notes that change",
+        13, "Altre note che cambiano" en "More notes that change",
         listOf("2 o ♭2" en "2 or ♭2", "4 o ♯4" en "4 or ♯4", "5 o ♭5" en "5 or ♭5", "Dentro una frase" en "Inside a phrase"), track = Track.GUITAR,
     ),
     ALL_MODES(
-        12, "Tutti i modi" en "All the modes",
+        13, "Tutti i modi" en "All the modes",
         listOf("Frigio o lidio" en "Phrygian or Lydian", "Quattro modi" en "Four modes", "Anche il locrio" en "Locrian too", "Tutti e sette (facoltativo)" en "All seven (optional)"), required = 3, track = Track.GUITAR,
     ),
     MODE_PHRASE(
-        12, "Ripeti la frase" en "Repeat the phrase",
+        13, "Ripeti la frase" en "Repeat the phrase",
         listOf("Tre note, dorico o misolidio" en "Three notes, Dorian or Mixolydian", "Quattro note, frigio o lidio" en "Four notes, Phrygian or Lydian", "Cinque note, tutti i modi" en "Five notes, all the modes"), track = Track.GUITAR,
     ),
     ;
@@ -322,6 +336,9 @@ enum class Exercise(
             PENTATONIC -> BLUE_NOTE
             BENDING -> FIND_NOTE
             LICK -> FIND_NOTE
+            BLUES_SCALES -> PENTATONIC
+            MAJOR_NOTE -> MAJOR_LICK
+            MAJOR_LICK -> MAJOR_NOTE
             MODE_COLOR -> MODES
             MODES -> MODE_COLOR
             MODE_NOTE -> MODE_COLOR
@@ -338,8 +355,11 @@ enum class Exercise(
         get() = levelWords.size > required ||
             this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
 
+    /** Un esercizio sui modi, sopra la nota di fondo. */
+    val modal get() = stage > 11
+
     /** A ogni gradino arrivano intervalli o modi nuovi: prima di rispondere si riascoltano tutti. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || stage > 10
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -411,7 +431,7 @@ enum class Option(private val words: Words) {
             Exercise.KEY_CHANGE -> listOf(SAME_KEY, NEW_KEY)
             Exercise.BLUES_SEVENTH -> listOf(MAJOR, SEVENTH)
             Exercise.BLUE_NOTE -> listOf(BLUE, NOT_BLUE)
-            Exercise.PENTATONIC -> listOf(MINOR, MAJOR)
+            Exercise.PENTATONIC, Exercise.BLUES_SCALES -> listOf(MINOR, MAJOR)
             Exercise.BENDING -> listOf(HALF_STEP, WHOLE_STEP)
             else -> null
         }

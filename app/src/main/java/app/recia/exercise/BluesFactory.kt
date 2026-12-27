@@ -15,6 +15,7 @@ internal class BluesFactory(private val random: Random) {
     private val modes = ModeFactory(random, ::nextBoard)
     private var lastLick: List<Int>? = null
     private var lastRiff: List<RiffNote>? = null
+    private var lastPhrases: Pair<List<Int>, List<Int>>? = null
 
     fun question(exercise: Exercise, level: Int, forced: Any?): Question {
         fun option() = (forced as? Option)?.takeIf { it in Option.of(exercise)!! } ?: optionBags.getValue(exercise).next()
@@ -22,11 +23,13 @@ internal class BluesFactory(private val random: Random) {
             Exercise.BLUES_SEVENTH -> SeventhQuestion((43..52).random(random), option(), inner = level > 1 && random.nextBoolean(), level)
             Exercise.BLUES_CHORDS -> chords(level).let { BluesChordQuestion(nextBoard(level).tonic, next(it, forced), it, shuffle = level == 3) }
             Exercise.TWELVE_BARS -> twelveBars(level, forced)
-            Exercise.FIND_NOTE -> findNote(level, forced)
+            Exercise.FIND_NOTE, Exercise.MAJOR_NOTE -> findNote(level, forced, major = exercise == Exercise.MAJOR_NOTE)
             Exercise.BLUE_NOTE -> blueNote(level, option())
             Exercise.PENTATONIC -> pentatonic(level, option())
             Exercise.BENDING -> bending(level, option())
             Exercise.LICK -> lick(level, (forced as? List<*>)?.filterIsInstance<Int>())
+            Exercise.BLUES_SCALES -> bluesScale(level, option())
+            Exercise.MAJOR_LICK -> majorLick(level, (forced as? List<*>)?.filterIsInstance<Int>())
             else -> modes.question(exercise, level, forced)
         }
     }
@@ -56,9 +59,9 @@ internal class BluesFactory(private val random: Random) {
         return TwelveBarQuestion(tonic, rows = false, listOf(1, 3, 5, 7, 9).filter { stop - it in 1..5 }.random(random), stop)
     }
 
-    private fun findNote(level: Int, forced: Any?): FindNoteQuestion {
-        val board = nextBoard(level)
-        val choices = notes(level)
+    private fun findNote(level: Int, forced: Any?, major: Boolean): FindNoteQuestion {
+        val board = nextBoard(level).copy(major = major)
+        val choices = if (major) majorNotes(level) else notes(level)
         val note = next(choices, forced)
         val strings = if (level < 4) 4 else 6
         val help = if (level < 3) BoardHelp.NUMBERS else if (level == 3) BoardHelp.DOTS else BoardHelp.EMPTY
@@ -106,7 +109,31 @@ internal class BluesFactory(private val random: Random) {
         return LickQuestion(board, notes, if (level == 1) BoardHelp.NUMBERS else BoardHelp.DOTS, scale)
     }
 
+    private fun bluesScale(level: Int, answer: Option): BluesScaleQuestion {
+        val (minor, major) = PHRASES[level - 1].filter { it != lastPhrases }.random(random).also { lastPhrases = it }
+        return BluesScaleQuestion(nextBoard(level).tonic, minor, major, answer)
+    }
+
+    /** Ogni lick passa una volta dal ♭3 al 3, poi può saltare all'1, e finisce su una nota dell'accordo: 1, 3 o 5. */
+    private fun majorLick(level: Int, forced: List<Int>?): LickQuestion {
+        val length = level + 2
+        val board = nextBoard(level).copy(major = true)
+        val range = board.positions(board.scale, 4).map(board::semitones)
+        fun fits(notes: List<Int>) = notes.size == length && range.containsAll(notes) &&
+            board.note(notes.last()) in listOf(BluesNote.ONE, BluesNote.THREE, BluesNote.FIVE) &&
+            notes.count { board.note(it) == BluesNote.FLAT_THREE } == 1 && notes.zipWithNext().any { it == SLIDE } &&
+            notes.zipWithNext().all { (a, b) -> abs(range.indexOf(a) - range.indexOf(b)) in 1..2 || a == SLIDE.second && b == HOME }
+        var notes = forced?.takeIf(::fits)
+        while (notes == null) notes = List(length) { range.random(random) }.takeIf { fits(it) && it != lastLick }
+        lastLick = notes
+        return LickQuestion(board, notes, if (level == 1) BoardHelp.NUMBERS else BoardHelp.DOTS, board.scale)
+    }
+
     companion object {
+        /** L'1 di mezzo e il passaggio dal ♭3 al 3 che gli sta sopra, in semitoni sopra la casa grave. */
+        private const val HOME = 12
+        private val SLIDE = 15 to 16
+
         /** Il ♭5 sulla terza corda, in semitoni sopra la casa grave. */
         private const val HIGH_BLUE = 18
 
@@ -116,6 +143,22 @@ internal class BluesFactory(private val random: Random) {
             1 -> listOf(BluesNote.ONE, BluesNote.FLAT_THREE, BluesNote.FOUR)
             2 -> listOf(BluesNote.FOUR, BluesNote.FIVE, BluesNote.FLAT_SEVEN)
             else -> BluesNote.MINOR_PENTATONIC
+        }
+
+        fun majorNotes(level: Int): List<BluesNote> = when (level) {
+            1 -> listOf(BluesNote.ONE, BluesNote.TWO, BluesNote.THREE)
+            2 -> listOf(BluesNote.FLAT_THREE, BluesNote.THREE, BluesNote.SIX)
+            else -> BluesNote.MAJOR_BLUES
+        }
+
+        /** Coppie «minore / maggiore» con la stessa forma. Nella minore c'è sempre il ♭3, nella maggiore il ♭3 accanto al 3. */
+        private val PHRASES = listOf(
+            "0 3 5 6 7 10 12 / 0 2 3 4 7 9 12|12 10 7 6 5 3 0 / 12 9 7 4 3 2 0",
+            "10 7 6 5 3 0 / 9 7 3 4 2 0|0 3 5 6 7 12 / 0 2 3 4 7 12|3 5 6 5 3 0 / 2 3 4 3 2 0|7 10 7 5 3 0 / 7 9 7 3 4 0|" +
+                "12 10 7 5 3 0 / 12 9 7 3 4 0|0 -2 0 3 5 0 / 0 -3 0 3 4 0|5 6 7 5 3 0 / 3 4 7 4 2 0|7 5 3 5 3 0 / 7 4 3 4 2 0",
+            "3 5 3 0 / 3 4 2 0|0 3 5 0 / 0 3 4 0|7 5 3 0 / 7 3 4 0|3 5 7 0 / 3 4 7 0|5 3 -2 0 / 4 3 2 0|-2 0 3 0 / 2 3 4 0",
+        ).map { level ->
+            level.split("|").map { pair -> pair.split(" / ").map { it.split(" ").map(String::toInt) }.let { (minor, major) -> minor to major } }
         }
 
         /** Semitoni sopra casa; «6:4» dura quattro ottavi. */

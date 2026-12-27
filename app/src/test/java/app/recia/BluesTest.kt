@@ -7,6 +7,7 @@ import app.recia.audio.SampleRenderer
 import app.recia.exercise.BendingQuestion
 import app.recia.exercise.BlueNoteQuestion
 import app.recia.exercise.BluesChordQuestion
+import app.recia.exercise.BluesScaleQuestion
 import app.recia.exercise.BoardHelp
 import app.recia.exercise.Exercise
 import app.recia.exercise.FindNoteQuestion
@@ -104,7 +105,7 @@ class BluesTest {
                 listOf((q as? FindNoteQuestion)?.board?.mode, (q as? GuitarModeQuestion)?.choices, q.answer)
             }
             val counts = answers.groupingBy { it }.eachCount()
-            if (exercise != Exercise.LICK && exercise != Exercise.MODE_PHRASE) assertTrue("$exercise $level: $counts", counts.values.max() - counts.values.min() <= 5)
+            if (exercise !in listOf(Exercise.LICK, Exercise.MAJOR_LICK, Exercise.MODE_PHRASE)) assertTrue("$exercise $level: $counts", counts.values.max() - counts.values.min() <= 5)
         }
     }
 
@@ -126,6 +127,52 @@ class BluesTest {
         assertEquals(q.positions.take(1), q.given)
         assertTrue(q.board.note(q.positions.last()) in listOf(BluesNote.ONE, BluesNote.FIVE))
         assertEquals(level == 3, q.positions.any { q.board.note(it) == BluesNote.FLAT_FIVE })
+    }
+
+    @Test fun `la scala blues maggiore sta tutta sulla tastiera, ogni nota in un punto solo`() {
+        for (home in Fretboard.HOME_FRETS) {
+            val board = Fretboard(home, major = true)
+            val shape = board.positions(BluesNote.MAJOR_BLUES).map { it.string to it.fret - home }
+            assertEquals(
+                listOf(5 to 0, 5 to 2, 5 to 3, 4 to -1, 4 to 2, 3 to -1, 3 to 2, 2 to -1, 2 to 0, 2 to 1, 1 to 0, 1 to 2, 0 to 0, 0 to 2, 0 to 3), shape,
+            )
+            assertEquals(shape.size, board.line(BluesNote.MAJOR_BLUES).size)
+            for (position in board.positions(BluesNote.entries)) assertEquals(BluesNote.ONE, board.note(board.walkHome(position).last()))
+        }
+    }
+
+    @Test fun `le due scale blues hanno la stessa forma e solo la maggiore ha il 3 accanto al b3`() = each<BluesScaleQuestion>(Exercise.BLUES_SCALES) { _, q ->
+        fun names(notes: List<Int>) = notes.map(BluesNote::at)
+        assertEquals(q.minor.size, q.major.size)
+        assertTrue(names(q.minor).all { it in BluesNote.BLUES } && BluesNote.FLAT_THREE in names(q.minor))
+        assertTrue(names(q.major).all { it in BluesNote.MAJOR_BLUES })
+        assertTrue(names(q.major).zipWithNext().any { it.toList().toSet() == setOf(BluesNote.FLAT_THREE, BluesNote.THREE) })
+        assertTrue(BluesNote.ONE in listOf(names(q.minor).last(), names(q.major).last()))
+    }
+
+    @Test fun `ogni lick maggiore sale dal b3 al 3`() {
+        val seen = List(3) { mutableSetOf<List<Int>>() }
+        each<LickQuestion>(Exercise.MAJOR_LICK) { level, q ->
+            val notes = q.positions.map(q.board::note)
+            assertEquals(level + 2, notes.size)
+            assertTrue(q.marked.containsAll(q.positions))
+            assertEquals(1, notes.zipWithNext().count { it == BluesNote.FLAT_THREE to BluesNote.THREE })
+            assertEquals(1, notes.count { it == BluesNote.FLAT_THREE })
+            assertTrue(notes.last() in listOf(BluesNote.ONE, BluesNote.THREE, BluesNote.FIVE))
+            seen[level - 1] += q.answer
+        }
+        println("LICK MAGGIORI ${seen.map { it.size }} ${seen[0]}")
+        assertTrue(seen.zip(listOf(5, 15, 40)).all { (licks, least) -> licks.size >= least })
+    }
+
+    @Test fun `la scala blues maggiore viene prima dei modi, senza toccare quelli gia iniziati`() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 } + Exercise.guitar.filter { it.stage <= 10 })
+        progress.markIntroduced(Exercise.MODE_COLOR)
+        progress.setLevel(Exercise.MODE_COLOR, 2)
+        assertEquals(Exercise.BLUES_SCALES, plan(blues = true).focus)
+        assertEquals(2, progress.skill(Exercise.MODE_COLOR).level)
+        progress.acquireFromTest(Exercise.guitar.filter { it.stage == 11 })
+        assertEquals(Exercise.MODES, plan(blues = true).focus)
     }
 
     @Test fun `una nota vale in ogni ottava, un lick no`() {

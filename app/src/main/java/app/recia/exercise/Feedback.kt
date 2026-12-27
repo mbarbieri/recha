@@ -86,6 +86,7 @@ fun Question.check(given: Any): Feedback = when (this) {
     is FindNoteQuestion -> checkFindNote(given as Position)
     is BlueNoteQuestion -> checkBlueNote(given)
     is PentatonicQuestion -> checkPentatonic(given)
+    is BluesScaleQuestion -> checkBluesScale(given)
     is BendingQuestion -> checkBending(given)
     is GuitarModeQuestion -> checkGuitarMode(given as GuitarMode)
     is LickQuestion -> checkLick((given as List<*>).filterIsInstance<Position>())
