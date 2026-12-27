@@ -1,6 +1,7 @@
 package app.recia.lesson
 
 import app.recia.exercise.Exercise
+import app.recia.exercise.Option
 import java.time.LocalDate
 import kotlin.random.Random
 
@@ -117,7 +118,28 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         return ask(CHALLENGE, mixed(5, introduced.shuffled(random).map { it.exercise }, null))
     }
 
+    /** Il primo livello non ancora completo: è quello che il test può far saltare. Null quando tutto è acquisito. */
+    val testStage: Int? = skills.filter { !it.acquired }.minOfOrNull { it.exercise.stage }
+
+    /**
+     * Dodici domande miste su un livello, da porre all'ultimo gradino richiesto. «Batti il tempo» compare una volta sola,
+     * perché dura molto; le domande in più vanno agli esercizi in cui è più difficile indovinare a caso.
+     * Dal livello 2 si comincia ascoltando i gradi, perché chi sa già la musica può non conoscere questi nomi.
+     */
+    fun test(stage: Int): List<Step> {
+        val exercises = skills.map { it.exercise }.filter { it.stage == stage }
+        val tapping = exercises.filter { it == Exercise.TAP }
+        val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
+        val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size)))
+        return if (stage == 2) listOf(GuidedListening(Exercise.NUMBER)) + questions else questions
+    }
+
     companion object {
+        const val TEST_QUESTIONS = 12
+
+        /** Risposte giuste che bastano per saltare un livello. */
+        const val TEST_PASS = 10
+
         const val REVIEW = "Ripasso"
         const val TODAY = "Esercizio di oggi"
         const val MIXED = "Domande miste"

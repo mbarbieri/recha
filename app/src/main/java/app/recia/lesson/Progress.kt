@@ -20,6 +20,8 @@ data class Skill(
     /** Tre lezioni sullo stesso gradino senza salire. */
     val stuck: Boolean,
     val lastWrong: Boolean,
+    /** Acquisita con il test iniziale, senza ancora 20 risposte nelle lezioni. */
+    val fromTest: Boolean,
 )
 
 enum class DayState { PRACTISED, REST, EMPTY }
@@ -41,15 +43,17 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
         val due = store.getString("ripasso_$name", null)?.let(LocalDate::parse)
         // Le chiavi «gradino» e «risposte» esistono già nei progressi salvati dalla versione 0.2.
         val introduced = store.contains("incontrato_$name") || store.contains("gradino_$name") || store.contains("risposte_$name")
+        val history = history(exercise)
         return Skill(
             exercise = exercise,
             level = level(exercise),
             introduced = introduced,
-            mastery = history(exercise).count { it.second },
+            mastery = history.count { it.second },
             acquired = due != null,
             due = due,
             stuck = due == null && store.getInt("lezioni_$name", 0) >= STUCK_LESSONS,
             lastWrong = store.getString("risposte_$name", "")!!.endsWith("0"),
+            fromTest = due != null && store.getBoolean("dal_test_$name", false) && history.size < MASTERY_WINDOW,
         )
     }
 
@@ -73,7 +77,7 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
 
         if (recent.count { it == '0' } > WINDOW - 6 && level > 1) {
             setLevel(exercise, level - 1)
-            if (level - 1 < exercise.required) store.edit { remove("storico_$name"); remove("ripasso_$name"); remove("intervallo_$name") }
+            if (level - 1 < exercise.required) store.edit { remove("storico_$name"); remove("ripasso_$name"); remove("intervallo_$name"); remove("dal_test_$name") }
             return LevelChange.DOWN
         }
         if (level < exercise.required) {
@@ -107,6 +111,26 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
         putInt("intervallo_${exercise.name}", interval)
         putString("ripasso_${exercise.name}", today().plusDays(INTERVALS[interval]).toString())
     }
+
+    /**
+     * Il test ha dimostrato che questi esercizi si sanno già: diventano abilità acquisite, senza toccare quelle che lo erano.
+     * I ripassi partono da domani, due al giorno e nell'ordine dato: chi è passato per fortuna torna indietro da lì.
+     */
+    fun acquireFromTest(exercises: List<Exercise>) {
+        exercises.filter { !skill(it).acquired }.forEachIndexed { i, exercise ->
+            setLevel(exercise, maxOf(level(exercise), exercise.required))
+            schedule(exercise, 0)
+            store.edit {
+                putString("ripasso_${exercise.name}", today().plusDays(1L + i / 2).toString())
+                putBoolean("dal_test_${exercise.name}", true)
+            }
+        }
+    }
+
+    /** Vero finché non si è scelto da dove partire. Chi ha già dei progressi non vede il benvenuto. */
+    fun isNew() = !store.getBoolean("benvenuto_visto", false) && days().isEmpty() && skills().none { it.introduced }
+
+    fun markWelcomed() = store.edit { putBoolean("benvenuto_visto", true) }
 
     /** Una lezione finita sull'esercizio senza cambiare gradino. */
     fun countLesson(exercise: Exercise) = store.edit {

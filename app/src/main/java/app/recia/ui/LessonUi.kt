@@ -152,7 +152,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
             onDismissRequest = { leaving = false },
             containerColor = Palette.background,
             title = { Text("Vuoi uscire?", style = display(24.sp)) },
-            text = { Text("Le risposte date restano valide, ma la prossima volta riparti dalla prima domanda.", style = body()) },
+            text = { Text(screen.leavingNote, style = body()) },
             confirmButton = { TextButton(model::goHome) { Text("Esci", style = display(16.sp, Palette.blue)) } },
             dismissButton = { TextButton({ leaving = false }) { Text("Resta", style = display(16.sp, Palette.blue)) } },
         )

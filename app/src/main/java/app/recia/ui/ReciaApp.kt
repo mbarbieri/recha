@@ -45,13 +45,50 @@ import app.recia.lesson.EndScreen
 import app.recia.lesson.HomeScreen
 import app.recia.lesson.LessonScreen
 import app.recia.lesson.Tab
+import app.recia.lesson.WelcomeScreen
 
 @Composable
 fun ReciaApp(model: AppViewModel) {
     when (val screen = model.screen) {
+        WelcomeScreen -> Welcome(model)
         is HomeScreen -> Home(screen, model)
         is LessonScreen -> Lesson(screen, model)
         is EndScreen -> End(screen, model)
+    }
+}
+
+@Composable
+private fun Welcome(model: AppViewModel) {
+    ScreenLayout(
+        bottom = {
+            Column(
+                Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PrimaryButton("Parto da zero", model::startFromZero)
+                SecondaryButton("So già qualcosa: faccio il test", model::startTest, Modifier.fillMaxWidth())
+                Text(
+                    "Il test ha 12 domande per livello e ti fa saltare ciò che sai già.",
+                    style = body(14.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+    ) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(painterResource(R.drawable.fennec), "Il fennec, la mascotte", Modifier.size(250.dp))
+            Text(
+                "Impara a riconoscere le note a orecchio", style = display(32.sp), textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                "Cinque minuti al giorno, dai primi suoni alla musica vera. Gratis, per sempre.",
+                style = body(18.sp, Palette.muted), textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -124,7 +161,7 @@ private fun Tabs(selected: Tab, onSelect: (Tab) -> Unit) {
 fun days(count: Int) = if (count == 1) "1 giorno" else "$count giorni"
 
 @Composable
-private fun InfoCard(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)? = null) {
+fun InfoCard(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier

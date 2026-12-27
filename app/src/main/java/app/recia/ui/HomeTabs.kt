@@ -95,6 +95,9 @@ fun PathTab(screen: HomeScreen, model: AppViewModel) {
     var chosen by rememberSaveable { mutableStateOf<Exercise?>(null) }
     Exercise.stages.forEachIndexed { i, name ->
         StageHeader(i + 1, name, screen.streak.takeIf { i == 0 && it > 0 })
+        if (screen.testStage == i + 1) {
+            InfoCard(Icons.target, "Sai già queste cose?", "Fai il test: 12 domande per saltare il livello ${i + 1}.", model::startTest)
+        }
         StagePath(screen.skills.filter { it.exercise.stage == i + 1 }, screen) { chosen = it }
     }
     Text(
@@ -465,8 +468,8 @@ private fun SkillRow(skill: Skill, today: LocalDate) {
         }
         else -> "in corso"
     }
-    val amount = if (atLast) "${skill.mastery} su 20" else "gradino ${skill.level} di ${exercise.required}"
-    val fraction = if (atLast) skill.mastery / 20f else (skill.level - 1f) / exercise.required
+    val amount = if (skill.fromTest) "dal test" else if (atLast) "${skill.mastery} su 20" else "gradino ${skill.level} di ${exercise.required}"
+    val fraction = if (skill.fromTest) 1f else if (atLast) skill.mastery / 20f else (skill.level - 1f) / exercise.required
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(exercise.title, style = body(16.sp, weight = FontWeight.Bold), modifier = Modifier.weight(1f))

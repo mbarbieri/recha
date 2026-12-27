@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 
 sealed interface Screen
 
+/** Primo avvio: si parte da zero o si fa il test. */
+data object WelcomeScreen : Screen
+
 enum class Tab { PATH, CHALLENGE, PROGRESS }
 
 data class HomeScreen(
@@ -58,6 +61,8 @@ data class HomeScreen(
     val canRepair: Boolean,
     val week: List<Pair<LocalDate, DayState>>,
     val challenges: List<Pair<LocalDate, Int?>>,
+    /** Il livello che il test può far saltare, se ce n'è uno. */
+    val testStage: Int?,
 ) : Screen {
     val challengeToday get() = challenges.last().second
 }
@@ -67,6 +72,8 @@ data class LessonScreen(
     val total: Int,
     val phase: String,
     val content: Content,
+    /** Che cosa succede uscendo adesso. */
+    val leavingNote: String,
 ) : Screen
 
 sealed interface Content
@@ -100,7 +107,7 @@ data class EndScreen(
     val title: String,
     val right: Int,
     val total: Int,
-    /** Confronto con la volta precedente, se c'è. */
+    /** Confronto con la volta precedente o soglia del test, se c'è. */
     val comparison: String?,
     val notes: List<String>,
     val streak: Int,
@@ -115,7 +122,7 @@ class AppViewModel(
     val player = createPlayer(viewModelScope)
 
     private var tab = Tab.PATH
-    var screen by mutableStateOf<Screen>(home())
+    var screen by mutableStateOf(if (progress.isNew()) WelcomeScreen else home())
         private set
     var voice by mutableStateOf(Voice())
         private set
@@ -132,6 +139,11 @@ class AppViewModel(
 
     /** Gradino scelto per esercitarsi su un'abilità già acquisita, senza toccare i progressi. */
     private var fixedLevel: Int? = null
+
+    /** Livello su cui si sta facendo il test, e livelli già saltati in questo test. */
+    private var testing: Int? = null
+    private var skipped = listOf<Int>()
+    private var mistakes = mutableListOf<Exercise>()
     private var right = 0
     private var keysHeard = mutableSetOf<Int>()
     private var degreesHeard = mutableSetOf<Degree>()
@@ -142,8 +154,13 @@ class AppViewModel(
 
     private fun home() = HomeScreen(
         tab, progress.skills(), plan().focus, progress.today(), progress.streak(), progress.practisedToday(),
-        progress.canRepair(), progress.week(), progress.challengeWeek(),
+        progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage,
     )
+
+    fun startFromZero() {
+        progress.markWelcomed()
+        show(Tab.PATH)
+    }
 
     fun show(tab: Tab) {
         this.tab = tab
@@ -166,6 +183,21 @@ class AppViewModel(
         start(CHALLENGE, steps)
     }
 
+    /** Le risposte del test non toccano i progressi: può solo far saltare dei livelli. */
+    fun startTest() {
+        val stage = plan().testStage ?: return
+        progress.markWelcomed()
+        skipped = emptyList()
+        startTest(stage)
+    }
+
+    private fun startTest(stage: Int) {
+        fixedLevel = null
+        focus = null
+        testing = stage
+        start(TEST, plan().test(stage))
+    }
+
     fun startPractice(exercise: Exercise, level: Int) {
         val skill = progress.skill(exercise)
         fixedLevel = level.takeIf { skill.acquired && level != skill.level }
@@ -175,7 +207,7 @@ class AppViewModel(
         start("${exercise.name}_$level", LessonPlan.practice(exercise, level, skill.introduced))
     }
 
-    private fun level(exercise: Exercise) = fixedLevel ?: progress.level(exercise)
+    private fun level(exercise: Exercise) = if (mode == TEST) exercise.required else fixedLevel ?: progress.level(exercise)
 
     private fun start(mode: String, steps: List<Step>) {
         this.mode = mode
@@ -186,6 +218,7 @@ class AppViewModel(
         degreesHeard = mutableSetOf()
         confusions = mutableListOf()
         changes = mutableListOf()
+        mistakes = mutableListOf()
         show()
     }
 
@@ -221,7 +254,9 @@ class AppViewModel(
         stopSinging()
         player.stop()
         index++
-        if (index < steps.size) show() else finish()
+        // Quando il livello non si può più saltare il test finisce, senza altre domande difficili.
+        val failed = mode == TEST && mistakes.size > LessonPlan.TEST_QUESTIONS - LessonPlan.TEST_PASS
+        if (index < steps.size && !failed) show() else if (mode == TEST) finishTest() else finish()
     }
 
     private fun show() {
@@ -236,15 +271,24 @@ class AppViewModel(
         screen = LessonScreen(
             number = steps.take(index + 1).count { it is Ask }.coerceAtLeast(1),
             total = steps.count { it is Ask },
-            phase = if (mode == LESSON || mode == CHALLENGE || step !is Ask) step.phase else step.exercise.let { it.levels[level(it) - 1] },
+            phase = when {
+                step !is Ask && skipped.isNotEmpty() && mode == TEST -> "Livello ${skipped.last()} superato! Ora il livello $testing"
+                mode in MIXED_MODES || step !is Ask -> step.phase
+                else -> step.exercise.let { it.levels[level(it) - 1] }
+            },
             content = content,
+            leavingNote = when {
+                mode != TEST -> "Le risposte date restano valide, ma la prossima volta riparti dalla prima domanda."
+                skipped.isEmpty() -> "Il test si interrompe e i tuoi progressi restano come prima."
+                else -> "Il livello ${skipped.last()} resta superato. Il livello $testing lo farai con le lezioni."
+            },
         )
         listen(delayMillis = 300)
     }
 
     /** Al primo gradino l'aiuto si può chiedere; più avanti sparisce, e nella sfida non c'è mai. */
     private fun aidAvailable(step: Ask) =
-        mode != CHALLENGE && LessonPlan.hasAid(step.exercise) && level(step.exercise) == 1
+        mode != CHALLENGE && mode != TEST && LessonPlan.hasAid(step.exercise) && level(step.exercise) == 1
 
     /** In lezioni e sfide si usano solo i gradi già presentati. */
     private fun knownDegrees() =
@@ -383,7 +427,7 @@ class AppViewModel(
     fun skipTapping() {
         if (asking?.question !is TapQuestion) return
         progress.skipsTapping = true
-        if (mode != LESSON && mode != CHALLENGE) return goHome()
+        if (mode !in MIXED_MODES) return goHome()
         steps = steps.mapIndexed { i, step ->
             if (i >= index && step is Ask && step.exercise == Exercise.TAP) step.copy(exercise = Exercise.ON_BEAT, forced = null) else step
         }
@@ -445,7 +489,7 @@ class AppViewModel(
         val feedback = question.check(asking.selection!!)
         singing?.cancel()
         player.stop()
-        progress.markIntroduced(question.exercise)
+        if (mode != TEST) progress.markIntroduced(question.exercise)
         if (feedback.correct) {
             right++
             if (question is NumberQuestion) {
@@ -454,10 +498,11 @@ class AppViewModel(
             }
         } else {
             if (question is NumberQuestion) confusions += setOf(question.answer, asking.selection as Degree)
+            mistakes += question.exercise
             // La sfida è di cinque domande diverse: gli errori tornano nelle lezioni.
-            if (mode != CHALLENGE) steps = LessonPlan.requeue(steps, index, question.exercise, question.answer)
+            if (mode != CHALLENGE && mode != TEST) steps = LessonPlan.requeue(steps, index, question.exercise, question.answer)
         }
-        if (!asking.aidVisible && fixedLevel == null) {
+        if (!asking.aidVisible && fixedLevel == null && mode != TEST) {
             progress.record(question.exercise, feedback.correct)?.let { changes += question.exercise to it }
         }
         update(asking.copy(feedback = feedback))
@@ -470,6 +515,37 @@ class AppViewModel(
 
     fun listenMine() = asking?.feedback?.mine?.let { player.play(Clip.MINE to it) }
     fun listenRight() = asking?.feedback?.right?.let { player.play(Clip.RIGHT to it) }
+
+    /** Superato un livello si salta subito, poi si prova il successivo. */
+    private fun finishTest() {
+        val stage = testing!!
+        progress.markToday()
+        val passed = right >= LessonPlan.TEST_PASS
+        if (passed) {
+            val exercises = plan().test(stage).filterIsInstance<Ask>().map { it.exercise }.distinct()
+            // Prima si ripassa ciò che è andato peggio.
+            progress.acquireFromTest(exercises.sortedByDescending { exercise -> mistakes.count { it == exercise } })
+            skipped = skipped + stage
+            plan().testStage?.takeIf { it > stage }?.let { return startTest(it) }
+        }
+        val notes = buildList {
+            if (mistakes.isNotEmpty()) add("Da allenare: " + mistakes.distinct().joinToString(", ") { "«${it.title}»" })
+            if (skipped.isNotEmpty()) add("Ciò che hai saltato torna nei ripassi, a partire da domani")
+            if (plan().testStage == null) add("I livelli dopo il ${Exercise.stages.size} non ci sono ancora: per ora le lezioni sono di ripasso")
+        }
+        screen = EndScreen(
+            title = when (skipped.size) {
+                0 -> if (stage == 1) "Si parte dal livello 1" else "Si continua dal livello $stage"
+                1 -> "Livello ${skipped.single()} superato"
+                else -> "Livelli ${skipped.joinToString(" e ")} superati"
+            },
+            right = right,
+            total = right + mistakes.size,
+            comparison = if (passed) null else "Per saltare il livello $stage ne servono ${LessonPlan.TEST_PASS} su ${LessonPlan.TEST_QUESTIONS}",
+            notes = notes,
+            streak = progress.streak(),
+        )
+    }
 
     private fun finish() {
         progress.markToday()
@@ -516,6 +592,10 @@ class AppViewModel(
     companion object {
         private const val LESSON = "lezione"
         private const val CHALLENGE = "sfida"
+        private const val TEST = "test"
+
+        /** Più esercizi insieme, scelti dal piano e non dall'utente. */
+        private val MIXED_MODES = setOf(LESSON, CHALLENGE, TEST)
 
         /** Misure del microfono, circa 43 al secondo: una nota giusta si accetta prima di una sbagliata. */
         private const val HELD_RIGHT = 26

@@ -127,6 +127,10 @@ class AppTest {
 
     private fun lesson(prefix: String) {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
+        if (progress.isNew()) {
+            shot("${prefix}_00_benvenuto")
+            compose.onNodeWithText("Parto da zero").performClick()
+        }
         shot("${prefix}_00_casa")
         compose.onNodeWithText("Lezione di oggi, 5 minuti").performClick()
         var i = 0
@@ -221,6 +225,7 @@ class AppTest {
 
     @Test fun sfidaUnaVoltaAlGiorno() {
         compose.setContent { ReciaTheme { ReciaApp(model) } }
+        model.startFromZero()
         compose.onNodeWithText("Sfida").performClick()
         compose.onNodeWithText("Prima fai una lezione").assertExists()
         Exercise.path.take(4).forEach(progress::markIntroduced)
@@ -433,6 +438,94 @@ class AppTest {
         // Un secondo giorno saltato nella stessa settimana interrompe la serie.
         day = day.plusDays(2); progress.markToday()
         assertEquals(2, progress.streak())
+    }
+
+    /** Risponde a un livello del test, sbagliando le prime [mistakes] domande. */
+    private fun testStage(stage: Int, mistakes: Int) {
+        val asked = mutableListOf<Exercise>()
+        while ((model.screen as? LessonScreen)?.phase == "Test, livello $stage") {
+            val asking = asking()
+            asked += asking.question.exercise
+            assertFalse(asking.aidAvailable || asking.aidVisible)
+            answer(if (asked.size <= mistakes) wrong(asking) else right(asking))
+            model.next()
+        }
+        assertEquals(if (mistakes > 2) 3 else 12, asked.size)
+        if (mistakes <= 2) assertEquals(Exercise.path.filter { it.stage == stage }.toSet(), asked.toSet())
+        assertTrue(asked.count { it == Exercise.TAP } <= 1)
+    }
+
+    @Test fun testInizialeSuperato() {
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        compose.onNodeWithText("So già qualcosa: faccio il test").performClick()
+        shot("test_1")
+        testStage(1, mistakes = 2)
+        // Il primo livello vale subito, anche se poi si esce.
+        val skills = progress.skills().filter { it.exercise.stage == 1 }
+        assertTrue(skills.all { it.acquired && it.fromTest && it.level == it.exercise.required })
+        assertEquals(listOf(1L, 1L, 2L, 2L, 3L, 3L, 4L), skills.map { it.due!!.toEpochDay() - day.toEpochDay() }.sorted())
+        assertEquals("Livello 1 superato! Ora il livello 2", (model.screen as LessonScreen).phase)
+        shot("test_2_ascolto")
+        compose.onNodeWithText("Continua").performClick()
+        testStage(2, mistakes = 0)
+        assertEquals("Livelli 1 e 2 superati", (model.screen as EndScreen).title)
+        shot("test_fine_superato")
+        assertEquals(1, progress.streak())
+        compose.onNodeWithText("Fine").performClick()
+        shot("test_percorso_superato")
+        assertNull((model.screen as HomeScreen).testStage)
+        model.show(Tab.PROGRESS)
+        shot("test_progressi")
+        // Il giorno dopo la lezione ripassa ciò che si è saltato.
+        day = day.plusDays(1)
+        assertEquals(12, LessonPlan(progress.skills(), day).lesson().count { it is Ask })
+        // Chi era passato per fortuna torna indietro.
+        repeat(5) { progress.record(Exercise.SAME, false) }
+        assertFalse(progress.skill(Exercise.SAME).acquired)
+        assertEquals(3, progress.level(Exercise.SAME))
+    }
+
+    /** Chi usa già l'app fa il test dal Percorso, e un test andato male non tocca i progressi. */
+    @Test fun testDalPercorso() {
+        progress.setLevel(Exercise.SAME, 4)
+        repeat(20) { progress.record(Exercise.SAME, true) }
+        day = day.plusDays(1); progress.record(Exercise.SAME, true)
+        progress.setLevel(Exercise.DIRECTION, 2); progress.record(Exercise.DIRECTION, false)
+        val before = progress.skills()
+        model.show(Tab.PATH)
+        compose.setContent { ReciaTheme { ReciaApp(model) } }
+        shot("test_percorso_prima")
+        compose.onNodeWithText("Sai già queste cose?").performScrollTo().performClick()
+        testStage(1, mistakes = 3)
+        val end = model.screen as EndScreen
+        assertEquals("Si parte dal livello 1", end.title)
+        assertEquals(0 to 3, end.right to end.total)
+        shot("test_fine_non_superato")
+        assertEquals(before, progress.skills())
+        model.goHome()
+        // Superando solo il livello 1, ciò che era già acquisito resta com'era.
+        model.startTest()
+        testStage(1, mistakes = 0)
+        model.next()
+        testStage(2, mistakes = 3)
+        assertEquals("Livello 1 superato", (model.screen as EndScreen).title)
+        shot("test_fine_a_meta")
+        assertEquals(before.first(), progress.skill(Exercise.SAME))
+        assertTrue(progress.skills().none { it.exercise.stage == 2 && it.introduced })
+        model.goHome()
+        assertEquals(2, (model.screen as HomeScreen).testStage)
+        assertEquals(Exercise.RESOLVED, (model.screen as HomeScreen).focus)
+        shot("test_percorso_a_meta")
+    }
+
+    @Test fun testSenzaBattereIlTempo() {
+        model.startTest()
+        while (asking().question !is TapQuestion) { answer(right(asking())); model.next() }
+        model.skipTapping()
+        assertEquals(Exercise.ON_BEAT, asking().question.exercise)
+        while ((model.screen as LessonScreen).content is Asking) { answer(right(asking())); model.next() }
+        assertFalse(progress.skill(Exercise.TAP).acquired)
+        assertEquals("Livello 1 superato! Ora il livello 2", (model.screen as LessonScreen).phase)
     }
 
     /** Chi impara con costanza arriva in fondo, e ogni lezione resta varia e di 12 domande. */
