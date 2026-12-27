@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Recia</string>
+    <color name="sfondo">#F2F5FC</color>
+    <color name="blu">#2F4FDB</color>
+    <style name="Theme.Recia" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sfondo</item>
+    </style>
+</resources>

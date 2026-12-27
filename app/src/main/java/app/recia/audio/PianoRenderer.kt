@@ -1,0 +1,54 @@
+package app.recia.audio
+
+import app.recia.music.Score
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+const val SAMPLE_RATE = 44_100
+
+/** Trasforma una [Score] in audio, usando le registrazioni di pianoforte più vicine a ogni nota. */
+class PianoRenderer(private val samples: Map<Int, ShortArray>) {
+
+    fun render(score: Score): ShortArray {
+        val total = ((score.duration + RELEASE + 0.05) * SAMPLE_RATE).roundToInt()
+        val mix = FloatArray(total)
+        for (event in score.events) {
+            val base = samples.keys.minBy { abs(it - event.midi) }
+            val sample = samples.getValue(base)
+            val ratio = 2.0.pow((event.midi - base) / 12.0)
+            val start = (event.start * SAMPLE_RATE).roundToInt()
+            val hold = (event.duration * SAMPLE_RATE).roundToInt()
+            val release = (RELEASE * SAMPLE_RATE).roundToInt()
+            val length = min(hold + release, min(total - start, ((sample.size - 2) / ratio).toInt()))
+            for (i in 0 until length) {
+                val position = i * ratio
+                val index = position.toInt()
+                val fraction = (position - index).toFloat()
+                val value = sample[index] + (sample[index + 1] - sample[index]) * fraction
+                val envelope = if (i < hold) 1f else 1f - (i - hold).toFloat() / release
+                mix[start + i] += value * envelope * event.gain * VOLUME
+            }
+        }
+        return ShortArray(total) { mix[it].coerceIn(-32767f, 32767f).toInt().toShort() }
+    }
+
+    companion object {
+        private const val RELEASE = 0.12
+        private const val VOLUME = 1.6f
+        val SAMPLE_NOTES = 42..81 step 3
+
+        fun load(open: (String) -> InputStream) = PianoRenderer(
+            SAMPLE_NOTES.associateWith { midi ->
+                val bytes = open("piano/$midi.pcm").use { it.readBytes() }
+                ShortArray(bytes.size / 2).also {
+                    ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it)
+                }
+            },
+        )
+    }
+}
