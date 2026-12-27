@@ -23,6 +23,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val rhythmPositions = Bag { listOf(0, 1, 2) }
     private val optionBags = Exercise.entries.associateWith { exercise -> Bag { Option.of(exercise).orEmpty() } }
     private val degreeBags = mutableMapOf<List<Degree>, Bag<Degree>>()
+    private val changedBags = mutableMapOf<Int, Bag<Int>>()
     private var tonic: Int? = null
     private var questionsInKey = 0
     private var lastSequence: List<Degree>? = null
@@ -53,6 +54,11 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.DEGREE_MELODY -> degreeMelody(level, sequence?.filterIsInstance<Degree>())
             Exercise.COMPOSE -> ComposeQuestion(bar(level), nextRhythm(MIXED_RHYTHMS, sequence?.filterIsInstance<Figure>()))
             Exercise.TAP_RHYTHM -> tapRhythm(level, sequence?.filterIsInstance<Figure>())
+            Exercise.PULL -> pull(level, option())
+            Exercise.SCALE_DEGREES -> scaleDegrees(level, forced as? Degree)
+            Exercise.CHANGED -> changed(level, forced as? Int)
+            Exercise.MISSING -> missing(level, forced as? Degree)
+            Exercise.SCALE_MELODY -> scaleMelody(level, sequence?.filterIsInstance<Degree>())
         }
     }
 
@@ -172,9 +178,61 @@ class QuestionFactory(private val random: Random = Random.Default) {
         number(Exercise.DEGREES, degreeChoices(level), nextTonic(level), twoOctaves = level >= 4, answer)
 
     private fun number(exercise: Exercise, choices: List<Degree>, tonic: Int, twoOctaves: Boolean, answer: Degree?): NumberQuestion {
-        val degree = answer?.takeIf { it in choices } ?: degreeBags.getOrPut(choices) { Bag { choices } }.next()
-        val fitsAbove = tonic + 12 + degree.semitones in RANGE
-        return NumberQuestion(tonic, degree, twoOctaves && fitsAbove && random.nextBoolean(), choices, exercise)
+        val degree = nextDegree(choices, answer)
+        // Il 6 e il 7 si spostano anche in basso, dove stanno appena sotto casa.
+        val octaves = listOf(1, -1).filter { tonic + 12 * it + degree.semitones in RANGE && (it > 0 || degree.homeStep == 7) }
+        val octave = if (twoOctaves && octaves.isNotEmpty() && random.nextBoolean()) octaves.random(random) else 0
+        return NumberQuestion(tonic, degree, octave, choices, exercise)
+    }
+
+    private fun nextDegree(choices: List<Degree>, answer: Degree?) =
+        answer?.takeIf { it in choices } ?: degreeBags.getOrPut(choices) { Bag { choices } }.next()
+
+    private fun scaleDegrees(level: Int, answer: Degree?) =
+        number(Exercise.SCALE_DEGREES, scaleChoices(level), nextTonic(level), twoOctaves = level >= 4, answer)
+
+    /** Il 7 sale, l'altro grado scende. Le due note si avvicinano di gradino in gradino. */
+    private fun pull(level: Int, answer: Option): PullQuestion {
+        val tonic = nextTonic(level)
+        val steps = if (answer == Option.UP) listOf(6, -1) else listOf(listOf(3), listOf(1), listOf(5, -2))[level - 1]
+        return PullQuestion(tonic, steps.filter { tonic + scale(it) in RANGE }.random(random))
+    }
+
+    /** Gradini della scala che si possono cantare in fila: nessuna nota ripetuta, nessun salto oltre la quinta. */
+    private fun singable(steps: List<Int>) = steps.zipWithNext().map { (a, b) -> abs(a - b) }.let { distances ->
+        distances.all { it in 1..4 } && distances.count { it > 2 } <= 2
+    }
+
+    private fun changed(level: Int, answer: Int?): ChangedQuestion {
+        val length = level + 2
+        val position = answer?.takeIf { it < length } ?: changedBags.getOrPut(length) { Bag { (0 until length).toList() } }.next()
+        while (true) {
+            val first = List(length) { (0..7).random(random) }
+            val second = first.toMutableList().also { it[position] = (0..7).random(random) }
+            if (abs(first[position] - second[position]) in 2..4 && singable(first) && singable(second)) {
+                return ChangedQuestion(nextTonic(level), first, second)
+            }
+        }
+    }
+
+    /** Prima la scala intera, poi sei gradini che cominciano da un punto qualsiasi: contare non basta più. */
+    private fun missing(level: Int, answer: Degree?): MissingQuestion {
+        val degree = nextDegree(Degree.entries - Degree.ONE, answer)
+        val low = if (level < 3) 0 else (0..2).filter { degree.step in it + 1..it + 4 }.random(random)
+        val steps = (low..if (level < 3) 7 else low + 5).toList()
+        val down = level == 2 || level == 3 && random.nextBoolean()
+        return MissingQuestion(nextTonic(level), if (down) steps.reversed() else steps, degree)
+    }
+
+    /** Una melodia su tutta la scala. Con tre note c'è sempre il 6 o il 7, che sono la novità. */
+    private fun scaleMelody(level: Int, answer: List<Degree>?): RebuildQuestion {
+        val length = level + 2
+        fun fits(notes: List<Degree>) = notes.size == length && singable(notes.map { it.step }) &&
+            (level > 1 || Degree.SIX in notes || Degree.SEVEN in notes)
+        var notes = answer?.takeIf(::fits)
+        while (notes == null) notes = List(length) { Degree.entries.random(random) }.takeIf { fits(it) && it != lastSequence }
+        lastSequence = notes
+        return RebuildQuestion(nextTonic(level), notes, Degree.entries, Exercise.SCALE_MELODY)
     }
 
     private fun step(level: Int, answer: Option): StepQuestion {
@@ -197,10 +255,10 @@ class QuestionFactory(private val random: Random = Random.Default) {
         }
         var notes = answer?.takeIf(::fits)
         while (notes == null) {
-            notes = List(if (level == 3) 4 else 3) { Degree.entries.random(random) }.takeIf { fits(it) && it != lastSequence }
+            notes = List(if (level == 3) 4 else 3) { Degree.FIRST_FIVE.random(random) }.takeIf { fits(it) && it != lastSequence }
         }
         lastSequence = notes
-        return RebuildQuestion(nextTonic(level), notes, Degree.entries, Exercise.DEGREE_MELODY)
+        return RebuildQuestion(nextTonic(level), notes, Degree.FIRST_FIVE, Exercise.DEGREE_MELODY)
     }
 
     /** Il clic sparisce al secondo gradino; al terzo il ritmo è dentro una melodia. */
@@ -292,6 +350,13 @@ class QuestionFactory(private val random: Random = Random.Default) {
         fun degreeChoices(level: Int): List<Degree> = when (level) {
             1 -> listOf(Degree.ONE, Degree.TWO, Degree.THREE)
             2 -> listOf(Degree.THREE, Degree.FOUR, Degree.FIVE)
+            else -> Degree.FIRST_FIVE
+        }
+
+        /** Prima si aggiunge il 6, poi il 7, poi si mescolano tutti. */
+        fun scaleChoices(level: Int): List<Degree> = when (level) {
+            1 -> listOf(Degree.FOUR, Degree.FIVE, Degree.SIX)
+            2 -> listOf(Degree.FIVE, Degree.SIX, Degree.SEVEN)
             else -> Degree.entries
         }
     }

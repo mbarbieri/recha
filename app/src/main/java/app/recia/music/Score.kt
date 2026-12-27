@@ -76,5 +76,5 @@ fun walk(tonic: Int, from: Int, to: Int): Score {
     })
 }
 
-/** Dal grado indicato si scende la scala fino a casa. */
-fun walkHome(tonic: Int, from: Degree): Score = walk(tonic, from.step, 0)
+/** Dal grado indicato si segue la scala fino alla casa più vicina. */
+fun walkHome(tonic: Int, from: Degree): Score = walk(tonic, from.step, from.homeStep)

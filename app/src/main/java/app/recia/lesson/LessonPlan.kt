@@ -62,11 +62,11 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
 
     /**
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
-     * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5».
+     * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7».
      */
     private fun novelty(exercise: Exercise): List<Step> {
         val level = skills.first { it.exercise == exercise }.level
-        if (level > 1 && !(level == 2 && (exercise == Exercise.NUMBER || exercise == Exercise.DEGREES))) return List(3) { Ask(TODAY, exercise) }
+        if (level > 1 && !(level == 2 && exercise in NEW_DEGREE_AT_TWO)) return List(3) { Ask(TODAY, exercise) }
         return listOf(GuidedListening(exercise)) + List(3) { Ask("Novità", exercise, aidVisible = hasAid(exercise)) }
     }
 
@@ -131,7 +131,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         val tapping = exercises.filter { it == Exercise.TAP }
         val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
         val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size)))
-        val degrees = when (stage) { 1 -> null; 2 -> Exercise.NUMBER; else -> Exercise.DEGREES }
+        val degrees = when (stage) { 1 -> null; 2 -> Exercise.NUMBER; 3 -> Exercise.DEGREES; else -> Exercise.SCALE_DEGREES }
         return listOfNotNull(degrees?.let(::GuidedListening)) + questions
     }
 
@@ -146,7 +146,10 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         const val MIXED = "Domande miste"
         const val CHALLENGE = "Sfida del giorno"
 
-        fun hasAid(exercise: Exercise) = exercise !in setOf(Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY)
+        /** Al secondo gradino presentano un grado mai sentito. */
+        private val NEW_DEGREE_AT_TWO = setOf(Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES)
+
+        fun hasAid(exercise: Exercise) = exercise !in setOf(Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY)
 
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */
         fun practice(exercise: Exercise, level: Int, introduced: Boolean): List<Step> {

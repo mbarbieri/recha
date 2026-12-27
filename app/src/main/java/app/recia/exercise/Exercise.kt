@@ -21,7 +21,7 @@ import kotlin.math.abs
  * Gli esercizi nell'ordine del percorso, con i nomi dei loro gradini di difficoltà.
  * I progressi sono salvati con il nome della costante: non va cambiato.
  *
- * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi.
+ * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
@@ -51,6 +51,11 @@ enum class Exercise(
     DEGREE_MELODY(3, "Scrivi la melodia", listOf("Tre note vicine", "Tre note con un salto", "Quattro note")),
     COMPOSE(3, "Componi il ritmo", listOf("Con il clic", "Senza clic", "Dentro una melodia")),
     TAP_RHYTHM(3, "Batti il ritmo", listOf("Una coppia di crome", "Due o tre coppie", "Dentro una melodia")),
+    PULL(4, "Dove vuole andare?", listOf("7 o 4", "7 o 2", "7 o 6")),
+    SCALE_DEGREES(4, "Da 1 a 7", listOf("4, 5 o 6", "5, 6 o 7", "Da 1 a 7", "In due ottave")),
+    CHANGED(4, "Quale nota cambia?", listOf("Tre note", "Quattro note", "Cinque note")),
+    MISSING(4, "Quale nota manca?", listOf("La scala sale", "La scala scende", "Solo un pezzo di scala")),
+    SCALE_MELODY(4, "Ricostruisci la melodia", listOf("Tre note", "Quattro note", "Cinque note")),
     ;
 
     /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
@@ -75,6 +80,11 @@ enum class Exercise(
             DEGREE_MELODY -> DEGREES
             COMPOSE -> RHYTHM
             TAP_RHYTHM -> COMPOSE
+            PULL -> SCALE_DEGREES
+            SCALE_DEGREES -> MISSING
+            CHANGED -> SCALE_MELODY
+            MISSING -> SCALE_DEGREES
+            SCALE_MELODY -> CHANGED
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -83,7 +93,7 @@ enum class Exercise(
     companion object {
         /** Gli esercizi che entrano in lezioni, ripassi e sfide. */
         val path = entries.filter { !it.optional }
-        val stages = listOf("Suoni", "Casa", "Primi gradi")
+        val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore")
     }
 }
 
@@ -117,6 +127,7 @@ enum class Option(val label: String) {
             Exercise.RESOLVED -> listOf(RESOLVED, SUSPENDED)
             Exercise.HOME_OR_NOT -> listOf(HOME, NOT_HOME)
             Exercise.STEP -> listOf(STEP, LEAP)
+            Exercise.PULL -> listOf(UP, DOWN)
             else -> null
         }
     }
@@ -247,16 +258,17 @@ data class HomeOrNotQuestion(val tonic: Int, val step: Int) : OptionQuestion {
     override val aidedSound get() = inKey.then(walkHome, 0.5)
 }
 
+/** [octave] sposta la nota di un’ottava sopra (1) o sotto (-1). */
 data class NumberQuestion(
     val tonic: Int,
     override val answer: Degree,
-    val upperOctave: Boolean,
+    val octave: Int,
     val choices: List<Degree>,
     override val exercise: Exercise = Exercise.NUMBER,
 ) : Question {
 
-    /** La casa più vicina sotto la nota suonata. */
-    val home get() = if (upperOctave) tonic + 12 else tonic
+    /** La casa da cui comincia l’ottava della nota suonata. */
+    val home get() = tonic + 12 * octave
     override val sound
         get() = cadence(tonic).then(melody(listOf(home + answer.semitones), 1.0, listOf(null)), PAUSE_AFTER_CADENCE)
 }
@@ -309,6 +321,39 @@ data class ComposeQuestion(val bar: Bar, override val answer: Rhythm) : TileQues
 data class TapRhythmQuestion(val bar: Bar, override val answer: Rhythm) : Question {
     override val exercise get() = Exercise.TAP_RHYTHM
     override val sound get() = bar.question(answer)
+}
+
+/** Una nota instabile: il 7 sale a casa, il 2, il 4 e il 6 scendono al gradino sotto. [step] può essere sotto casa. */
+data class PullQuestion(val tonic: Int, val step: Int) : OptionQuestion {
+    override val exercise get() = Exercise.PULL
+    override val answer get() = if (degree == Degree.SEVEN) Option.UP else Option.DOWN
+    val degree get() = Degree.at(step)
+    val goal get() = if (answer == Option.UP) step + 1 else step - 1
+    val note get() = melody(listOf(tonic + scale(step)), 1.0, listOf(null))
+    val resolution get() = melody(listOf(step, goal).map { tonic + scale(it) }, 1.0, listOf(null, null))
+    override val sound get() = cadence(tonic).then(note, PAUSE_AFTER_CADENCE)
+    override val aidedSound get() = sound.then(resolution, 0.5)
+}
+
+/** Due melodie uguali tranne una nota, in gradini della scala. [answer] è la posizione della nota che cambia. */
+data class ChangedQuestion(val tonic: Int, val first: List<Int>, val second: List<Int>) : Question {
+    override val exercise get() = Exercise.CHANGED
+    override val answer get() = first.indices.first { first[it] != second[it] }
+    val notes get() = (first + second).map { tonic + scale(it) }
+
+    /** Il cue della seconda melodia continua dopo quello della prima. */
+    fun play(version: Int) = (version * first.size).let { from ->
+        melody(notes.subList(from, from + first.size), 0.6, first.indices.map { from + it })
+    }
+    override val sound get() = cadence(tonic).then(play(0), PAUSE_AFTER_CADENCE).then(play(1), 0.9)
+}
+
+/** Una scala a cui manca un grado. [steps] sono tutti i gradini, nell'ordine in cui si percorrono. */
+data class MissingQuestion(val tonic: Int, val steps: List<Int>, override val answer: Degree) : Question {
+    override val exercise get() = Exercise.MISSING
+    val choices get() = Degree.entries - Degree.ONE
+    fun without(degree: Degree) = (steps - degree.step).let { left -> melody(left.map { tonic + scale(it) }, 0.5, left) }
+    override val sound get() = cadence(tonic).then(without(answer), PAUSE_AFTER_CADENCE)
 }
 
 /** I tocchi come clic, per riascoltarsi. */

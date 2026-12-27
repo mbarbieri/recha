@@ -46,6 +46,9 @@ fun Question.check(given: Any): Feedback = when (this) {
     is RhythmQuestion -> checkRhythm((given as List<*>).filterIsInstance<Figure>())
     is ComposeQuestion -> checkCompose((given as List<*>).filterIsInstance<Figure>())
     is TapRhythmQuestion -> checkTapRhythm((given as List<*>).filterIsInstance<Long>())
+    is PullQuestion -> checkPull(given)
+    is ChangedQuestion -> checkChanged(given as Int)
+    is MissingQuestion -> checkMissing(given as Degree)
 }
 
 private const val RIGHT = "Giusto!"
@@ -231,12 +234,29 @@ private fun ShapeQuestion.checkShape(given: Shape): Feedback {
     return Feedback(false, "Era «${answer.label.lowercase()}»", text, melody(notesFor(given)), melody(notes))
 }
 
-private fun stepsHome(degree: Degree) = when (degree) {
-    Degree.ONE -> "non serve nessun passo"
-    Degree.TWO -> "basta un passo per arrivare a casa"
-    Degree.THREE -> "bastano due passi per arrivare a casa"
-    Degree.FOUR -> "servono tre passi per arrivare a casa"
-    Degree.FIVE -> "servono quattro passi per arrivare a casa"
+private val COUNT = listOf("nessun", "un", "due", "tre", "quattro")
+
+/** Quanti passi separano un grado dalla casa più vicina: dal 6 e dal 7 si sale. */
+private val Degree.stepsHome get() = abs(homeStep - step)
+
+private fun stepsHome(degree: Degree): String {
+    val up = if (degree.homeStep == 7) " in su" else ""
+    return when (val steps = degree.stepsHome) {
+        0 -> "non serve nessun passo"
+        1 -> "basta un passo$up per arrivare a casa"
+        2 -> "bastano due passi$up per arrivare a casa"
+        else -> "servono ${COUNT[steps]} passi per arrivare a casa"
+    }
+}
+
+/** Confronta due gradi diversi da casa: «Dal 3 bastano due passi per arrivare a casa, dal 5 ne servono quattro.» */
+private fun compareSteps(low: Degree, high: Degree): String {
+    val steps = high.stepsHome
+    // Se uno scende e l'altro sale, la direzione va detta per entrambi.
+    val opposite = low.homeStep != high.homeStep
+    val first = stepsHome(low).let { if (opposite) it.replace(" per arrivare", " in giù per arrivare") else it }
+    val verb = if (steps == 1) "ne basta uno" else if (opposite) "ne bastano due" else "ne servono ${COUNT[steps]}"
+    return "${names.from(low).cap()} $first, ${names.from(high)} $verb${if (opposite) " in su" else ""}."
 }
 
 private fun NumberQuestion.checkNumber(given: Degree): Feedback {
@@ -247,6 +267,8 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
             Degree.THREE -> "Due passi sopra casa."
             Degree.FOUR -> "Tre passi sopra casa."
             Degree.FIVE -> "Quattro passi sopra casa."
+            Degree.SIX -> "Salendo di due passi sei a casa."
+            Degree.SEVEN -> "Salendo di un passo sei a casa."
         }
         return Feedback(true, "Giusto, è ${names.withArticle(answer)}!", text)
     }
@@ -254,16 +276,19 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
     val text = when {
         Degree.ONE !in pair -> {
             val (low, high) = pair.sorted()
-            "${names.from(low).cap()} ${stepsHome(low)}, ${names.from(high)} ne servono ${if (high.step == 2) "due" else if (high.step == 3) "tre" else "quattro"}."
+            compareSteps(low, high)
         }
         answer == Degree.ONE ->
             "Questa nota era già casa: non doveva più muoversi. ${names.from(given).cap()} ${stepsHome(given)}."
         else ->
             "Non era ancora casa. ${names.from(answer).cap()} ${stepsHome(answer)}."
     }
+    // Il 6 e il 7 si confrontano nell'ottava più vicina alla nota sentita, che può essere sotto casa.
+    val homes = if (given.homeStep == 7) listOf(home - 12, home) else listOf(home)
+    val givenHome = homes.minBy { abs(it + given.semitones - home - answer.semitones) }
     return Feedback(
         false, "Era ${names.withArticle(answer)}", text,
-        mine = walkHome(home, given), right = walkHome(home, answer),
+        mine = walkHome(givenHome, given), right = walkHome(home, answer),
     )
 }
 
@@ -358,6 +383,35 @@ private fun TapRhythmQuestion.checkTapRhythm(taps: List<Long>): Feedback {
     return Feedback(
         false, "Non ancora", "$text $fast ${answer.pairs()}.",
         tapsScore(taps), bar.play(answer), "I tuoi tocchi", "Con il clic",
+    )
+}
+
+private fun PullQuestion.checkPull(given: Any): Feedback {
+    val goalName = if (goal % 7 == 0) "a casa" else "verso ${names.withArticle(Degree.at(goal))}"
+    val text = "Era ${names.withArticle(degree)}, che tende a ${if (answer == Option.UP) "salire" else "scendere"} $goalName."
+    if (given == answer) return Feedback(true, RIGHT, text)
+    return Feedback(
+        false, if (answer == Option.UP) "Voleva salire" else "Voleva scendere", "$text Senti come si ferma.",
+        note, resolution, "La nota", "Dove si ferma",
+    )
+}
+
+private fun ChangedQuestion.checkChanged(given: Int): Feedback {
+    val before = names.withArticle(Degree.at(first[answer]))
+    val after = names.withArticle(Degree.at(second[answer]))
+    val text = "Prima era $before, poi $after."
+    if (given == answer) return Feedback(true, RIGHT, text)
+    val which = if (answer == first.lastIndex) "l’ultima" else "la ${ORDINALS[answer]}"
+    return Feedback(false, "Cambiava $which nota", text, play(0), play(1), "La prima", "La seconda")
+}
+
+private fun MissingQuestion.checkMissing(given: Degree): Feedback {
+    val i = steps.indexOf(answer.step)
+    val text = "Tra ${names.withArticle(Degree.at(steps[i - 1]))} e ${names.withArticle(Degree.at(steps[i + 1]))} c’era un salto."
+    if (given == answer) return Feedback(true, "Giusto, mancava ${names.withArticle(answer)}!", text)
+    return Feedback(
+        false, "Mancava ${names.withArticle(answer)}", "$text Senti dove la scala salta un gradino.",
+        without(given), without(answer), "Senza ${names.withArticle(given)}", "Senza ${names.withArticle(answer)}",
     )
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -78,6 +79,9 @@ object Icons {
     val step = outline("M4 17h7v-5h9", width = 2.8f)
     val leap = outline("M4 19h6", "M14 6h6", "M7 15C7 9 10 6.5 13 9", width = 2.6f)
     val stairs = outline("M4 19.5h4v-5h4v-4.5h4V5h4", width = 2.6f)
+    val scale = outline("M4 20v-3", "M8 20v-6", "M12 20v-9", "M16 20V8", "M20 20V5", width = 2.6f)
+    val gap = outline("M4 20v-3", "M8 20v-6", "M16 20V8", "M20 20V5", "M12 20h.1", width = 2.6f)
+    val upDown = outline("M8 19V5", "M4 9l4-4l4 4", "M16 5v14", "M12 15l4 4l4-4", width = 2.4f)
     val eighths = outline("M4.5 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M14 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M9.1 17.5V6h9.5v11.5")
     val search = outline("M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0", "M15 15l4.5 4.5")
     val question = outline("M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3", "M12 18.5v.1", width = 2.6f)
@@ -158,31 +162,34 @@ fun RowScope.DegreeLabel(degree: Degree, size: Int) {
 }
 
 /**
- * I primi cinque gradini della scala, alti quanto la nota. Si accende quello che sta suonando.
+ * I gradini della scala, alti quanto la nota. Si accende quello che sta suonando.
+ * Sono cinque, oppure otto con la casa in cima quando serve il 6 o il 7.
  * Con [onTap] i gradini colorati si possono ascoltare.
  */
 @Composable
-fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Degree) -> Unit)? = null) {
+fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null) {
+    val whole = degrees.any { it.homeStep == 7 }
+    val last = if (whole) 7 else 4
     Row(
         modifier.fillMaxWidth().height(height),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (whole) 4.dp else 8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        for (step in 0..4) {
-            val degree = degrees.firstOrNull { it.step == step }
-            val shape = RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)
-            val label = degree?.let { "Ascolta ${DegreeNames.current.withArticle(it)}" }
+        for (step in 0..last) {
+            val degree = degrees.firstOrNull { it == Degree.at(step) }
+            val shape = if (whole) RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp) else RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)
+            val label = degree?.let { "Ascolta ${DegreeNames.current.withArticle(it)}" + if (step == 7) " in alto" else "" }
             Row(
                 Modifier
                     .weight(1f)
-                    .height(height * (0.32f + 0.17f * step))
+                    .height(height * (0.32f + 0.68f * step / last))
                     .clip(shape)
                     .background(degree?.color ?: if (active == step) Palette.lineStrong else Palette.line)
                     .border(4.dp, if (active == step) Palette.ink else Color.Transparent, shape)
                     .then(
                         if (degree != null && onTap != null) {
                             Modifier
-                                .clickable(role = Role.Button) { onTap(degree) }
+                                .clickable(role = Role.Button) { onTap(step) }
                                 .semantics { contentDescription = label!! }
                         } else {
                             Modifier
@@ -191,7 +198,13 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
                     .padding(top = 10.dp),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                if (degree != null) {
+                if (degree != null && whole) {
+                    // I gradini sono stretti: la casa sta sotto il numero.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(DegreeNames.current.short(degree), style = display(22.sp), maxLines = 1)
+                        if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = Palette.ink)
+                    }
+                } else if (degree != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                         DegreeLabel(degree, 24)
                     }
@@ -275,6 +288,21 @@ fun RhythmDrawing(rhythm: Rhythm, active: Int?, modifier: Modifier = Modifier, h
                 Modifier.weight(1f).height(height).clip(RoundedCornerShape(14.dp))
                     .background(if (i == active) Palette.yellow else Color.Transparent).padding(vertical = 9.dp),
             ) { FigureDrawing(figure, Modifier.fillMaxSize()) }
+        }
+    }
+}
+
+/** I gradi tra cui scegliere, su due righe quando sono più di cinque. */
+@Composable
+fun DegreeRows(degrees: List<Degree>, spacing: Dp, modifier: Modifier = Modifier, item: @Composable RowScope.(Degree) -> Unit) {
+    val perRow = if (degrees.size > 5) (degrees.size + 1) / 2 else degrees.size
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        degrees.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+                row.forEach { item(it) }
+                // Una riga più corta mantiene la larghezza dei tasti.
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }

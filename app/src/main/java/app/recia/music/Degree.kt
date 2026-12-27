@@ -1,12 +1,21 @@
 package app.recia.music
 
-/** I primi cinque gradi della scala maggiore. [step] conta i passi sopra casa. */
+/** I gradi della scala maggiore. [step] conta i passi sopra casa. */
 enum class Degree(val semitones: Int, val step: Int) {
-    ONE(0, 0), TWO(2, 1), THREE(4, 2), FOUR(5, 3), FIVE(7, 4);
+    ONE(0, 0), TWO(2, 1), THREE(4, 2), FOUR(5, 3), FIVE(7, 4), SIX(9, 5), SEVEN(11, 6);
+
+    /** Il gradino della casa più vicina seguendo la scala: dal 6 e dal 7 si sale. */
+    val homeStep get() = if (step > 4) 7 else 0
 
     companion object {
         /** I gradi stabili, gli unici usati nel livello 2. */
         val TRIAD = listOf(ONE, THREE, FIVE)
+
+        /** I gradi del livello 3. */
+        val FIRST_FIVE = listOf(ONE, TWO, THREE, FOUR, FIVE)
+
+        /** Il grado di un gradino della scala, in qualsiasi ottava. */
+        fun at(step: Int) = entries[Math.floorMod(step, 7)]
     }
 }
 
@@ -37,7 +46,7 @@ class DegreeNames(
             article = Degree.entries.associateWith { if (it == Degree.ONE) "l’1" else "il ${it.step + 1}" },
             from = Degree.entries.associateWith { if (it == Degree.ONE) "dall’1" else "dal ${it.step + 1}" },
         )
-        private val solfege = Degree.entries.zip(listOf("do", "re", "mi", "fa", "sol")).toMap()
+        private val solfege = Degree.entries.zip(listOf("do", "re", "mi", "fa", "sol", "la", "si")).toMap()
         val syllables = DegreeNames(
             short = solfege,
             article = solfege.mapValues { "il ${it.value}" },
