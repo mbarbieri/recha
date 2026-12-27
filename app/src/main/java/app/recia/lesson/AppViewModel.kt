@@ -14,11 +14,14 @@ import app.recia.audio.AndroidPlayer
 import app.recia.audio.Clip
 import app.recia.audio.Microphone
 import app.recia.audio.Player
+import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.Exercise
 import app.recia.exercise.Feedback
 import app.recia.exercise.MelodyQuestion
+import app.recia.exercise.MissingQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
+import app.recia.exercise.PullQuestion
 import app.recia.exercise.Question
 import app.recia.exercise.QuestionFactory
 import app.recia.exercise.Shape
@@ -313,7 +316,19 @@ class AppViewModel(
             // Insieme ai gradi nuovi si sente sempre casa.
             exercise == Exercise.DEGREES ->
                 Guided(factory.nextTonic(1), (listOf(Degree.ONE) + QuestionFactory.degreeChoices(level(exercise))).distinct())
-            exercise == Exercise.DEGREE_MELODY -> Guided(factory.nextTonic(1), Degree.entries)
+            exercise == Exercise.DEGREE_MELODY -> Guided(factory.nextTonic(1), Degree.FIRST_FIVE)
+            exercise == Exercise.SCALE_DEGREES ->
+                Guided(factory.nextTonic(1), (listOf(Degree.ONE) + QuestionFactory.scaleChoices(level(exercise))).distinct())
+            exercise == Exercise.MISSING || exercise == Exercise.SCALE_MELODY -> Guided(factory.nextTonic(1), Degree.entries)
+            // Dopo ogni nota si sente anche dove si ferma.
+            exercise == Exercise.PULL -> Examples(
+                exercise,
+                options!!.map { it.label to (factory.question(exercise, 1, it) as PullQuestion).aidedSound },
+            )
+            exercise == Exercise.CHANGED -> Examples(
+                exercise,
+                listOf("Cambia la prima nota", "Cambia la seconda nota", "Cambia l’ultima nota").mapIndexed { i, name -> example(name, i, 1) },
+            )
             exercise == Exercise.RHYTHM || exercise == Exercise.COMPOSE || exercise == Exercise.TAP_RHYTHM -> {
                 val bar = Bar.random(Random.Default, factory.nextTonic(2), clicked = true, melodic = false)
                 Examples(
@@ -374,16 +389,22 @@ class AppViewModel(
         player.play(Clip.SINGLE to examples.score(i))
     }
 
-    /** Aiuto di «Stessa melodia?»: si riascolta una melodia alla volta. */
+    /** Aiuto di «Stessa melodia?» e «Quale nota cambia?»: si riascolta una melodia alla volta. */
     fun playVersion(version: Int) {
-        val question = asking?.question as? MelodyQuestion ?: return
-        player.play(Clip.SINGLE to question.play(version))
+        val score = when (val question = asking?.question) {
+            is MelodyQuestion -> question.play(version)
+            is ChangedQuestion -> question.play(version)
+            else -> return
+        }
+        player.play(Clip.SINGLE to score)
     }
 
     private fun guidedScore(guided: Guided): Score {
-        val order = guided.degrees + guided.degrees.drop(1).reversed() + Degree.ONE
-        return cadence(guided.tonic)
-            .then(melody(order.map { guided.tonic + it.semitones }, 0.9, order.map { it.step }), 0.4)
+        val steps = guided.degrees.map { it.step }
+        // Il 7 porta alla casa sopra: ci si arriva prima di tornare indietro.
+        val up = if (Degree.SEVEN in guided.degrees) steps + 7 else steps
+        val order = up + up.dropLast(1).reversed().ifEmpty { listOf(0) }
+        return cadence(guided.tonic).then(melody(order.map { guided.tonic + scale(it) }, 0.9, order), 0.4)
     }
 
     /** Cambia tonalità durante l'ascolto guidato, per sentire che i gradi restano gli stessi. */
@@ -393,16 +414,18 @@ class AppViewModel(
         listen()
     }
 
-    fun playDegree(degree: Degree) {
+    /** Un gradino toccato nel disegno della scala. */
+    fun playStep(step: Int) {
         val tonic = when (val content = lesson?.content) {
             is Guided -> content.tonic
             is Asking -> when (val question = content.question) {
                 is NumberQuestion -> question.home
+                is MissingQuestion -> question.tonic
                 else -> return
             }
             else -> return
         }
-        player.play(Clip.SINGLE to melody(listOf(tonic + degree.semitones), cues = listOf(degree.step)))
+        player.play(Clip.SINGLE to melody(listOf(tonic + scale(step)), cues = listOf(step)))
     }
 
     /** Toccare una risposta la conferma subito. */

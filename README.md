@@ -1,6 +1,6 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.5 contiene i livelli 1 (Suoni), 2 (Casa) e 3 (Primi gradi), completi.
+App Android per allenare l'orecchio relativo. La versione 0.6 contiene i livelli 1 (Suoni), 2 (Casa), 3 (Primi gradi) e 4 (Scala maggiore), completi.
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
@@ -16,6 +16,8 @@ Alcuni esercizi:
 - **Ricostruisci.** Cadenza, poi una breve melodia da rimettere in ordine.
 - **Da 1 a 5.** Cadenza, poi una nota: quale dei primi cinque gradi della scala è?
 - **Batti il ritmo.** Una battuta di semiminime e crome da ripetere toccando lo schermo. Conta il rapporto tra i tocchi, non la velocità.
+- **Quale nota manca?** Cadenza, poi una scala che salta un grado: quale?
+- **Ricostruisci la melodia.** Cadenza, poi da tre a cinque note su tutta la scala, da riscrivere con le tessere da 1 a 7.
 
 ## Compilare
 

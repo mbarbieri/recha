@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.recia.audio.Clip
 import app.recia.audio.Playing
 import app.recia.exercise.BeatQuestion
+import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.DirectionQuestion
 import app.recia.exercise.Exercise
@@ -73,9 +74,11 @@ import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.HomeOrNotQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MemoryQuestion
+import app.recia.exercise.MissingQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.OptionQuestion
+import app.recia.exercise.PullQuestion
 import app.recia.exercise.RebuildQuestion
 import app.recia.exercise.ResolvedQuestion
 import app.recia.exercise.RhythmQuestion
@@ -146,6 +149,8 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is RhythmQuestion -> RhythmContent(content, question, playing, model)
                         is ComposeQuestion -> ComposeContent(content, question, playing, model)
                         is TapRhythmQuestion -> TapRhythmContent(content, question, playing, model)
+                        is ChangedQuestion -> ChangedContent(content, question, playing, model)
+                        is MissingQuestion -> MissingContent(content, question, playing, model)
                     }
                 }
                 if (content is Asking && content.aidAvailable && !content.aidVisible && content.feedback == null) {
@@ -202,18 +207,21 @@ private fun Listen(text: String, playing: Playing?, model: AppViewModel) {
 @Composable
 private fun GuidedContent(guided: Guided, playing: Playing?, model: AppViewModel) {
     val list = guided.degrees.map(names::short)
-    Title("Ascolta ${list.dropLast(1).joinToString(", ")} e ${list.last()}", 30)
+    Title(if (guided.degrees == Degree.entries) "Ascolta tutta la scala" else "Ascolta ${list.dropLast(1).joinToString(", ")} e ${list.last()}", 30)
     val one = names.withArticle(Degree.ONE).replaceFirstChar { it.uppercase() }
     fun name(degree: Degree) = names.withArticle(degree)
     val explanation = "$one è casa, la nota di riposo. " + when {
-        guided.degrees == Degree.entries -> "Tra un numero e il successivo c’è sempre un passo."
+        guided.degrees == Degree.entries -> "La scala sale di un passo alla volta e dopo ${name(Degree.SEVEN)} ritrova casa, più in alto."
+        Degree.SEVEN in guided.degrees -> "La novità è ${name(Degree.SEVEN)}: sta appena sotto la casa più alta e tende a salirci."
+        Degree.SIX in guided.degrees -> "La novità è ${name(Degree.SIX)}: sta un passo sopra ${name(Degree.FIVE)} e tende a tornarci."
+        guided.degrees == Degree.FIRST_FIVE -> "Tra un numero e il successivo c’è sempre un passo."
         Degree.FOUR in guided.degrees -> "La novità è ${name(Degree.FOUR)}: sta appena sopra ${name(Degree.THREE)} e tende a scendere lì."
         Degree.TWO in guided.degrees -> "La novità è ${name(Degree.TWO)}: sta un passo sopra casa e tende a tornarci."
         Degree.THREE in guided.degrees -> "${name(Degree.THREE).replaceFirstChar { it.uppercase() }} sta a metà strada tra casa e ${name(Degree.FIVE)}."
         else -> "${name(Degree.FIVE).replaceFirstChar { it.uppercase() }} sta quattro passi più in alto."
     }
     Text("$explanation Tocca i gradini colorati: qui non devi rispondere.", style = body(17.sp, Palette.muted))
-    Stairs(guided.degrees, playing?.cue, 270.dp, Modifier.padding(vertical = 24.dp), model::playDegree)
+    Stairs(guided.degrees, playing?.cue, 270.dp, Modifier.padding(vertical = 24.dp), model::playStep)
     Listen("Riascolta", playing, model)
     SecondaryButton("Sentili in un’altra tonalità", model::changeKey, Modifier.fillMaxWidth().padding(top = 12.dp))
 }
@@ -232,7 +240,11 @@ private val Exercise.explanation
         Exercise.HOME_OR_NOT -> "Gli accordi fanno sentire dov’è casa. L’ultima nota può essere casa, oppure volerci arrivare."
         Exercise.SING -> "Prima ascolta dove si riposa una melodia. Poi sentirai melodie sospese e canterai tu la nota di casa."
         // Hanno il loro ascolto guidato, con i gradini della scala.
-        Exercise.NUMBER, Exercise.REBUILD, Exercise.DEGREES, Exercise.DEGREE_MELODY -> ""
+        Exercise.NUMBER, Exercise.REBUILD, Exercise.DEGREES, Exercise.DEGREE_MELODY,
+        Exercise.SCALE_DEGREES, Exercise.MISSING, Exercise.SCALE_MELODY,
+        -> ""
+        Exercise.PULL -> "Alcune note non sono di riposo e tendono verso quella accanto. Dopo ogni nota senti dove si ferma."
+        Exercise.CHANGED -> "Senti due volte la stessa melodia, ma la seconda volta una nota è diversa. Conta in che punto si trova."
         Exercise.STEP -> "Un passo porta al gradino accanto della scala. Un salto ne scavalca almeno uno."
         Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM ->
             "Quattro clic danno il tempo, poi arrivano le note. Una semiminima dura un battito; due crome si dividono un battito."
@@ -276,6 +288,7 @@ private val Exercise.wording
         Exercise.RESOLVED -> Wording("La melodia è tornata a casa?", "Ascolta la melodia")
         Exercise.HOME_OR_NOT -> Wording("L’ultima nota è casa?", "Tonalità e nota")
         Exercise.STEP -> Wording("Tra le due note c’è un passo o un salto?", "Tonalità e due note")
+        Exercise.PULL -> Wording("L’ultima nota vuole salire o scendere?", "Tonalità e nota")
         else -> Wording(title, "Ascolta")
     }
 
@@ -334,15 +347,12 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
         is MelodyQuestion -> if (answered) {
             NoteDrawing(question.first + question.second, true, playing, split = question.first.size)
         } else {
-            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf("Solo la prima", "Solo la seconda").forEachIndexed { i, text ->
-                    SecondaryButton(text, { model.playVersion(i) }, Modifier.weight(1f), Icons.sound)
-                }
-            }
+            VersionButtons(model)
         }
         is BeatQuestion -> if (!answered) Pulse(playing, 64.dp, Modifier.padding(top = 18.dp))
         is ResolvedQuestion -> if (!answered) AidText("Dopo la melodia senti la nota di casa: è la stessa su cui si era fermata?")
         is StepQuestion -> NoteDrawing(listOf(question.note(question.first), question.note(question.second)), answered, playing)
+        is PullQuestion -> if (!answered) AidText("Dopo la nota senti il passo che la porta a fermarsi: va in su o in giù?")
         is HomeOrNotQuestion -> if (!answered) AidText("Dopo la nota senti la strada fino a casa. Se era già casa, si ripete soltanto.")
     }
 }
@@ -706,24 +716,82 @@ private fun NumberContent(asking: Asking, question: NumberQuestion, playing: Pla
     if (asking.aidVisible || answered) {
         Stairs(
             question.choices, playing?.cue, 190.dp, Modifier.padding(top = 18.dp),
-            onTap = model::playDegree,
+            onTap = model::playStep,
         )
     }
     val many = question.choices.size > 3
-    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (many) 8.dp else 12.dp)) {
-        question.choices.forEach { degree ->
+    DegreeChoices(question.choices, asking, model, if (many) 8.dp else 12.dp)
+}
+
+/** I gradi come risposte: un tocco basta. */
+@Composable
+private fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppViewModel, spacing: Dp) {
+    val many = choices.size > 3
+    DegreeRows(choices, spacing, Modifier.padding(top = 18.dp)) { degree ->
+        val corner = RoundedCornerShape(22.dp)
+        Row(
+            Modifier
+                .weight(1f)
+                .height(if (choices.size > 5) 72.dp else 84.dp)
+                .clip(corner)
+                .background(degree.color)
+                .border(4.dp, optionBorder(degree, asking, degree.color), corner)
+                .selectable(degree == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(degree) },
+            horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { DegreeLabel(degree, if (many) 25 else 34) }
+    }
+}
+
+@Composable
+private fun MissingContent(asking: Asking, question: MissingQuestion, playing: Playing?, model: AppViewModel) {
+    Title("Quale nota manca nella scala?")
+    Listen("Tonalità e scala", playing, model)
+    if (asking.aidVisible || asking.feedback != null) {
+        Stairs(Degree.entries, playing?.cue, 190.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
+    }
+    DegreeChoices(question.choices, asking, model, 8.dp)
+}
+
+@Composable
+private fun ChangedContent(asking: Asking, question: ChangedQuestion, playing: Playing?, model: AppViewModel) {
+    Title("Quale nota cambia?")
+    Listen("Ascolta le due melodie", playing, model)
+    val answered = asking.feedback != null
+    Text(
+        "Una casella per nota, in ordine. Si accendono in entrambe le melodie.",
+        style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
+    )
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        question.first.indices.forEach { i ->
             val corner = RoundedCornerShape(22.dp)
-            Row(
+            val lit = playing?.cue?.let { it % question.first.size == i } == true
+            Box(
                 Modifier
                     .weight(1f)
-                    .height(84.dp)
+                    .height(96.dp)
                     .clip(corner)
-                    .background(degree.color)
-                    .border(4.dp, optionBorder(degree, asking, degree.color), corner)
-                    .selectable(degree == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(degree) },
-                horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { DegreeLabel(degree, if (many) 25 else 34) }
+                    .background(if (lit) Palette.yellow else Color.White)
+                    .border(3.dp, optionBorder(i, asking, if (lit) Palette.yellowDark else Palette.line), corner)
+                    .selectable(i == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(i) }
+                    .semantics { contentDescription = "Nota ${i + 1}" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.note, null, Modifier.size(34.dp), tint = if (lit) Palette.ink else Palette.blue) }
+        }
+    }
+    if (answered) {
+        NoteDrawing(question.notes, true, playing, split = question.first.size)
+    } else if (asking.aidVisible) {
+        VersionButtons(model)
+    }
+}
+
+/** Per riascoltare una melodia alla volta. */
+@Composable
+private fun VersionButtons(model: AppViewModel) {
+    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf("Solo la prima", "Solo la seconda").forEachIndexed { i, text ->
+            SecondaryButton(text, { model.playVersion(i) }, Modifier.weight(1f), Icons.sound)
         }
     }
 }
@@ -759,22 +827,17 @@ private fun RebuildContent(asking: Asking, question: RebuildQuestion, playing: P
         }
     }
     val many = question.choices.size > 3
-    Row(
-        Modifier.fillMaxWidth().padding(top = 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (many) 8.dp else 16.dp, Alignment.CenterHorizontally),
-    ) {
-        question.choices.forEach { degree ->
-            Row(
-                Modifier
-                    .then(if (many) Modifier.weight(1f) else Modifier.width(92.dp))
-                    .height(84.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .raised(degree.color, degree.darkColor, 22.dp, 5.dp)
-                    .clickable(role = Role.Button) { model.addTile(degree) },
-                horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { DegreeLabel(degree, if (many) 25 else 34) }
-        }
+    DegreeRows(question.choices, if (many) 8.dp else 16.dp, Modifier.padding(top = 28.dp)) { degree ->
+        Row(
+            Modifier
+                .then(if (many) Modifier.weight(1f) else Modifier.width(92.dp))
+                .height(if (question.choices.size > 5) 72.dp else 84.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .raised(degree.color, degree.darkColor, 22.dp, 5.dp)
+                .clickable(role = Role.Button) { model.addTile(degree) },
+            horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { DegreeLabel(degree, if (many) 25 else 34) }
     }
     if (asking.feedback == null) {
         Text(

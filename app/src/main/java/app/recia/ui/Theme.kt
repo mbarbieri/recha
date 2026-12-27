@@ -33,6 +33,10 @@ object Palette {
     val lilacDark = Color(0xFF8F6CD0)
     val sky = Color(0xFF86C9F7)
     val skyDark = Color(0xFF4E9BD0)
+    val lime = Color(0xFFCADF6E)
+    val limeDark = Color(0xFF8FA62E)
+    val pink = Color(0xFFF79FCB)
+    val pinkDark = Color(0xFFC75C93)
     val goodBackground = Color(0xFFD5F2E8)
     val good = Color(0xFF0A5748)
     val badBackground = Color(0xFFFFE4D8)
@@ -47,6 +51,8 @@ val Degree.color
         Degree.THREE -> Palette.coral
         Degree.FOUR -> Palette.lilac
         Degree.FIVE -> Palette.sky
+        Degree.SIX -> Palette.lime
+        Degree.SEVEN -> Palette.pink
     }
 val Degree.darkColor
     get() = when (this) {
@@ -55,6 +61,8 @@ val Degree.darkColor
         Degree.THREE -> Palette.coralDark
         Degree.FOUR -> Palette.lilacDark
         Degree.FIVE -> Palette.skyDark
+        Degree.SIX -> Palette.limeDark
+        Degree.SEVEN -> Palette.pinkDark
     }
 
 private val Fredoka = FontFamily(Font(R.font.fredoka_600, FontWeight.SemiBold))

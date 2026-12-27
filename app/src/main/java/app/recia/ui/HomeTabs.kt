@@ -94,6 +94,11 @@ private val Exercise.icon
         Exercise.DEGREE_MELODY -> Icons.notes
         Exercise.COMPOSE -> Icons.tiles
         Exercise.TAP_RHYTHM -> Icons.tap
+        Exercise.PULL -> Icons.upDown
+        Exercise.SCALE_DEGREES -> Icons.scale
+        Exercise.CHANGED -> Icons.notEqual
+        Exercise.MISSING -> Icons.gap
+        Exercise.SCALE_MELODY -> Icons.tiles
     }
 
 @Composable
@@ -128,7 +133,7 @@ private fun StageHeader(number: Int, name: String, streak: Int?) {
         Box(
             Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Palette.yellow),
             contentAlignment = Alignment.Center,
-        ) { Icon(listOf(Icons.sound, Icons.home, Icons.stairs)[number - 1], null, Modifier.size(30.dp), tint = Palette.ink) }
+        ) { Icon(listOf(Icons.sound, Icons.home, Icons.stairs, Icons.scale)[number - 1], null, Modifier.size(30.dp), tint = Palette.ink) }
         Column(Modifier.weight(1f)) {
             Text("Livello $number di 8", style = body(14.sp, Color(0xFFC9D3EA)))
             Text(name, style = display(24.sp, Color.White), modifier = Modifier.semantics { heading() })

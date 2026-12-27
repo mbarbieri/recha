@@ -1,6 +1,7 @@
 package app.recia
 
 import app.recia.exercise.BeatQuestion
+import app.recia.exercise.ChangedQuestion
 import app.recia.exercise.ComposeQuestion
 import app.recia.exercise.DirectionQuestion
 import app.recia.exercise.Exercise
@@ -8,9 +9,11 @@ import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.HomeOrNotQuestion
 import app.recia.exercise.MelodyQuestion
 import app.recia.exercise.MemoryQuestion
+import app.recia.exercise.MissingQuestion
 import app.recia.exercise.NumberQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.OptionQuestion
+import app.recia.exercise.PullQuestion
 import app.recia.exercise.Question
 import app.recia.exercise.QuestionFactory
 import app.recia.exercise.RANGE
@@ -32,6 +35,7 @@ import app.recia.music.Instrument
 import app.recia.music.MIXED_RHYTHMS
 import app.recia.music.Rhythm
 import app.recia.music.onsets
+import app.recia.music.scale
 import app.recia.music.walkHome
 import kotlin.math.abs
 import kotlin.random.Random
@@ -69,9 +73,9 @@ class QuestionTest {
             assertEquals(question.answer.semitones, (note - question.tonic) % 12)
             assertTrue(note in RANGE)
             if (level == 1) assertFalse(question.answer == Degree.THREE)
-            if (level < 3) assertFalse(question.upperOctave)
+            if (level < 3) assertEquals(0, question.octave)
         }
-        assertTrue(List(100) { factory.number(3) }.any { it.upperOctave })
+        assertTrue(List(100) { factory.number(3) }.any { it.octave == 1 })
     }
 
     @Test fun `la tonalita cambia ogni quattro domande, poi sempre`() {
@@ -215,6 +219,8 @@ class QuestionTest {
                 is SingQuestion -> listOf(q.tonic + 0.0, q.tonic + 12.4, q.tonic - 1.0, q.tonic + 4.0)
                 is NumberQuestion -> q.choices
                 is RhythmQuestion -> q.choices
+                is ChangedQuestion -> q.first.indices.toList()
+                is MissingQuestion -> q.choices
                 is ComposeQuestion -> MIXED_RHYTHMS
                 is TapRhythmQuestion -> MIXED_RHYTHMS.map { r -> r.onsets().map { (it * 700).toLong() } }
                 else -> return@repeat
@@ -223,7 +229,7 @@ class QuestionTest {
                 val f = q.check(given)
                 assertEquals(f.correct, f.mine == null && f.right == null)
                 listOfNotNull(f.mine, f.right).forEach { score ->
-                    assertTrue("$q", score.events.isNotEmpty() && score.events.all { it.instrument == Instrument.CLICK || it.gain == 0f || it.midi in 41..85 })
+                    assertTrue("$q", score.events.isNotEmpty() && score.events.all { it.instrument == Instrument.CLICK || it.gain == 0f || it.midi in 41..87 })
                 }
                 seen += "$exercise: ${f.title} | ${f.text}" + if (f.correct) "" else " | ${f.mineLabel} / ${f.rightLabel}"
             }
@@ -243,12 +249,12 @@ class QuestionTest {
             assertEquals(Exercise.DEGREES, q.exercise)
             assertEquals(QuestionFactory.degreeChoices(level), q.choices)
             assertTrue(q.answer in q.choices)
-            if (level < 4) assertFalse(q.upperOctave)
+            if (level < 4) assertEquals(0, q.octave)
             val note = q.sound.events.maxBy { it.start }.midi
             assertEquals(q.answer.semitones, (note - q.tonic) % 12)
             assertTrue(note in RANGE)
         }
-        assertEquals(Degree.entries.toSet(), List(100) { (factory.question(Exercise.DEGREES, 3) as NumberQuestion).answer }.toSet())
+        assertEquals(Degree.FIRST_FIVE.toSet(), List(100) { (factory.question(Exercise.DEGREES, 3) as NumberQuestion).answer }.toSet())
         // Nel livello 2 il 2 e il 4 non compaiono mai.
         for (level in 1..3) repeat(100) {
             assertTrue((factory.question(Exercise.NUMBER, level) as NumberQuestion).choices.all { it in Degree.TRIAD })
@@ -295,7 +301,7 @@ class QuestionTest {
     }
 
     @Test fun `un errore torna con la stessa risposta, se il gradino la prevede ancora`() {
-        for (exercise in listOf(Exercise.DEGREE_MELODY, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM)) for (from in 1..3) for (to in 1..3) repeat(20) {
+        for (exercise in listOf(Exercise.DEGREE_MELODY, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM, Exercise.CHANGED, Exercise.MISSING, Exercise.SCALE_MELODY)) for (from in 1..3) for (to in 1..3) repeat(20) {
             val answer = factory.question(exercise, from).answer
             val again = factory.question(exercise, to, answer).answer
             if (from == to) assertEquals(answer, again)
@@ -328,8 +334,79 @@ class QuestionTest {
     }
 
     @Test fun `una risposta in ottava alta torna alla casa piu vicina`() {
-        val question = NumberQuestion(55, Degree.FIVE, true, Degree.entries)
+        val question = NumberQuestion(55, Degree.FIVE, 1, Degree.FIRST_FIVE)
         assertEquals(74, question.sound.events.last().midi)
         assertEquals(67, question.check(Degree.ONE).right!!.events.last().midi)
+    }
+
+    @Test fun `il 6 e il 7 arrivano uno alla volta e non prima del livello 4`() {
+        each(700, Exercise.SCALE_DEGREES) { level, q ->
+            q as NumberQuestion
+            assertEquals(QuestionFactory.scaleChoices(level), q.choices)
+            if (level < 4) assertEquals(0, q.octave)
+            val note = q.sound.events.maxBy { it.start }.midi
+            assertEquals(q.answer.semitones, (note - q.tonic).mod(12))
+            assertTrue(note in RANGE)
+        }
+        val octaves = List(700) { factory.question(Exercise.SCALE_DEGREES, 4) as NumberQuestion }
+        for (degree in listOf(Degree.SIX, Degree.SEVEN)) assertTrue(octaves.any { it.answer == degree && it.octave == -1 })
+        for (exercise in listOf(Exercise.DEGREES, Exercise.DEGREE_MELODY)) for (level in 1..3) repeat(100) {
+            val q = factory.question(exercise, level)
+            val choices = (q as? NumberQuestion)?.choices ?: (q as RebuildQuestion).choices
+            assertTrue(choices.all { it in Degree.FIRST_FIVE })
+        }
+    }
+
+    @Test fun `dal 6 e dal 7 si torna a casa salendo`() {
+        assertEquals(listOf(69, 71, 72), walkHome(60, Degree.SIX).events.map { it.midi })
+        assertEquals(listOf(71, 72), walkHome(60, Degree.SEVEN).events.map { it.midi })
+        fun text(answer: Degree, given: Degree) = NumberQuestion(60, answer, 0, Degree.entries).check(given).text
+        assertEquals("Dal 5 servono quattro passi in giù per arrivare a casa, dal 6 ne bastano due in su.", text(Degree.SIX, Degree.FIVE))
+        assertEquals("Dal 6 bastano due passi in su per arrivare a casa, dal 7 ne basta uno.", text(Degree.SEVEN, Degree.SIX))
+        assertEquals("Dal 2 basta un passo in giù per arrivare a casa, dal 7 ne basta uno in su.", text(Degree.TWO, Degree.SEVEN))
+        assertEquals("Dal 3 bastano due passi per arrivare a casa, dal 4 ne servono tre.", text(Degree.THREE, Degree.FOUR))
+    }
+
+    @Test fun `il 7 sale a casa, gli altri gradi instabili scendono`() = each(200, Exercise.PULL) { level, q ->
+        q as PullQuestion
+        val other = listOf(Degree.FOUR, Degree.TWO, Degree.SIX)[level - 1]
+        assertEquals(if (q.answer == Option.UP) Degree.SEVEN else other, q.degree)
+        assertEquals(if (q.answer == Option.UP) Degree.ONE else Degree.entries[other.ordinal - 1], Degree.at(q.goal))
+        assertTrue(q.note.events.single().midi in RANGE)
+    }
+
+    @Test fun `tra le due melodie cambia una sola nota, in ogni posizione`() {
+        val positions = mutableMapOf<Int, MutableList<Int>>()
+        each(300, Exercise.CHANGED) { level, q ->
+            q as ChangedQuestion
+            assertEquals(level + 2, q.first.size)
+            assertEquals(listOf(q.answer), q.first.indices.filter { q.first[it] != q.second[it] })
+            assertTrue(abs(q.first[q.answer] - q.second[q.answer]) in 2..4)
+            assertTrue(q.notes.all { it in RANGE })
+            positions.getOrPut(level) { mutableListOf() } += q.answer
+        }
+        positions.forEach { (level, all) -> (0..level + 1).forEach { i -> assertEquals(300.0 / (level + 2), all.count { it == i }.toDouble(), 2.0) } }
+    }
+
+    @Test fun `nella scala manca solo il grado della risposta, mai agli estremi`() {
+        val starts = mutableSetOf<Int>()
+        each(300, Exercise.MISSING) { level, q ->
+            q as MissingQuestion
+            assertEquals(if (level == 3) 6 else 8, q.steps.size)
+            if (level < 3) assertEquals(if (level == 1) (0..7).toList() else (7 downTo 0).toList(), q.steps)
+            assertTrue(q.steps.indexOf(q.answer.step) in 1 until q.steps.lastIndex)
+            val heard = q.sound.events.filter { it.cue != null }.map { it.midi }
+            assertEquals(q.steps.filter { it != q.answer.step }.map { q.tonic + scale(it) }, heard)
+            if (level == 3) starts += q.steps.first()
+        }
+        assertEquals(setOf(0, 1, 2, 5, 6, 7), starts)
+    }
+
+    @Test fun `le melodie su tutta la scala hanno da tre a cinque note cantabili`() = each(200, Exercise.SCALE_MELODY) { level, q ->
+        q as RebuildQuestion
+        assertEquals(level + 2, q.answer.size)
+        assertEquals(Degree.entries, q.choices)
+        assertTrue(q.answer.zipWithNext { a, b -> abs(a.step - b.step) }.all { it in 1..4 })
+        if (level == 1) assertTrue(q.answer.any { it.step > 4 })
     }
 }
