@@ -30,26 +30,28 @@ internal fun spread(exercises: List<Exercise>, random: Random): List<Exercise> {
 }
 
 /**
- * Sceglie che cosa fare oggi in base ai progressi. Con [guitar] ripassi e domande miste comprendono anche il blues;
- * con [bluesDay] è un esercizio di blues a stare al centro della lezione, se ne resta uno da imparare.
+ * Sceglie che cosa fare oggi in base ai progressi. Con [guitar] ripassi e domande miste comprendono anche il percorso chitarra;
+ * con [guitarDay] è un esercizio di chitarra a stare al centro della lezione, se ne resta uno da imparare.
  */
 class LessonPlan(
     all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default,
-    guitar: Boolean = false, bluesDay: Boolean = false,
+    guitar: Boolean = false, guitarDay: Boolean = false,
 ) {
     private val main = all.filter { it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
-    private val blues = if (guitar) all.filter { it.exercise.track == Track.BLUES } else emptyList()
-    private val skills = main + blues
+    private val guitarSkills = if (guitar) all.filter { it.exercise.track == Track.GUITAR } else emptyList()
+    private val skills = main + guitarSkills
     private val introduced = skills.filter { it.introduced }
     private val inProgress = introduced.filter { !it.acquired }
     private val due = introduced.filter { it.due != null && it.due <= today }.sortedBy { it.due }
 
     /** L'ultimo livello aperto: si apre quando in quelli prima tutto è all'ultimo gradino richiesto, o fermo da tre lezioni. */
-    private val openStage = main.filterNot { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
-        .minOfOrNull { it.exercise.stage } ?: Exercise.stages.size
+    private fun openStage(track: List<Skill>) = track.filterNot { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
+        .minOfOrNull { it.exercise.stage } ?: Int.MAX_VALUE
 
-    /** Le note sulla tastiera arrivano presto: basta riconoscere gli accordi del blues, senza aspettare tutta la prima tappa. */
-    private val openBluesStage = if (blues.any { it.exercise == Exercise.BLUES_CHORDS && (it.acquired || it.stuck) }) 10 else 9
+    /** Le note sulla tastiera arrivano presto: basta riconoscere gli accordi del blues, senza aspettare tutta la prima tappa. I modi aspettano tutto il blues. */
+    private val openGuitarStage = openStage(guitarSkills).let { stage ->
+        if (stage == 9 && guitarSkills.any { it.exercise == Exercise.BLUES_CHORDS && (it.acquired || it.stuck) }) 10 else stage
+    }
 
     private fun waitingFor(next: Skill) = inProgress.firstOrNull {
         it.exercise.stage == next.exercise.stage && it.exercise < next.exercise && it.level == 1 && !it.stuck
@@ -64,22 +66,22 @@ class LessonPlan(
         return (next ?: waiting ?: started.minWithOrNull(compareBy({ it.stuck }, { it.level.toDouble() / it.exercise.required }, { it.mastery })))?.exercise
     }
 
-    private val mainFocus = focus(main, openStage)
+    private val mainFocus = focus(main, openStage(main))
 
-    /** L'esercizio di blues da imparare, se la chitarra è accesa. */
-    val bluesFocus = focus(blues, openBluesStage)
+    /** L'esercizio del percorso chitarra da imparare, se la chitarra è accesa. */
+    val guitarFocus = focus(guitarSkills, openGuitarStage)
 
     /** Vero quando negli otto livelli non resta niente da imparare. */
     val pathFinished = mainFocus == null
 
     /** L'esercizio al centro della lezione, o null quando tutto è acquisito. */
-    val focus: Exercise? = if (bluesDay) bluesFocus ?: mainFocus else mainFocus ?: bluesFocus
+    val focus: Exercise? = if (guitarDay) guitarFocus ?: mainFocus else mainFocus ?: guitarFocus
 
-    /** Le quattro domande di blues della sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza chitarra. */
-    fun bluesSteps(): List<Step> {
-        val known = (due + introduced.shuffled(random)).filter { it.exercise.track == Track.BLUES }.map { it.exercise }.distinct()
-        val focus = bluesFocus ?: return ask(BLUES, if (known.isEmpty()) emptyList() else repeating(known, 4))
-        return novelty(focus) + Ask(BLUES, known.firstOrNull { it != focus } ?: focus)
+    /** Le quattro domande di chitarra della sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza chitarra. */
+    fun guitarSteps(): List<Step> {
+        val known = (due + introduced.shuffled(random)).filter { it.exercise.track == Track.GUITAR }.map { it.exercise }.distinct()
+        val focus = guitarFocus ?: return ask(GUITAR, if (known.isEmpty()) emptyList() else repeating(known, 4))
+        return novelty(focus) + Ask(GUITAR, known.firstOrNull { it != focus } ?: focus)
     }
 
     /** Ripasso, esercizio di oggi con ascolto e aiuti se è nuovo, poi domande miste senza aiuti: 12 domande. */
@@ -98,7 +100,7 @@ class LessonPlan(
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
      * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7», il IV in «Quale accordo è?»,
      * e allo stesso modo i gradi, gli accordi e le case nuove dei livelli 7 e 8.
-     * Con gli intervalli resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
+     * Con gli intervalli e i modi resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
      */
     private fun novelty(exercise: Exercise): List<Step> {
         val level = skills.first { it.exercise == exercise }.level
@@ -186,7 +188,7 @@ class LessonPlan(
         const val TODAY = "Esercizio di oggi"
         const val MIXED = "Domande miste"
         const val CHALLENGE = "Sfida del giorno"
-        const val BLUES = "Blues"
+        const val GUITAR = "Percorso chitarra"
 
         /** Le domande che un errore precedente non può sostituire. */
         private val KEPT_PHASES = setOf(REVIEW, TODAY, SessionPlan.REAL)
@@ -201,6 +203,7 @@ class LessonPlan(
         /** Sulla tastiera l'aiuto sono i numeri, che ai primi gradini ci sono sempre. */
         fun hasAid(exercise: Exercise) = exercise !in setOf(
             Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY, Exercise.FIND_NOTE, Exercise.LICK,
+            Exercise.MODE_NOTE, Exercise.MODE_PHRASE,
         )
 
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */

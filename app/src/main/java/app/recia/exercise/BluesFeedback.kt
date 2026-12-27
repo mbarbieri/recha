@@ -66,8 +66,11 @@ internal fun TwelveBarQuestion.checkTwelveBars(given: Int): Feedback {
 internal fun FindNoteQuestion.checkFindNote(given: Position): Feedback {
     val note = board.note(given)
     if (note == answer) {
+        val mode = board.mode
         val text = when {
             given.midi != target.midi -> "Suonava nell’altra ottava, dove vedi il segno."
+            mode != null && answer in mode.signature -> mode.description
+            mode != null -> "Senti come sta sopra la nota di fondo."
             answer == BluesNote.ONE -> "Sei a casa."
             answer == BluesNote.FLAT_THREE -> "Tre tasti sopra casa: è lui a dare il colore al blues."
             answer == BluesNote.FOUR -> "Due tasti sopra il ♭3."
@@ -116,10 +119,10 @@ internal fun BendingQuestion.checkBending(given: Any): Feedback {
 
 internal fun LickQuestion.checkLick(given: List<Position>): Feedback {
     val heard = given.map(board::semitones)
-    val name = answer.joinToString("–") { BluesNote.at(it).label }
-    val i = answer.indices.firstOrNull { heard[it] != answer[it] } ?: return Feedback(true, RIGHT, "Il lick fa $name.")
-    val note = BluesNote.at(answer[i])
-    val mine = BluesNote.at(heard[i])
+    val name = answer.joinToString("–") { board.note(it).label }
+    val i = answer.indices.firstOrNull { heard[it] != answer[it] } ?: return Feedback(true, RIGHT, if (board.mode == null) "Il lick fa $name." else "La frase fa $name.")
+    val note = board.note(answer[i])
+    val mine = board.note(heard[i])
     val which = if (i == answer.lastIndex) "L’ultima" else "La ${ORDINALS[i]}"
     val detail = if (note == mine) {
         "$which nota è ${note.withArticle}, ma in un’altra ottava."
@@ -128,5 +131,5 @@ internal fun LickQuestion.checkLick(given: List<Position>): Feedback {
     }
     val wrong = answer.indices.count { heard[it] != answer[it] }
     val rest = if (i > 1) " Le note prima sono giuste." else if (wrong > 1) " In tutto era $name." else " Le altre sono giuste."
-    return Feedback(false, if (wrong == 1) "Quasi" else "Riascolta la differenza", detail + rest, play(given), play(positions), "Il tuo", "Quello giusto")
+    return Feedback(false, if (wrong == 1) "Quasi" else "Riascolta la differenza", detail + rest, play(given), play(positions), if (board.mode == null) "Il tuo" else "La tua", if (board.mode == null) "Quello giusto" else "Quella giusta")
 }

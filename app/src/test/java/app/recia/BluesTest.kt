@@ -10,6 +10,7 @@ import app.recia.exercise.BluesChordQuestion
 import app.recia.exercise.BoardHelp
 import app.recia.exercise.Exercise
 import app.recia.exercise.FindNoteQuestion
+import app.recia.exercise.GuitarModeQuestion
 import app.recia.exercise.LickQuestion
 import app.recia.exercise.Option
 import app.recia.exercise.OptionQuestion
@@ -49,7 +50,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Il percorso chitarra: musica, domande e lezioni. */
+/** Il percorso chitarra, blues e parti comuni con i modi: musica, domande e lezioni. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BluesTest {
@@ -92,17 +93,18 @@ class BluesTest {
     }
 
     @Test fun `le risposte sono equilibrate, giuste e riproponibili`() {
-        for (exercise in Exercise.blues) for (level in exercise.levels.indices.map { it + 1 }) {
+        for (exercise in Exercise.guitar) for (level in exercise.levels.indices.map { it + 1 }) {
             val answers = List(240) {
                 val q = factory.question(exercise, level)
                 assertEquals(exercise, q.exercise)
                 assertTrue("$q", (q.sound.events + q.aidedSound.events).all { it.instrument == Instrument.ELECTRIC_GUITAR && it.midi in 41..80 })
                 assertTrue("$q", q.check((q as? FindNoteQuestion)?.target ?: (q as? LickQuestion)?.positions ?: q.answer).correct)
                 assertEquals(q.answer, factory.question(exercise, level, q.answer).answer.takeIf { q !is LickQuestion } ?: q.answer)
-                q.answer
+                // In un modo le note sono quelle di quel modo: si contano a parte. Lo stesso per le coppie di modi.
+                listOf((q as? FindNoteQuestion)?.board?.mode, (q as? GuitarModeQuestion)?.choices, q.answer)
             }
             val counts = answers.groupingBy { it }.eachCount()
-            if (exercise != Exercise.LICK) assertTrue("$exercise $level: $counts", counts.values.max() - counts.values.min() <= 5)
+            if (exercise != Exercise.LICK && exercise != Exercise.MODE_PHRASE) assertTrue("$exercise $level: $counts", counts.values.max() - counts.values.min() <= 5)
         }
     }
 
@@ -138,13 +140,14 @@ class BluesTest {
 
     @Test fun `ogni errore ha spiegazione e confronto`() {
         val seen = sortedSetOf<String>()
-        for (exercise in Exercise.blues) for (level in exercise.levels.indices.map { it + 1 }) repeat(60) {
+        for (exercise in Exercise.guitar) for (level in exercise.levels.indices.map { it + 1 }) repeat(60) {
             val q = factory.question(exercise, level)
             val choices: List<Any> = when (q) {
                 is OptionQuestion -> q.options
                 is BluesChordQuestion -> q.choices
                 is TwelveBarQuestion -> (1..if (q.rows) 3 else 12).toList()
                 is FindNoteQuestion -> q.marked ?: q.board.positions(BluesNote.entries)
+                is GuitarModeQuestion -> q.choices
                 is LickQuestion -> q.positions.indices.drop(1).flatMap { i -> q.marked.map { p -> q.positions.toMutableList().also { it[i] = p } } }
                 else -> error("$q")
             }
@@ -185,13 +188,13 @@ class BluesTest {
             assertEquals(midi.toDouble(), pitch(audio, 0.04, midi), 0.15)
             assertEquals(midi + size.toDouble(), pitch(audio, 0.9, midi), 0.1)
         }
-        for (exercise in Exercise.blues) for (level in exercise.levels.indices) repeat(4) {
+        for (exercise in Exercise.guitar) for (level in exercise.levels.indices) repeat(4) {
             val peak = renderer.render(factory.question(exercise, level + 1).aidedSound).maxOf { abs(it.toInt()) }
             assertTrue("$exercise: picco $peak", peak in 8000..32000)
         }
     }
 
-    private fun plan(blues: Boolean, guitar: Boolean = true) = LessonPlan(progress.skills(), day, random = Random(1), guitar = guitar, bluesDay = blues)
+    private fun plan(blues: Boolean, guitar: Boolean = true) = LessonPlan(progress.skills(), day, random = Random(1), guitar = guitar, guitarDay = blues)
 
     @Test fun `le lezioni alternano percorso e blues, e spegnendolo i progressi restano`() {
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
@@ -205,10 +208,10 @@ class BluesTest {
         progress.markIntroduced(Exercise.BLUES_SEVENTH)
         progress.setLevel(Exercise.BLUES_SEVENTH, 3)
         repeat(20) { seed ->
-            val off = LessonPlan(progress.skills(), day, random = Random(seed), guitar = false, bluesDay = true)
+            val off = LessonPlan(progress.skills(), day, random = Random(seed), guitar = false, guitarDay = true)
             assertEquals(main, off.focus)
-            assertTrue(off.lesson().none { (it as? Ask)?.exercise in Exercise.blues })
-            assertTrue(off.challenge().none { (it as? Ask)?.exercise in Exercise.blues })
+            assertTrue(off.lesson().none { (it as? Ask)?.exercise in Exercise.guitar })
+            assertTrue(off.challenge().none { (it as? Ask)?.exercise in Exercise.guitar })
         }
         assertEquals(3, progress.skill(Exercise.BLUES_SEVENTH).level)
     }
@@ -224,14 +227,14 @@ class BluesTest {
     @Test fun `il blues entra nella sessione quotidiana senza allungarla`() {
         progress.acquireFromTest(Exercise.path)
         for (seed in 1..20) for (theme in Theme.entries) for (known in listOf(0, 1, 8)) {
-            if (known > 0) progress.acquireFromTest(Exercise.blues.take(known))
-            val blues = LessonPlan(progress.skills(), day, random = Random(seed), guitar = true).bluesSteps()
-            val steps = SessionPlan(progress.skills(), theme, day, random = Random(seed), blues = blues).steps().filterIsInstance<Ask>()
+            if (known > 0) progress.acquireFromTest(Exercise.guitar.take(known))
+            val blues = LessonPlan(progress.skills(), day, random = Random(seed), guitar = true).guitarSteps()
+            val steps = SessionPlan(progress.skills(), theme, day, random = Random(seed), guitar = blues).steps().filterIsInstance<Ask>()
             assertEquals(12, steps.size)
-            assertEquals(4, steps.count { it.exercise in Exercise.blues })
+            assertEquals(4, steps.count { it.exercise in Exercise.guitar })
             assertEquals(SessionPlan.REAL_MUSIC, steps.takeLast(2).map { it.exercise })
         }
-        assertTrue(LessonPlan(progress.skills(), day).bluesSteps().isEmpty())
+        assertTrue(LessonPlan(progress.skills(), day).guitarSteps().isEmpty())
     }
 
     /** Una lezione al giorno, alternata, con chi risponde bene quasi sempre: tutto il blues si acquisisce e il percorso non si ferma. */
@@ -243,12 +246,12 @@ class BluesTest {
         var lessons = 0
         while (lessons < 400 && progress.skills().any { !it.acquired && !it.exercise.optional }) {
             lessons++
-            val plan = LessonPlan(progress.skills(), day, random = random, guitar = true, bluesDay = lessons % 2 == 0)
+            val plan = LessonPlan(progress.skills(), day, random = random, guitar = true, guitarDay = lessons % 2 == 0)
             for (step in plan.lesson()) when (step) {
                 is GuidedListening -> progress.markIntroduced(step.exercise)
                 is Ask -> progress.record(step.exercise, random.nextDouble() < 0.9)
             }
-            if (bluesDone == 0 && Exercise.blues.all { progress.skill(it).acquired }) bluesDone = lessons
+            if (bluesDone == 0 && Exercise.guitar.all { progress.skill(it).acquired }) bluesDone = lessons
             day = day.plusDays(1)
         }
         println("CHITARRA blues acquisito dopo $bluesDone lezioni, tutto dopo $lessons")

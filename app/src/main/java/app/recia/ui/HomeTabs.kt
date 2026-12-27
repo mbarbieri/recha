@@ -137,6 +137,12 @@ private val Exercise.icon
         Exercise.PENTATONIC -> Icons.scale
         Exercise.BENDING -> Icons.bend
         Exercise.LICK -> Icons.guitar
+        Exercise.MODE_COLOR -> Icons.notEqual
+        Exercise.MODES -> Icons.moon
+        Exercise.MODE_NOTE -> Icons.fretboard
+        Exercise.MORE_COLORS -> Icons.sharp
+        Exercise.ALL_MODES -> Icons.scale
+        Exercise.MODE_PHRASE -> Icons.guitar
     }
 
 @Composable
@@ -222,13 +228,13 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     }
 }
 
-private val BLUES_STAGES = listOf(9 to "Il giro", 10 to "Le note")
+private val GUITAR_STAGES = listOf(9 to "Blues, il giro", 10 to "Blues, le note", 11 to "Modi, dorico e misolidio", 12 to "Modi, frigio, lidio e locrio")
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
 @Composable
 private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
     val guitar = screen.guitar
-    StageHeader("Percorso chitarra, facoltativo", "Blues", Icons.guitar, null)
+    StageHeader("Percorso chitarra, facoltativo", "Blues e modi", Icons.guitar, null)
     if (!guitar.on) {
         Text(
             if (guitar.available) "Per averlo anche nelle lezioni, accendilo nelle Impostazioni."
@@ -236,8 +242,8 @@ private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
             style = body(15.sp, Palette.muted),
         )
     }
-    BLUES_STAGES.forEachIndexed { i, (stage, name) ->
-        Text("Tappa ${i + 1}: ${name.lowercase()}", style = display(20.sp), modifier = Modifier.semantics { heading() })
+    GUITAR_STAGES.forEachIndexed { i, (stage, name) ->
+        Text("Tappa ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}", style = display(20.sp), modifier = Modifier.semantics { heading() })
         StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
     }
 }

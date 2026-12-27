@@ -84,6 +84,7 @@ import app.recia.exercise.FindHomeQuestion
 import app.recia.exercise.FindIntervalQuestion
 import app.recia.exercise.FindNoteQuestion
 import app.recia.exercise.HomeOrNotQuestion
+import app.recia.exercise.GuitarModeQuestion
 import app.recia.exercise.IntervalQuestion
 import app.recia.exercise.InversionQuestion
 import app.recia.exercise.IsolatedIntervalQuestion
@@ -198,6 +199,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is BluesChordQuestion -> BluesChordContent(content, question, playing, model)
                         is TwelveBarQuestion -> TwelveBarContent(content, question, playing, model)
                         is FindNoteQuestion -> FindNoteContent(content, question, playing, model)
+                        is GuitarModeQuestion -> GuitarModeContent(content, question, playing, model)
                         is LickQuestion -> LickContent(content, question, playing, model)
                     }
                 }
@@ -324,10 +326,15 @@ private val Examples.explanation
         Exercise.BLUES_CHORDS -> "Il blues usa tre accordi, tutti di settima. Si riconoscono dal basso: dopo ogni accordo lo senti da solo."
         Exercise.TWELVE_BARS -> "Il blues più comune dura 12 battute, in tre righe da quattro. Ascoltandole in fila senti il giro intero."
         // Hanno la loro tastiera da toccare.
-        Exercise.FIND_NOTE, Exercise.LICK -> ""
+        Exercise.FIND_NOTE, Exercise.LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE -> ""
         Exercise.BLUE_NOTE -> "Tra il 4 e il 5 c’è una nota in più, il ♭5: è la blue note, che graffia e vuole subito muoversi."
         Exercise.PENTATONIC -> "Due scale di cinque note, sopra lo stesso accordo. La differenza più chiara è la terza: bassa nella minore, alta nella maggiore."
         Exercise.BENDING -> "Tirando la corda la nota sale. Dal 4, mezzo tono arriva al ♭5 e un tono al 5."
+        Exercise.MODE_COLOR -> "Sotto suona sempre la stessa nota di fondo, che è casa. Cambia una nota sola, e con lei il colore di tutta la scala."
+        Exercise.MODES -> "Un modo è una scala con un colore suo, sopra la nota di fondo. " +
+            if (items.size > 2) "Maggiore e misolidio hanno la terza alta, dorico e minore bassa." else "Dorico e misolidio differiscono solo per la terza: bassa nel dorico, alta nel misolidio."
+        Exercise.MORE_COLORS -> "Altre note che cambiano il colore di una scala. Senti quanto sono vicine a casa o al 5."
+        Exercise.ALL_MODES -> "Il lidio è il più luminoso, il frigio uno dei più scuri." + (if (items.size > 4) " Il locrio non trova riposo: gli manca il 5." else "") + " Cerca la nota che li distingue."
         Exercise.BASS_LINE -> "Se segui il basso, sai già quali accordi stai sentendo. Prima senti gli accordi, poi solo la nota più grave."
         Exercise.PROGRESSION -> "Un giro è una fila di accordi. Questi tre reggono moltissime canzoni: segui il basso per riconoscerli."
         Exercise.STEP -> "Un passo porta al gradino accanto della scala. Un salto ne scavalca almeno uno."
