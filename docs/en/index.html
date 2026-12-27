@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recia: train your relative ear</title>
+  <meta name="description" content="A free Android app that trains your relative ear in five minutes a day. Try it now: which note is it?">
+  <meta name="theme-color" content="#17233f">
+  <link rel="icon" type="image/svg+xml" href="../img/fennec.svg">
+  <link rel="alternate" hreflang="it" href="https://mbarbieri.github.io/recia/">
+  <link rel="alternate" hreflang="en" href="https://mbarbieri.github.io/recia/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Recia: train your relative ear">
+  <meta property="og:description" content="A free Android app that trains your relative ear in five minutes a day. Try it now: which note is it?">
+  <meta property="og:url" content="https://mbarbieri.github.io/recia/en/">
+  <meta property="og:image" content="https://mbarbieri.github.io/recia/img/anteprima-en.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="../font/fredoka_600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="try">
+    <header class="wrap">
+      <div class="header">
+        <a class="brand" href="./">Recia</a>
+        <nav class="languages" aria-label="Language"><a href="../" lang="it" hreflang="it" aria-label="Italiano">IT</a><a href="./" aria-current="page" lang="en" aria-label="English">EN</a></nav>
+      </div>
+    </header>
+    <section class="question wrap">
+      <div class="row">
+        <div class="text">
+          <h1>Can you name that note?</h1>
+          <p>Listen: four chords take you home, then a note arrives. Tap the right step.</p>
+        </div>
+        <button class="listen" id="listen" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+          <span id="listen-label">Listen</span>
+        </button>
+      </div>
+      <div class="steps" role="group" aria-label="The first five degrees of the scale">
+          <img class="fennec" id="fennec" src="../img/fennec.svg" alt="" width="240" height="240">
+          <img class="fennec" id="fennec-happy" src="../img/fennec-felice.svg" alt="" width="240" height="240" hidden>
+          <button class="step" type="button" aria-label="Step 1, home">1<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linejoin="round"><path d="M4 11 12 4l8 7v9H4Z"/></svg></button>
+          <button class="step" type="button" aria-label="Step 2">2</button>
+          <button class="step" type="button" aria-label="Step 3">3</button>
+          <button class="step" type="button" aria-label="Step 4">4</button>
+          <button class="step" type="button" aria-label="Step 5">5</button>
+      </div>
+    </section>
+    <div class="feedback" id="feedback">
+      <div class="wrap"><div class="row">
+        <div class="text" role="status">
+          <p class="title" id="feedback-title">One tap is your answer</p>
+          <p class="detail" id="feedback-detail">Before you listen, tap the steps to hear how they sound.</p>
+        </div>
+        <div class="compare" id="compare" hidden>
+          <button id="play-given" type="button">Yours</button>
+          <button id="play-answer" type="button">The right one</button>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <main>
+    <section class="section lesson">
+      <div class="wrap row">
+        <div class="text">
+          <h2>Twelve questions like this, and you’re all set for today</h2>
+          <p>Recia is a free app for training your relative ear. A lesson takes about five minutes: a little review, something new, a few mixed questions.</p>
+          <p>Lessons adapt to you: what you know comes back days later, what you miss comes back tomorrow.</p>
+          <a class="button" href="#download">Download for Android</a>
+        </div>
+        <div class="phones">
+          <div class="phone"><img src="../img/esercizio-en.webp" width="360" height="779" alt="An exercise in the app: which number is the last note?" loading="lazy"></div>
+          <div class="phone"><img src="../img/progressi-en.webp" width="360" height="779" alt="The progress page in the app" loading="lazy"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section levels">
+      <div class="wrap">
+        <h2>What you learn to hear</h2>
+        <ol>
+          <li><span class="number" aria-hidden="true">1</span><div><h3>Sounds</h3><p>Two sounds: same or different? Does the melody go up or down?</p></div></li>
+          <li><span class="number" aria-hidden="true">2</span><div><h3>Home</h3><p>The note where the music rests, and then the 1, the 3 and the 5.</p></div></li>
+          <li><span class="number" aria-hidden="true">3</span><div><h3>First degrees</h3><p>The first five notes of the scale, a step or a leap, the first rhythms.</p></div></li>
+          <li><span class="number" aria-hidden="true">4</span><div><h3>Major scale</h3><p>All seven notes, and melodies to rebuild.</p></div></li>
+          <li><span class="number" aria-hidden="true">5</span><div><h3>Intervals</h3><p>The distance between two notes, with help from songs you know.</p></div></li>
+          <li><span class="number" aria-hidden="true">6</span><div><h3>Chords</h3><p>Following the bass and putting a progression back in order.</p></div></li>
+          <li><span class="number" aria-hidden="true">7</span><div><h3>Minor and color</h3><p>Major or minor, seventh chords, notes outside the scale.</p></div></li>
+          <li><span class="number" aria-hidden="true">8</span><div><h3>Real music</h3><p>Writing down part of a famous melody in numbers.</p></div></li>
+        </ol>
+        <p class="guitar">And if you play guitar, there’s an optional path with the blues and the modes.</p>
+      </div>
+    </section>
+
+    <section class="download" id="download">
+      <div class="wrap row">
+        <div class="text">
+          <h2>Free today, free forever</h2>
+          <p>For Android 8 or later. No account needed.</p>
+        </div>
+        <a class="button" href="https://github.com/mbarbieri/recia/releases/latest/download/recia.apk">Download for Android</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <span>Recia, for training your relative ear</span>
+    <span>Piano: Salamander Grand Piano by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, samples shortened and tuned</span>
+  </footer>
+  <script src="../js/prova.js"></script>
+</body>
+</html>
