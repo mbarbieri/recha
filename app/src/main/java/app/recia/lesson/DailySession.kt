@@ -3,20 +3,26 @@ package app.recia.lesson
 import app.recia.exercise.Exercise
 import app.recia.exercise.Track
 import app.recia.music.Instrument
+import app.recia.text.Words
+import app.recia.text.en
+import app.recia.text.midSentence
+import app.recia.text.tr
 import java.time.LocalDate
 import kotlin.random.Random
 
 /** Gli argomenti della sessione quotidiana. I progressi sono salvati con il nome della costante: non va cambiato. */
-enum class Theme(val label: String) {
-    INTERVALS("Intervalli"),
-    DEGREES("Gradi della scala"),
-    MELODY("Melodie"),
-    CHORDS("Accordi"),
-    BASS("Basso"),
-    MODE("Maggiore e minore"),
-    KEY("Casa e tonalità"),
-    RHYTHM("Ritmo"),
+enum class Theme(val words: Words) {
+    INTERVALS("Intervalli" en "Intervals"),
+    DEGREES("Gradi della scala" en "Scale degrees"),
+    MELODY("Melodie" en "Melodies"),
+    CHORDS("Accordi" en "Chords"),
+    BASS("Basso" en "Bass"),
+    MODE("Maggiore e minore" en "Major and minor"),
+    KEY("Casa e tonalità" en "Home and key"),
+    RHYTHM("Ritmo" en "Rhythm"),
     ;
+
+    val label get() = words.text
 
     companion object {
         /** Null per gli esercizi del percorso chitarra, che non seguono i temi della settimana. */
@@ -56,7 +62,7 @@ data class Ladder(val step: Int = 1, val run: Int = 0) {
 
     companion object {
         private const val RISE = 3
-        val STEPS = listOf("Come nel percorso", "Più veloce", "Un passo oltre", "Oltre e più veloce")
+        val STEPS get() = listOf(tr("Come nel percorso", "Same as the path"), tr("Più veloce", "Faster"), tr("Un passo oltre", "One step further"), tr("Oltre e più veloce", "Further and faster"))
     }
 }
 
@@ -111,7 +117,7 @@ class SessionPlan(
         val mixed = (rest.filter { Theme.of(it) != theme }.distinctBy(Theme::of) + rest).distinct()
             .take(QUESTIONS - reviews.size - themed.size - real.size - guitar.count { it is Ask })
         return reviews.map { Ask(LessonPlan.REVIEW, it) } +
-            spread(themed, random).map { Ask("Tema: ${theme.label.lowercase()}", it) } +
+            spread(themed, random).map { Ask("Tema: ${theme.words.it.midSentence()}" en "Theme: ${theme.words.en.midSentence()}", it) } +
             guitar +
             mixed.map { Ask(LessonPlan.MIXED, it) } +
             real.map { Ask(REAL, it) }
@@ -129,7 +135,7 @@ class SessionPlan(
         const val QUESTIONS = 12
         private const val REVIEWS = 4
         private const val THEMED = 4
-        const val REAL = "Musica reale"
+        val REAL = "Musica reale" en "Real music"
 
         /** Un frammento da trascrivere e un giro di accordi, ogni giorno. */
         val REAL_MUSIC = listOf(Exercise.TRANSCRIBE, Exercise.COMPLETE)

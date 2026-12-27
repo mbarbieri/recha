@@ -50,6 +50,7 @@ import app.recia.music.Voicing
 import app.recia.music.onsets
 import app.recia.music.scale
 import app.recia.music.walkHome
+import app.recia.text.en
 import kotlin.math.abs
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -139,7 +140,7 @@ class QuestionTest {
     }
 
     @Test fun `un errore torna piu avanti, mai subito`() {
-        val plan = List(3) { Ask(LessonPlan.REVIEW, Exercise.SHAPE) } + List(3) { Ask("Novità", Exercise.NUMBER, aidVisible = true) } +
+        val plan = List(3) { Ask(LessonPlan.REVIEW, Exercise.SHAPE) } + List(3) { Ask("Novità" en "", Exercise.NUMBER, aidVisible = true) } +
             List(6) { Ask(LessonPlan.MIXED, if (it % 2 == 0) Exercise.SAME else Exercise.NUMBER) }
         val after = LessonPlan.requeue(plan, 3, Exercise.NUMBER, Degree.FIVE)
         assertEquals(plan.size, after.size)

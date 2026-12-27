@@ -1,5 +1,10 @@
 package app.recia.music
 
+import app.recia.text.Words
+import app.recia.text.en
+import app.recia.text.midSentence
+import app.recia.text.tr
+
 /**
  * Gli accordi di una tonalità. Quelli in cifre minuscole sono minori. [root] è il grado che dà il nome all'accordo,
  * [tops] i gradini che la nota più alta può avere e [closeTop] quello con cui le voci si muovono meno, come nella cadenza.
@@ -17,7 +22,7 @@ enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val
     MINOR_SUBTONIC("VII", Degree.SEVEN, listOf(6, 8), 6, Mode.MINOR);
 
     /** «l’accordo IV» */
-    val withArticle get() = "l’accordo $label"
+    val withArticle get() = tr("l’accordo $label", "the $label chord")
 
     companion object {
         /** I tre accordi del livello 6. */
@@ -76,13 +81,19 @@ fun chords(voicings: List<Voicing>, tonic: Int, seconds: Double, strongBass: Boo
     voicings.mapIndexed { i, chord -> chord.score(tonic, seconds, i, strongBass) }.reduce { a, b -> a.then(b, 0.0) }
 
 /** I tipi di accordo del livello 7, con i semitoni sopra la nota di base. */
-enum class ChordType(val label: String, val notes: List<Int>, val description: String) {
-    MAJOR("Maggiore", listOf(0, 4, 7), "ha tre note ed è stabile e luminoso"),
-    MINOR("Minore", listOf(0, 3, 7), "ha tre note ed è stabile, ma più scuro"),
-    SEVENTH("Settima", listOf(0, 4, 7, 10), "è un maggiore con una nota in più, che lo rende teso"),
-    MINOR_SEVENTH("Minore settima", listOf(0, 3, 7, 10), "è un minore con una nota in più: resta scuro, ma morbido"),
-    MAJOR_SEVENTH("Settima maggiore", listOf(0, 4, 7, 11), "è un maggiore con una nota a mezzo tono dalla base: luminoso e sospeso");
+enum class ChordType(private val words: Words, val notes: List<Int>, private val about: Words) {
+    MAJOR("Maggiore" en "Major", listOf(0, 4, 7), "ha tre note ed è stabile e luminoso" en "has three notes and is stable and bright"),
+    MINOR("Minore" en "Minor", listOf(0, 3, 7), "ha tre note ed è stabile, ma più scuro" en "has three notes and is stable, but darker"),
+    SEVENTH("Settima" en "Seventh", listOf(0, 4, 7, 10), "è un maggiore con una nota in più, che lo rende teso" en "is a major chord with an extra note that makes it tense"),
+    MINOR_SEVENTH("Minore settima" en "Minor seventh", listOf(0, 3, 7, 10), "è un minore con una nota in più: resta scuro, ma morbido" en "is a minor chord with an extra note: still dark, but softer"),
+    MAJOR_SEVENTH("Settima maggiore" en "Major seventh", listOf(0, 4, 7, 11), "è un maggiore con una nota a mezzo tono dalla base: luminoso e sospeso" en "is a major chord with a note a half step below the root: bright and floating");
+
+    val label get() = words.text
+    val description get() = about.text
 
     /** «l’accordo di settima maggiore» */
-    val withArticle get() = "l’accordo " + if (this == SEVENTH || this == MAJOR_SEVENTH) "di ${label.lowercase()}" else label.lowercase()
+    val withArticle
+        get() = label.midSentence().let { name ->
+            tr("l’accordo " + if (this == SEVENTH || this == MAJOR_SEVENTH) "di $name" else name, "the $name chord")
+        }
 }

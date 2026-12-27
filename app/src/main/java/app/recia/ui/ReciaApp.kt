@@ -48,6 +48,7 @@ import app.recia.lesson.LessonScreen
 import app.recia.lesson.SettingsScreen
 import app.recia.lesson.Tab
 import app.recia.lesson.WelcomeScreen
+import app.recia.text.tr
 
 @Composable
 fun ReciaApp(model: AppViewModel) {
@@ -68,10 +69,10 @@ private fun Welcome(model: AppViewModel) {
                 Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PrimaryButton("Parto da zero", model::startFromZero)
-                SecondaryButton("So già qualcosa: faccio il test", model::startTest, Modifier.fillMaxWidth())
+                PrimaryButton(tr("Parto da zero", "Start from scratch"), model::startFromZero)
+                SecondaryButton(tr("So già qualcosa: faccio il test", "I know some already: take the test"), model::startTest, Modifier.fillMaxWidth())
                 Text(
-                    "Il test ha 12 domande per livello e ti fa saltare ciò che sai già.",
+                    tr("Il test ha 12 domande per livello e ti fa saltare ciò che sai già.", "The test has 12 questions per level and lets you skip what you already know."),
                     style = body(14.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -82,13 +83,13 @@ private fun Welcome(model: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(R.drawable.fennec), "Il fennec, la mascotte", Modifier.size(250.dp))
+            Image(painterResource(R.drawable.fennec), tr("Il fennec, la mascotte", "The fennec, our mascot"), Modifier.size(250.dp))
             Text(
-                "Impara a riconoscere le note a orecchio", style = display(32.sp), textAlign = TextAlign.Center,
+                tr("Impara a riconoscere le note a orecchio", "Learn to recognize notes by ear"), style = display(32.sp), textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                "Cinque minuti al giorno, dai primi suoni alla musica vera. Gratis, per sempre.",
+                tr("Cinque minuti al giorno, dai primi suoni alla musica vera. Gratis, per sempre.", "Five minutes a day, from your first sounds to real music. Free, forever."),
                 style = body(18.sp, Palette.muted), textAlign = TextAlign.Center,
             )
         }
@@ -103,7 +104,7 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
             Column {
                 Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp, top = 8.dp)) {
                     when (screen.tab) {
-                        Tab.PATH -> PrimaryButton(if (screen.daily == null) "Lezione di oggi, 5 minuti" else "Sessione di oggi, 5 minuti", model::startLesson)
+                        Tab.PATH -> PrimaryButton(if (screen.daily == null) tr("Lezione di oggi, 5 minuti", "Today’s lesson, 5 minutes") else tr("Sessione di oggi, 5 minuti", "Today’s session, 5 minutes"), model::startLesson)
                         Tab.CHALLENGE -> ChallengeButton(screen, model)
                         Tab.PROGRESS -> {}
                     }
@@ -116,7 +117,7 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
             // Fuori dallo scorrimento: il Percorso si apre sull'esercizio di oggi, non dall'inizio.
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Recia", style = display(20.sp, Palette.muted), modifier = Modifier.weight(1f))
-                IconButton(model::openSettings) { Icon(Icons.gear, "Impostazioni", tint = Palette.ink) }
+                IconButton(model::openSettings) { Icon(Icons.gear, tr("Impostazioni", "Settings"), tint = Palette.ink) }
             }
             key(screen.tab) {
                 Column(
@@ -146,9 +147,9 @@ private fun Tabs(selected: Tab, onSelect: (Tab) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         listOf(
-            Triple(Tab.PATH, "Percorso", Icons.path),
-            Triple(Tab.CHALLENGE, "Sfida", Icons.target),
-            Triple(Tab.PROGRESS, "Progressi", Icons.bars),
+            Triple(Tab.PATH, tr("Percorso", "Path"), Icons.path),
+            Triple(Tab.CHALLENGE, tr("Sfida", "Challenge"), Icons.target),
+            Triple(Tab.PROGRESS, tr("Progressi", "Progress"), Icons.bars),
         ).forEach { (tab, name, icon) ->
             val on = tab == selected
             val color = if (on) Palette.blue else Palette.muted
@@ -168,7 +169,7 @@ private fun Tabs(selected: Tab, onSelect: (Tab) -> Unit) {
     }
 }
 
-fun days(count: Int) = if (count == 1) "1 giorno" else "$count giorni"
+fun days(count: Int) = if (count == 1) tr("1 giorno", "1 day") else tr("$count giorni", "$count days")
 
 @Composable
 fun InfoCard(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)? = null) {
@@ -204,7 +205,7 @@ private fun End(screen: EndScreen, model: AppViewModel) {
     ScreenLayout(
         bottom = {
             Column(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
-                PrimaryButton("Fine", model::goHome)
+                PrimaryButton(tr("Fine", "Done"), model::goHome)
             }
         },
     ) {
@@ -213,18 +214,18 @@ private fun End(screen: EndScreen, model: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(R.drawable.fennec_felice), "Il fennec, la mascotte", Modifier.size(200.dp))
+            Image(painterResource(R.drawable.fennec_felice), tr("Il fennec, la mascotte", "The fennec, our mascot"), Modifier.size(200.dp))
             Text(
                 screen.title, style = display(30.sp), textAlign = TextAlign.Center,
                 modifier = Modifier.padding(bottom = 16.dp).semantics { heading() },
             )
             InfoCard(
-                Icons.check, "${screen.right} risposte giuste su ${screen.total}",
+                Icons.check, tr("${screen.right} risposte giuste su ${screen.total}", "${screen.right} of ${screen.total} answers correct"),
                 screen.comparison,
             )
             screen.notes.forEach { InfoCard(Icons.target, it, null) }
             if (screen.streak != null) {
-                InfoCard(Icons.flame, if (screen.streak == 1) "Primo giorno di esercizio" else "${screen.streak} giorni di fila", "Per oggi sei a posto")
+                InfoCard(Icons.flame, if (screen.streak == 1) tr("Primo giorno di esercizio", "First day of practice") else tr("${screen.streak} giorni di fila", "${screen.streak} days in a row"), tr("Per oggi sei a posto", "You’re all set for today"))
             }
         }
     }

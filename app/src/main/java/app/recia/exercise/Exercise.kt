@@ -22,6 +22,9 @@ import app.recia.music.pair
 import app.recia.music.phrase
 import app.recia.music.scale
 import app.recia.music.walk
+import app.recia.text.Words
+import app.recia.text.en
+import app.recia.text.tr
 import kotlin.math.abs
 
 /**
@@ -36,77 +39,229 @@ import kotlin.math.abs
  */
 enum class Exercise(
     val stage: Int,
-    val title: String,
-    val levels: List<String>,
-    val required: Int = levels.size,
+    private val words: Words,
+    val levelWords: List<Words>,
+    val required: Int = levelWords.size,
     val optional: Boolean = false,
     val track: Track = Track.MAIN,
 ) {
-    SAME(1, "Uguale o diverso?", listOf("Salto ampio", "Salto medio", "Un tono", "Mezzo tono")),
-    DIRECTION(1, "Sale o scende?", listOf("Un’ottava", "Salto ampio", "Salto medio", "Un tono", "Mezzo tono (facoltativo)"), required = 4),
-    SHAPE(1, "Che forma ha?", listOf("Salti ampi", "Salti medi", "Passi piccoli")),
-    MEMORY(1, "C’era questa nota?", listOf("Due note", "Tre note", "Quattro note")),
-    MELODY(1, "Stessa melodia?", listOf("Cambia la forma", "Una nota su quattro", "Una nota su cinque")),
-    ON_BEAT(1, "A tempo o no?", listOf("Molto sfasato", "Meno sfasato", "Poco sfasato")),
-    TAP(1, "Batti il tempo", listOf("Con il clic", "Il clic sparisce", "Solo musica")),
-    RESOLVED(2, "È tornata a casa?", listOf("Sospesa sul 7", "Sospesa sul 4", "Sospesa sul 2")),
-    FIND_HOME(2, "Trova casa", listOf("Finisce a casa", "Passa da casa")),
-    HOME_OR_NOT(2, "Casa o no?", listOf("Contro 7 e 4", "Contro il 2", "Contro 3 e 5", "In due ottave")),
-    NUMBER(2, "Che numero è?", listOf("1 o 5", "1, 3 o 5", "In due ottave")),
-    REBUILD(2, "Ricostruisci", listOf("Due note", "Tre note", "Quattro note")),
-    SING(2, "Canta casa", listOf("Con la nota data", "Senza la nota"), optional = true),
-    STEP(3, "Passo o salto?", listOf("Salto ampio", "Salto medio", "Salto piccolo")),
-    DEGREES(3, "Da 1 a 5", listOf("1, 2 o 3", "3, 4 o 5", "Da 1 a 5", "In due ottave")),
-    RHYTHM(3, "Quale ritmo?", listOf("Ritmi molto diversi", "Cambia un battito", "Cambia solo l’ordine")),
-    DEGREE_MELODY(3, "Scrivi la melodia", listOf("Tre note vicine", "Tre note con un salto", "Quattro note")),
-    COMPOSE(3, "Componi il ritmo", listOf("Con il clic", "Senza clic", "Dentro una melodia")),
-    TAP_RHYTHM(3, "Batti il ritmo", listOf("Una coppia di crome", "Due o tre coppie", "Dentro una melodia")),
-    PULL(4, "Dove vuole andare?", listOf("7 o 4", "7 o 2", "7 o 6")),
-    SCALE_DEGREES(4, "Da 1 a 7", listOf("4, 5 o 6", "5, 6 o 7", "Da 1 a 7", "In due ottave")),
-    CHANGED(4, "Quale nota cambia?", listOf("Tre note", "Quattro note", "Cinque note")),
-    MISSING(4, "Quale nota manca?", listOf("La scala sale", "La scala scende", "Solo un pezzo di scala")),
-    SCALE_MELODY(4, "Ricostruisci la melodia", listOf("Tre note", "Quattro note", "Cinque note")),
-    WIDER(5, "Qual è più ampio?", listOf("Differenza grande", "Differenza media", "Un tono di differenza")),
-    INTERVALS_UP(5, "Intervalli in salita", INTERVAL_LEVELS + "Tutti e dodici (facoltativo)", required = 4),
-    INTERVALS_DOWN(5, "Intervalli in discesa", INTERVAL_LEVELS + "Tutti e dodici (facoltativo)", required = 4),
-    INTERVALS_IN_KEY(5, "Intervalli nella scala", listOf("Partendo da casa", "Da ogni gradino", "In salita e in discesa")),
-    FIND_INTERVAL(5, "Trova l’intervallo", listOf("Ampiezze lontane", "Ampiezze vicine", "Mezzo tono di differenza")),
-    INTERVALS_TOGETHER(
-        5, "Due note insieme", INTERVAL_LEVELS.dropLast(1) + listOf("Intervalli ampi (facoltativo)", "Tutti e dodici (facoltativo)"), required = 3,
+    SAME(
+        1, "Uguale o diverso?" en "Same or different?",
+        listOf("Salto ampio" en "Wide leap", "Salto medio" en "Medium leap", "Un tono" en "Whole step", "Mezzo tono" en "Half step"),
     ),
-    CHORD_QUALITY(6, "Maggiore o minore?", listOf("Una nota alla volta", "Tutte insieme", "Con il basso")),
-    TOP_VOICE(6, "Segui la voce alta", listOf("Salti ampi", "Passi piccoli", "Il basso va al contrario")),
-    BASS_VOICE(6, "Segui il basso", listOf("Basso in primo piano", "Volume normale", "La voce alta va al contrario")),
-    CHORDS(6, "Quale accordo è?", listOf("I o V", "I, IV o V", "Posizioni diverse")),
-    BASS_LINE(6, "Scrivi il basso", listOf("Basso in primo piano", "Volume normale", "Quattro accordi")),
-    PROGRESSION(6, "Ricostruisci il giro", listOf("Tre accordi", "Quattro accordi", "Posizioni diverse")),
-    MODE(7, "Che colore ha?", listOf("Gli accordi", "Melodia e accordo", "Solo la melodia")),
-    MINOR_DEGREES(7, "I gradi in minore", listOf("1, 3 o 5", "5, 6 o 7", "Da 1 a 7")),
-    CHORD_TYPES(7, "Che tipo di accordo è?", listOf("Maggiore, minore, settima", "Tre settime", "Tutti e cinque")),
-    INVERSIONS(7, "Chi sta al basso?", listOf("Basso in primo piano", "Volume normale", "Anche accordi minori")),
-    COLOR_CHORDS(7, "Cinque accordi", listOf("I, V o vi", "ii, IV o V", "Tutti e cinque")),
-    COMPLETE(7, "Completa il giro", listOf("In maggiore", "In minore", "Con i rivolti")),
-    OUTSIDE(8, "Dentro o fuori?", listOf("Una nota", "Melodia di quattro note", "Melodia di sei note")),
-    CHROMATIC(8, "Tra un grado e l’altro", listOf("♭3, ♯4 o ♭7", "Tutti e cinque", "Dentro una melodia")),
-    KEY_CHANGE(8, "Cambia casa?", listOf("Casa lontana", "Casa vicina", "Solo la melodia")),
-    NEW_KEY(8, "Dove va casa?", listOf("Sul 4 o sul 5", "Sul 4, sul 5 o sul 6", "Dal 2 al 6")),
-    CHANGED_BAR(8, "Quale battuta cambia?", listOf("Due battute", "Tre battute", "Quattro battute")),
-    TRANSCRIBE(8, "Trascrivi il frammento", listOf("Cinque o sei note", "Sette o otto note", "Con l’accompagnamento")),
-    BLUES_SEVENTH(9, "Maggiore o settima?", listOf("Una nota alla volta", "Tutte insieme", "Dentro un ritmo shuffle"), track = Track.GUITAR),
-    BLUES_CHORDS(9, "Quale accordo del blues?", listOf("I7 o IV7", "I7, IV7 o V7", "Dentro un ritmo shuffle"), track = Track.GUITAR),
-    TWELVE_BARS(9, "A che punto sei?", listOf("Quale riga", "Partenza segnata", "Dall’inizio"), track = Track.GUITAR),
-    FIND_NOTE(10, "Trova la nota", listOf("1, ♭3 o 4", "4, 5 o ♭7", "Tutte e cinque, senza numeri", "Tastiera vuota"), track = Track.GUITAR),
-    BLUE_NOTE(10, "C’è la blue note?", listOf("Tenuta a lungo", "Di passaggio", "Frase di sei note"), track = Track.GUITAR),
-    PENTATONIC(10, "Quale pentatonica?", listOf("La scala in fila", "Frase di sei note", "Frase di quattro note"), track = Track.GUITAR),
-    BENDING(10, "Quanto sale il bending?", listOf("Si sente l’arrivo", "Solo il bending", "Dentro un lick"), track = Track.GUITAR),
-    LICK(10, "Ripeti il lick", listOf("Tre note", "Quattro note", "Cinque note con il ♭5"), track = Track.GUITAR),
-    MODE_COLOR(11, "La nota che cambia", listOf("6 o ♭6", "7 o ♭7", "Dentro una frase"), track = Track.GUITAR),
-    MODES(11, "Che modo è?", listOf("Dorico o misolidio", "Anche maggiore e minore", "Una frase"), track = Track.GUITAR),
-    MODE_NOTE(11, "Trova la nota del modo", listOf("Nel dorico", "Nel misolidio", "Tutti e due, senza numeri", "Tastiera vuota"), track = Track.GUITAR),
-    MORE_COLORS(12, "Altre note che cambiano", listOf("2 o ♭2", "4 o ♯4", "5 o ♭5", "Dentro una frase"), track = Track.GUITAR),
-    ALL_MODES(12, "Tutti i modi", listOf("Frigio o lidio", "Quattro modi", "Anche il locrio", "Tutti e sette (facoltativo)"), required = 3, track = Track.GUITAR),
-    MODE_PHRASE(12, "Ripeti la frase", listOf("Tre note, dorico o misolidio", "Quattro note, frigio o lidio", "Cinque note, tutti i modi"), track = Track.GUITAR),
+    DIRECTION(
+        1, "Sale o scende?" en "Up or down?",
+        listOf("Un’ottava" en "An octave", "Salto ampio" en "Wide leap", "Salto medio" en "Medium leap", "Un tono" en "Whole step", "Mezzo tono (facoltativo)" en "Half step (optional)"), required = 4,
+    ),
+    SHAPE(1, "Che forma ha?" en "What shape is it?", listOf("Salti ampi" en "Wide leaps", "Salti medi" en "Medium leaps", "Passi piccoli" en "Small steps")),
+    MEMORY(1, "C’era questa nota?" en "Was this note there?", listOf("Due note" en "Two notes", "Tre note" en "Three notes", "Quattro note" en "Four notes")),
+    MELODY(
+        1, "Stessa melodia?" en "Same melody?",
+        listOf("Cambia la forma" en "The shape changes", "Una nota su quattro" en "One note in four", "Una nota su cinque" en "One note in five"),
+    ),
+    ON_BEAT(
+        1, "A tempo o no?" en "On the beat or not?",
+        listOf("Molto sfasato" en "Far off", "Meno sfasato" en "Less far off", "Poco sfasato" en "Slightly off"),
+    ),
+    TAP(
+        1, "Batti il tempo" en "Tap the beat",
+        listOf("Con il clic" en "With the click", "Il clic sparisce" en "The click fades out", "Solo musica" en "Music only"),
+    ),
+    RESOLVED(
+        2, "È tornata a casa?" en "Did it come home?",
+        listOf("Sospesa sul 7" en "Hanging on 7", "Sospesa sul 4" en "Hanging on 4", "Sospesa sul 2" en "Hanging on 2"),
+    ),
+    FIND_HOME(2, "Trova casa" en "Find home", listOf("Finisce a casa" en "Ends at home", "Passa da casa" en "Passes through home")),
+    HOME_OR_NOT(
+        2, "Casa o no?" en "Home or not?",
+        listOf("Contro 7 e 4" en "Against 7 and 4", "Contro il 2" en "Against 2", "Contro 3 e 5" en "Against 3 and 5", "In due ottave" en "Over two octaves"),
+    ),
+    NUMBER(2, "Che numero è?" en "Which number is it?", listOf("1 o 5" en "1 or 5", "1, 3 o 5" en "1, 3 or 5", "In due ottave" en "Over two octaves")),
+    REBUILD(2, "Ricostruisci" en "Rebuild it", listOf("Due note" en "Two notes", "Tre note" en "Three notes", "Quattro note" en "Four notes")),
+    SING(2, "Canta casa" en "Sing home", listOf("Con la nota data" en "With the note given", "Senza la nota" en "Without the note"), optional = true),
+    STEP(3, "Passo o salto?" en "Step or leap?", listOf("Salto ampio" en "Wide leap", "Salto medio" en "Medium leap", "Salto piccolo" en "Small leap")),
+    DEGREES(
+        3, "Da 1 a 5" en "From 1 to 5",
+        listOf("1, 2 o 3" en "1, 2 or 3", "3, 4 o 5" en "3, 4 or 5", "Da 1 a 5" en "From 1 to 5", "In due ottave" en "Over two octaves"),
+    ),
+    RHYTHM(
+        3, "Quale ritmo?" en "Which rhythm?",
+        listOf("Ritmi molto diversi" en "Very different rhythms", "Cambia un battito" en "One beat changes", "Cambia solo l’ordine" en "Only the order changes"),
+    ),
+    DEGREE_MELODY(
+        3, "Scrivi la melodia" en "Write the melody",
+        listOf("Tre note vicine" en "Three neighboring notes", "Tre note con un salto" en "Three notes with a leap", "Quattro note" en "Four notes"),
+    ),
+    COMPOSE(
+        3, "Componi il ritmo" en "Build the rhythm",
+        listOf("Con il clic" en "With the click", "Senza clic" en "Without the click", "Dentro una melodia" en "Inside a melody"),
+    ),
+    TAP_RHYTHM(
+        3, "Batti il ritmo" en "Tap the rhythm",
+        listOf("Una coppia di crome" en "One pair of eighth notes", "Due o tre coppie" en "Two or three pairs", "Dentro una melodia" en "Inside a melody"),
+    ),
+    PULL(4, "Dove vuole andare?" en "Where does it want to go?", listOf("7 o 4" en "7 or 4", "7 o 2" en "7 or 2", "7 o 6" en "7 or 6")),
+    SCALE_DEGREES(
+        4, "Da 1 a 7" en "From 1 to 7",
+        listOf("4, 5 o 6" en "4, 5 or 6", "5, 6 o 7" en "5, 6 or 7", "Da 1 a 7" en "From 1 to 7", "In due ottave" en "Over two octaves"),
+    ),
+    CHANGED(
+        4, "Quale nota cambia?" en "Which note changes?",
+        listOf("Tre note" en "Three notes", "Quattro note" en "Four notes", "Cinque note" en "Five notes"),
+    ),
+    MISSING(
+        4, "Quale nota manca?" en "Which note is missing?",
+        listOf("La scala sale" en "The scale goes up", "La scala scende" en "The scale goes down", "Solo un pezzo di scala" en "Just part of the scale"),
+    ),
+    SCALE_MELODY(
+        4, "Ricostruisci la melodia" en "Rebuild the melody",
+        listOf("Tre note" en "Three notes", "Quattro note" en "Four notes", "Cinque note" en "Five notes"),
+    ),
+    WIDER(
+        5, "Qual è più ampio?" en "Which one is wider?",
+        listOf("Differenza grande" en "Big difference", "Differenza media" en "Medium difference", "Un tono di differenza" en "A whole step apart"),
+    ),
+    INTERVALS_UP(5, "Intervalli in salita" en "Intervals going up", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
+    INTERVALS_DOWN(5, "Intervalli in discesa" en "Intervals going down", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
+    INTERVALS_IN_KEY(
+        5, "Intervalli nella scala" en "Intervals in the scale",
+        listOf("Partendo da casa" en "Starting from home", "Da ogni gradino" en "From any degree", "In salita e in discesa" en "Going up and down"),
+    ),
+    FIND_INTERVAL(
+        5, "Trova l’intervallo" en "Find the interval",
+        listOf("Ampiezze lontane" en "Very different sizes", "Ampiezze vicine" en "Similar sizes", "Mezzo tono di differenza" en "A half step apart"),
+    ),
+    INTERVALS_TOGETHER(
+        5, "Due note insieme" en "Two notes together", INTERVAL_LEVELS.dropLast(1) + listOf("Intervalli ampi (facoltativo)" en "Wide intervals (optional)", "Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 3,
+    ),
+    CHORD_QUALITY(
+        6, "Maggiore o minore?" en "Major or minor?",
+        listOf("Una nota alla volta" en "One note at a time", "Tutte insieme" en "All together", "Con il basso" en "With the bass"),
+    ),
+    TOP_VOICE(
+        6, "Segui la voce alta" en "Follow the top voice",
+        listOf("Salti ampi" en "Wide leaps", "Passi piccoli" en "Small steps", "Il basso va al contrario" en "The bass moves the other way"),
+    ),
+    BASS_VOICE(
+        6, "Segui il basso" en "Follow the bass",
+        listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "La voce alta va al contrario" en "The top voice moves the other way"),
+    ),
+    CHORDS(
+        6, "Quale accordo è?" en "Which chord is it?",
+        listOf("I o V" en "I or V", "I, IV o V" en "I, IV or V", "Posizioni diverse" en "Different positions"),
+    ),
+    BASS_LINE(
+        6, "Scrivi il basso" en "Write the bass line",
+        listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "Quattro accordi" en "Four chords"),
+    ),
+    PROGRESSION(
+        6, "Ricostruisci il giro" en "Rebuild the progression",
+        listOf("Tre accordi" en "Three chords", "Quattro accordi" en "Four chords", "Posizioni diverse" en "Different positions"),
+    ),
+    MODE(
+        7, "Che colore ha?" en "What color is it?",
+        listOf("Gli accordi" en "The chords", "Melodia e accordo" en "Melody and chord", "Solo la melodia" en "Melody only"),
+    ),
+    MINOR_DEGREES(7, "I gradi in minore" en "Minor scale degrees", listOf("1, 3 o 5" en "1, 3 or 5", "5, 6 o 7" en "5, 6 or 7", "Da 1 a 7" en "From 1 to 7")),
+    CHORD_TYPES(
+        7, "Che tipo di accordo è?" en "What type of chord is it?",
+        listOf("Maggiore, minore, settima" en "Major, minor, seventh", "Tre settime" en "Three seventh chords", "Tutti e cinque" en "All five"),
+    ),
+    INVERSIONS(
+        7, "Chi sta al basso?" en "What’s in the bass?",
+        listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "Anche accordi minori" en "Minor chords too"),
+    ),
+    COLOR_CHORDS(7, "Cinque accordi" en "Five chords", listOf("I, V o vi" en "I, V or vi", "ii, IV o V" en "ii, IV or V", "Tutti e cinque" en "All five")),
+    COMPLETE(
+        7, "Completa il giro" en "Complete the progression",
+        listOf("In maggiore" en "In major", "In minore" en "In minor", "Con i rivolti" en "With inversions"),
+    ),
+    OUTSIDE(
+        8, "Dentro o fuori?" en "Inside or outside?",
+        listOf("Una nota" en "One note", "Melodia di quattro note" en "Four-note melody", "Melodia di sei note" en "Six-note melody"),
+    ),
+    CHROMATIC(
+        8, "Tra un grado e l’altro" en "Between the degrees",
+        listOf("♭3, ♯4 o ♭7" en "♭3, ♯4 or ♭7", "Tutti e cinque" en "All five", "Dentro una melodia" en "Inside a melody"),
+    ),
+    KEY_CHANGE(
+        8, "Cambia casa?" en "Does home change?",
+        listOf("Casa lontana" en "Home far away", "Casa vicina" en "Home nearby", "Solo la melodia" en "Melody only"),
+    ),
+    NEW_KEY(
+        8, "Dove va casa?" en "Where does home go?",
+        listOf("Sul 4 o sul 5" en "To 4 or 5", "Sul 4, sul 5 o sul 6" en "To 4, 5 or 6", "Dal 2 al 6" en "From 2 to 6"),
+    ),
+    CHANGED_BAR(
+        8, "Quale battuta cambia?" en "Which bar changes?",
+        listOf("Due battute" en "Two bars", "Tre battute" en "Three bars", "Quattro battute" en "Four bars"),
+    ),
+    TRANSCRIBE(
+        8, "Trascrivi il frammento" en "Write down the tune",
+        listOf("Cinque o sei note" en "Five or six notes", "Sette o otto note" en "Seven or eight notes", "Con l’accompagnamento" en "With accompaniment"),
+    ),
+    BLUES_SEVENTH(
+        9, "Maggiore o settima?" en "Major or seventh?",
+        listOf("Una nota alla volta" en "One note at a time", "Tutte insieme" en "All together", "Dentro un ritmo shuffle" en "Inside a shuffle rhythm"), track = Track.GUITAR,
+    ),
+    BLUES_CHORDS(
+        9, "Quale accordo del blues?" en "Which blues chord?",
+        listOf("I7 o IV7" en "I7 or IV7", "I7, IV7 o V7" en "I7, IV7 or V7", "Dentro un ritmo shuffle" en "Inside a shuffle rhythm"), track = Track.GUITAR,
+    ),
+    TWELVE_BARS(
+        9, "A che punto sei?" en "Where are you?",
+        listOf("Quale riga" en "Which row", "Partenza segnata" en "Start marked", "Dall’inizio" en "From the top"), track = Track.GUITAR,
+    ),
+    FIND_NOTE(
+        10, "Trova la nota" en "Find the note",
+        listOf("1, ♭3 o 4" en "1, ♭3 or 4", "4, 5 o ♭7" en "4, 5 or ♭7", "Tutte e cinque, senza numeri" en "All five, no numbers", "Tastiera vuota" en "Empty fretboard"), track = Track.GUITAR,
+    ),
+    BLUE_NOTE(
+        10, "C’è la blue note?" en "Is the blue note there?",
+        listOf("Tenuta a lungo" en "Held for a while", "Di passaggio" en "In passing", "Frase di sei note" en "Six-note phrase"), track = Track.GUITAR,
+    ),
+    PENTATONIC(
+        10, "Quale pentatonica?" en "Which pentatonic?",
+        listOf("La scala in fila" en "The scale in order", "Frase di sei note" en "Six-note phrase", "Frase di quattro note" en "Four-note phrase"), track = Track.GUITAR,
+    ),
+    BENDING(
+        10, "Quanto sale il bending?" en "How far does the bend go?",
+        listOf("Si sente l’arrivo" en "You hear the target", "Solo il bending" en "Just the bend", "Dentro un lick" en "Inside a lick"), track = Track.GUITAR,
+    ),
+    LICK(
+        10, "Ripeti il lick" en "Repeat the lick",
+        listOf("Tre note" en "Three notes", "Quattro note" en "Four notes", "Cinque note con il ♭5" en "Five notes with the ♭5"), track = Track.GUITAR,
+    ),
+    MODE_COLOR(
+        11, "La nota che cambia" en "The note that changes",
+        listOf("6 o ♭6" en "6 or ♭6", "7 o ♭7" en "7 or ♭7", "Dentro una frase" en "Inside a phrase"), track = Track.GUITAR,
+    ),
+    MODES(
+        11, "Che modo è?" en "Which mode is it?",
+        listOf("Dorico o misolidio" en "Dorian or Mixolydian", "Anche maggiore e minore" en "Major and minor too", "Una frase" en "A phrase"), track = Track.GUITAR,
+    ),
+    MODE_NOTE(
+        11, "Trova la nota del modo" en "Find the note in the mode",
+        listOf("Nel dorico" en "In Dorian", "Nel misolidio" en "In Mixolydian", "Tutti e due, senza numeri" en "Both, no numbers", "Tastiera vuota" en "Empty fretboard"), track = Track.GUITAR,
+    ),
+    MORE_COLORS(
+        12, "Altre note che cambiano" en "More notes that change",
+        listOf("2 o ♭2" en "2 or ♭2", "4 o ♯4" en "4 or ♯4", "5 o ♭5" en "5 or ♭5", "Dentro una frase" en "Inside a phrase"), track = Track.GUITAR,
+    ),
+    ALL_MODES(
+        12, "Tutti i modi" en "All the modes",
+        listOf("Frigio o lidio" en "Phrygian or Lydian", "Quattro modi" en "Four modes", "Anche il locrio" en "Locrian too", "Tutti e sette (facoltativo)" en "All seven (optional)"), required = 3, track = Track.GUITAR,
+    ),
+    MODE_PHRASE(
+        12, "Ripeti la frase" en "Repeat the phrase",
+        listOf("Tre note, dorico o misolidio" en "Three notes, Dorian or Mixolydian", "Quattro note, frigio o lidio" en "Four notes, Phrygian or Lydian", "Cinque note, tutti i modi" en "Five notes, all the modes"), track = Track.GUITAR,
+    ),
     ;
+
+    val title get() = words.text
+
+    /** I nomi dei gradini. */
+    val levels get() = levelWords.map { it.text }
 
     /** Un altro modo di allenare la stessa abilità, per chi resta fermo. */
     val sibling: Exercise
@@ -180,7 +335,7 @@ enum class Exercise(
 
     /** Dopo il percorso può farsi più lungo o più fine dell'ultimo gradino richiesto. */
     val goesBeyond
-        get() = levels.size > required ||
+        get() = levelWords.size > required ||
             this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
 
     /** A ogni gradino arrivano intervalli o modi nuovi: prima di rispondere si riascoltano tutti. */
@@ -192,7 +347,7 @@ enum class Exercise(
 
         /** Gli esercizi del percorso chitarra, che ci entrano solo se lo si accende. */
         val guitar = entries.filter { it.track == Track.GUITAR }
-        val stages = listOf("Suoni", "Casa", "Primi gradi", "Scala maggiore", "Intervalli", "Accordi", "Minore e colori", "Musica reale")
+        val stages get() = listOf(tr("Suoni", "Sounds"), tr("Casa", "Home"), tr("Primi gradi", "First degrees"), tr("Scala maggiore", "Major scale"), tr("Intervalli", "Intervals"), tr("Accordi", "Chords"), tr("Minore e colori", "Minor and color"), tr("Musica reale", "Real music"))
     }
 }
 
@@ -200,35 +355,40 @@ enum class Exercise(
 enum class Track { MAIN, GUITAR }
 
 /** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
-private val INTERVAL_LEVELS = listOf("Tre intervalli", "Cinque intervalli", "Intervalli stretti", "Intervalli ampi")
+private val INTERVAL_LEVELS = listOf("Tre intervalli" en "Three intervals", "Cinque intervalli" en "Five intervals", "Intervalli stretti" en "Narrow intervals", "Intervalli ampi" en "Wide intervals")
 
-enum class Shape(val label: String, val first: Int, val second: Int) {
-    UP("Sale", 1, 1),
-    DOWN("Scende", -1, -1),
-    UP_DOWN("Sale e scende", 1, -1),
-    DOWN_UP("Scende e sale", -1, 1),
+enum class Shape(private val words: Words, val first: Int, val second: Int) {
+    UP("Sale" en "Up", 1, 1),
+    DOWN("Scende" en "Down", -1, -1),
+    UP_DOWN("Sale e scende" en "Up, then down", 1, -1),
+    DOWN_UP("Scende e sale" en "Down, then up", -1, 1),
+    ;
+
+    val label get() = words.text
 }
 
 /** Le risposte degli esercizi con due o tre scelte fisse. */
-enum class Option(val label: String) {
-    SAME("Uguale"), DIFFERENT("Diverso"),
-    UP("Sale"), DOWN("Scende"),
-    YES("Sì"), NO("No"),
-    SAME_MELODY("Uguali"), DIFFERENT_MELODY("Diverse"),
-    ON_TIME("A tempo"), OFF_TIME("Fuori tempo"),
-    RESOLVED("A casa"), SUSPENDED("Sospesa"),
-    HOME("Casa"), NOT_HOME("Non casa"),
-    STEP("Passo"), LEAP("Salto"),
-    FIRST("Il primo"), SECOND("Il secondo"),
-    MAJOR("Maggiore"), MINOR("Minore"),
-    STILL("Resta"),
-    ROOT("Base"), THIRD("Terza"), FIFTH("Quinta"),
-    INSIDE("Nella scala"), OUTSIDE("Fuori"),
-    SAME_KEY("Stessa casa"), NEW_KEY("Casa nuova"),
-    SEVENTH("Settima"),
-    BLUE("C’è"), NOT_BLUE("Non c’è"),
-    HALF_STEP("Mezzo tono"), WHOLE_STEP("Un tono"),
+enum class Option(private val words: Words) {
+    SAME("Uguale" en "Same"), DIFFERENT("Diverso" en "Different"),
+    UP("Sale" en "Up"), DOWN("Scende" en "Down"),
+    YES("Sì" en "Yes"), NO("No" en "No"),
+    SAME_MELODY("Uguali" en "Same"), DIFFERENT_MELODY("Diverse" en "Different"),
+    ON_TIME("A tempo" en "On the beat"), OFF_TIME("Fuori tempo" en "Off the beat"),
+    RESOLVED("A casa" en "At home"), SUSPENDED("Sospesa" en "Hanging"),
+    HOME("Casa" en "Home"), NOT_HOME("Non casa" en "Not home"),
+    STEP("Passo" en "Step"), LEAP("Salto" en "Leap"),
+    FIRST("Il primo" en "The first"), SECOND("Il secondo" en "The second"),
+    MAJOR("Maggiore" en "Major"), MINOR("Minore" en "Minor"),
+    STILL("Resta" en "Stays"),
+    ROOT("Base" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"),
+    INSIDE("Nella scala" en "In the scale"), OUTSIDE("Fuori" en "Outside"),
+    SAME_KEY("Stessa casa" en "Same home"), NEW_KEY("Casa nuova" en "New home"),
+    SEVENTH("Settima" en "Seventh"),
+    BLUE("C’è" en "It’s there"), NOT_BLUE("Non c’è" en "Not there"),
+    HALF_STEP("Mezzo tono" en "Half step"), WHOLE_STEP("Un tono" en "Whole step"),
     ;
+
+    val label get() = words.text
 
     companion object {
         /** Le scelte di un esercizio, o null se si risponde in un altro modo. */

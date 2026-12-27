@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.core.content.edit
 import app.recia.exercise.Exercise
 import app.recia.exercise.Track
+import app.recia.text.Language
+import app.recia.text.LanguageChoice
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -39,6 +41,7 @@ enum class DayState { PRACTISED, REST, EMPTY }
 
 /** Gradini raggiunti, ripassi, giorni di esercizio e risultati, salvati solo sul telefono. */
 class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
+    private val resources = context.resources
     private val store = context.getSharedPreferences("progressi", Context.MODE_PRIVATE)
 
     fun level(exercise: Exercise) = store.getInt("gradino_${exercise.name}", 1).coerceIn(1, exercise.levels.size)
@@ -242,6 +245,17 @@ class Progress(context: Context, val today: () -> LocalDate = LocalDate::now) {
     var leftHanded: Boolean
         get() = store.getBoolean("mancino", false)
         set(value) = store.edit { putBoolean("mancino", value) }
+
+    /** La lingua dei testi. Finché non la si sceglie è quella del telefono. */
+    var languageChoice: LanguageChoice
+        get() = LanguageChoice.valueOf(store.getString("lingua", LanguageChoice.PHONE.name)!!)
+        set(value) = store.edit { putString("lingua", value.name) }
+
+    /** La lingua da usare adesso. */
+    fun language(): Language {
+        val phone = resources.configuration.locales
+        return languageChoice.language ?: Language.of(List(phone.size(), phone::get))
+    }
 
     fun markToday() {
         val days = days() + today()

@@ -7,12 +7,20 @@ import app.recia.music.Degree.SEVEN
 import app.recia.music.Degree.SIX
 import app.recia.music.Degree.THREE
 import app.recia.music.Degree.TWO
+import app.recia.text.Language
+import app.recia.text.Words
+import app.recia.text.en
+import app.recia.text.midSentence
+import app.recia.text.quoted
+import app.recia.text.tr
 
 /**
  * L'inizio di una melodia nota, tutta di pubblico dominio. [notes] sono semitoni e durate in battiti;
  * l'intervallo di riferimento va dalla nota [at] a quella dopo.
  */
-class Song(val title: String, private val at: Int, private vararg val notes: Pair<Int, Double>) {
+class Song(private val name: Words, private val at: Int, private vararg val notes: Pair<Int, Double>) {
+    val title get() = name.text
+
     /** Trasposta in modo che l'intervallo cominci da [first]. */
     fun score(first: Int): Score {
         var time = 0.0
@@ -31,68 +39,69 @@ class Song(val title: String, private val at: Int, private vararg val notes: Pai
  */
 enum class Interval(
     val semitones: Int,
-    val label: String,
+    private val words: Words,
     val from: Degree,
     val to: Degree,
     val upSong: Song? = null,
     val downSong: Song? = null,
-    private val upTip: String = "",
-    private val downTip: String = upTip,
+    private val upTip: Words = "" en "",
+    private val downTip: Words = upTip,
 ) {
     MINOR_SECOND(
-        1, "Seconda minore", THREE, FOUR,
-        Song("Inno alla gioia", 1, 4 to 1.0, 4 to 1.0, 5 to 1.0, 7 to 1.0),
-        Song("Per Elisa", 0, 4 to 0.6, 3 to 0.6, 4 to 0.6, 3 to 0.6, 4 to 0.6, -1 to 0.6, 2 to 0.6, 0 to 0.6, -3 to 1.5),
+        1, "Seconda minore" en "Minor second", THREE, FOUR,
+        Song("Inno alla gioia" en "Ode to Joy", 1, 4 to 1.0, 4 to 1.0, 5 to 1.0, 7 to 1.0),
+        Song("Per Elisa" en "Für Elise", 0, 4 to 0.6, 3 to 0.6, 4 to 0.6, 3 to 0.6, 4 to 0.6, -1 to 0.6, 2 to 0.6, 0 to 0.6, -3 to 1.5),
     ),
     MAJOR_SECOND(
-        2, "Seconda maggiore", ONE, TWO,
-        Song("Fra Martino", 0, 0 to 1.0, 2 to 1.0, 4 to 1.0, 0 to 1.0),
-        Song("Deck the Halls", 0, 7 to 1.5, 5 to 0.5, 4 to 1.0, 2 to 1.0, 0 to 1.0, 2 to 1.0, 4 to 1.0, 0 to 1.0),
+        2, "Seconda maggiore" en "Major second", ONE, TWO,
+        Song("Fra Martino" en "Frère Jacques", 0, 0 to 1.0, 2 to 1.0, 4 to 1.0, 0 to 1.0),
+        Song("Deck the Halls" en "Deck the Halls", 0, 7 to 1.5, 5 to 0.5, 4 to 1.0, 2 to 1.0, 0 to 1.0, 2 to 1.0, 4 to 1.0, 0 to 1.0),
     ),
     MINOR_THIRD(
-        3, "Terza minore", THREE, FIVE,
-        Song("Ninna nanna di Brahms", 1, 4 to 0.7, 4 to 0.7, 7 to 2.4),
-        Song("Astro del ciel", 2, 7 to 1.5, 9 to 0.5, 7 to 1.0, 4 to 2.5),
+        3, "Terza minore" en "Minor third", THREE, FIVE,
+        Song("Ninna nanna di Brahms" en "Brahms’ Lullaby", 1, 4 to 0.7, 4 to 0.7, 7 to 2.4),
+        Song("Astro del ciel" en "Silent Night", 2, 7 to 1.5, 9 to 0.5, 7 to 1.0, 4 to 2.5),
     ),
     MAJOR_THIRD(
-        4, "Terza maggiore", ONE, THREE,
-        Song("When the Saints", 0, 0 to 1.0, 4 to 1.0, 5 to 1.0, 7 to 2.5),
-        Song("Quinta di Beethoven", 2, 7 to 0.5, 7 to 0.5, 7 to 0.5, 3 to 2.5),
+        4, "Terza maggiore" en "Major third", ONE, THREE,
+        Song("When the Saints" en "When the Saints", 0, 0 to 1.0, 4 to 1.0, 5 to 1.0, 7 to 2.5),
+        Song("Quinta di Beethoven" en "Beethoven’s Fifth", 2, 7 to 0.5, 7 to 0.5, 7 to 0.5, 3 to 2.5),
     ),
     FOURTH(
-        5, "Quarta", ONE, FOUR,
-        Song("Marcia nuziale di Wagner", 0, 0 to 1.0, 5 to 1.2, 5 to 0.4, 5 to 2.0),
-        Song("Nella vecchia fattoria", 2, 12 to 1.0, 12 to 1.0, 12 to 1.0, 7 to 1.0, 9 to 1.0, 9 to 1.0, 7 to 2.0),
+        5, "Quarta" en "Fourth", ONE, FOUR,
+        Song("Marcia nuziale di Wagner" en "Here Comes the Bride", 0, 0 to 1.0, 5 to 1.2, 5 to 0.4, 5 to 2.0),
+        Song("Nella vecchia fattoria" en "Old MacDonald", 2, 12 to 1.0, 12 to 1.0, 12 to 1.0, 7 to 1.0, 9 to 1.0, 9 to 1.0, 7 to 2.0),
     ),
-    TRITONE(6, "Tritono", FOUR, SEVEN, upTip = "mezzo tono più della quarta"),
+    TRITONE(6, "Tritono" en "Tritone", FOUR, SEVEN, upTip = "mezzo tono più della quarta" en "a half step more than the fourth"),
     FIFTH(
-        7, "Quinta", ONE, FIVE,
-        Song("Brilla brilla la stellina", 1, 0 to 1.0, 0 to 1.0, 7 to 1.0, 7 to 1.0, 9 to 1.0, 9 to 1.0, 7 to 2.0),
-        Song("Minuetto in sol", 0, 7 to 1.2, 0 to 0.6, 2 to 0.6, 4 to 0.6, 5 to 0.6, 7 to 1.2, 0 to 1.2, 0 to 1.2),
+        7, "Quinta" en "Fifth", ONE, FIVE,
+        Song("Brilla brilla la stellina" en "Twinkle, Twinkle, Little Star", 1, 0 to 1.0, 0 to 1.0, 7 to 1.0, 7 to 1.0, 9 to 1.0, 9 to 1.0, 7 to 2.0),
+        Song("Minuetto in sol" en "Minuet in G", 0, 7 to 1.2, 0 to 0.6, 2 to 0.6, 4 to 0.6, 5 to 0.6, 7 to 1.2, 0 to 1.2, 0 to 1.2),
     ),
     MINOR_SIXTH(
-        8, "Sesta minore", THREE, ONE,
-        Song("The Entertainer", 2, 2 to 0.5, 3 to 0.5, 4 to 0.5, 12 to 1.0, 4 to 0.5, 12 to 1.0, 4 to 0.5, 12 to 2.0),
-        downTip = "mezzo tono più della quinta",
+        8, "Sesta minore" en "Minor sixth", THREE, ONE,
+        Song("The Entertainer" en "The Entertainer", 2, 2 to 0.5, 3 to 0.5, 4 to 0.5, 12 to 1.0, 4 to 0.5, 12 to 1.0, 4 to 0.5, 12 to 2.0),
+        downTip = "mezzo tono più della quinta" en "a half step more than the fifth",
     ),
     MAJOR_SIXTH(
-        9, "Sesta maggiore", ONE, SIX,
-        Song("My Bonnie", 0, 7 to 1.0, 16 to 1.5, 14 to 0.5, 12 to 1.0, 14 to 1.0, 12 to 1.0, 9 to 1.0, 7 to 1.0, 4 to 2.0),
-        downTip = "un tono più della quinta",
+        9, "Sesta maggiore" en "Major sixth", ONE, SIX,
+        Song("My Bonnie" en "My Bonnie", 0, 7 to 1.0, 16 to 1.5, 14 to 0.5, 12 to 1.0, 14 to 1.0, 12 to 1.0, 9 to 1.0, 7 to 1.0, 4 to 2.0),
+        downTip = "un tono più della quinta" en "a whole step more than the fifth",
     ),
-    MINOR_SEVENTH(10, "Settima minore", TWO, ONE, upTip = "un tono meno dell’ottava"),
-    MAJOR_SEVENTH(11, "Settima maggiore", ONE, SEVEN, upTip = "mezzo tono meno dell’ottava"),
-    OCTAVE(12, "Ottava", ONE, ONE, upTip = "la stessa nota, più in alto", downTip = "la stessa nota, più in basso"),
+    MINOR_SEVENTH(10, "Settima minore" en "Minor seventh", TWO, ONE, upTip = "un tono meno dell’ottava" en "a whole step less than the octave"),
+    MAJOR_SEVENTH(11, "Settima maggiore" en "Major seventh", ONE, SEVEN, upTip = "mezzo tono meno dell’ottava" en "a half step less than the octave"),
+    OCTAVE(12, "Ottava" en "Octave", ONE, ONE, upTip = "la stessa nota, più in alto" en "the same note, higher up", downTip = "la stessa nota, più in basso" en "the same note, lower down"),
     ;
 
-    private val lower = label.lowercase()
+    val label get() = words.text
+    private val lower get() = label.midSentence()
     private val masculine get() = this == TRITONE
 
     /** «la quinta», «l’ottava» */
-    val definite get() = if (this == OCTAVE) "l’$lower" else if (masculine) "il $lower" else "la $lower"
+    val definite get() = tr(if (this == OCTAVE) "l’$lower" else if (masculine) "il $lower" else "la $lower", "the $lower")
 
     /** «una quinta», «un’ottava» */
-    val indefinite get() = if (this == OCTAVE) "un’$lower" else if (masculine) "un $lower" else "una $lower"
+    val indefinite get() = tr(if (this == OCTAVE) "un’$lower" else if (masculine) "un $lower" else "una $lower", if (this == OCTAVE) "an $lower" else "a $lower")
 
     private val ofThis get() = if (this == OCTAVE) "dell’$lower" else if (masculine) "del $lower" else "della $lower"
 
@@ -102,11 +111,15 @@ enum class Interval(
     fun song(up: Boolean) = if (up) upSong else downSong
 
     /** A che cosa pensare per riconoscerlo: una canzone o l'intervallo vicino. */
-    fun hint(up: Boolean) = song(up)?.let { "«${it.title}»" } ?: if (up) upTip else downTip
+    fun hint(up: Boolean) = song(up)?.let { quoted(it.title) } ?: (if (up) upTip else downTip).text
 
     /** «mezzo tono più ampia della terza maggiore» */
     fun compare(other: Interval): String {
         val distance = kotlin.math.abs(semitones - other.semitones)
+        if (Language.current == Language.ENGLISH) {
+            val size = if (distance == 1) "a half step" else if (distance == 2) "a whole step" else "${HALF_STEPS[distance - 3]} half steps"
+            return "$size ${if (semitones > other.semitones) "wider" else "narrower"} than ${other.definite}"
+        }
         val tones = when (distance) {
             1 -> "mezzo tono"
             2 -> "un tono"
@@ -119,6 +132,7 @@ enum class Interval(
 
     companion object {
         private val TONES = listOf("zero", "un", "due", "tre", "quattro", "cinque")
+        private val HALF_STEPS = listOf("three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven")
         fun of(semitones: Int) = entries[kotlin.math.abs(semitones) - 1]
 
         /** Prima ampiezze lontane, poi sempre più vicine. L'ultimo gruppo, facoltativo, li contiene tutti. */

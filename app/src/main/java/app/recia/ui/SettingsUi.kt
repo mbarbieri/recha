@@ -12,11 +12,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -33,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recia.lesson.AppViewModel
 import app.recia.lesson.SettingsScreen
+import app.recia.text.LanguageChoice
+import app.recia.text.tr
 
 /** Ogni interruttore vale appena lo si tocca: non c'è niente da salvare. */
 @Composable
@@ -41,28 +47,30 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
     ScreenLayout(bottom = {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(model::goHome) { Icon(Icons.back, "Indietro", tint = Palette.ink) }
-                PageTitle("Impostazioni")
+                IconButton(model::goHome) { Icon(Icons.back, tr("Indietro", "Back"), tint = Palette.ink) }
+                PageTitle(tr("Impostazioni", "Settings"))
             }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val guitar = screen.guitar
-                Section("Chitarra")
+                Section(tr("Lingua", "Language"))
+                LanguageCard(screen.language, model::setLanguage)
+                Section(tr("Chitarra", "Guitar"))
                 SwitchCard(
-                    "Chitarra nelle lezioni",
+                    tr("Chitarra nelle lezioni", "Guitar in lessons"),
                     when {
-                        !guitar.available -> "Si può accendere quando il livello 6 è completo. Intanto puoi provare gli esercizi in fondo al Percorso."
-                        screen.daily -> "Quattro domande sulla chitarra nella sessione di ogni giorno."
-                        else -> "Resta una lezione al giorno: una volta il percorso normale, una volta quello per chitarra. Se lo spegni, i progressi restano."
+                        !guitar.available -> tr("Si può accendere quando il livello 6 è completo. Intanto puoi provare gli esercizi in fondo al Percorso.", "You can turn it on when level 6 is complete. Meanwhile you can try the exercises at the bottom of the Path.")
+                        screen.daily -> tr("Quattro domande sulla chitarra nella sessione di ogni giorno.", "Four guitar questions in each daily session.")
+                        else -> tr("Resta una lezione al giorno: una volta il percorso normale, una volta quello per chitarra. Se lo spegni, i progressi restano.", "It’s still one lesson a day: one from the normal path, then one from the guitar path. If you turn it off, your progress stays.")
                     },
                     guitar.on, guitar.available, model::setGuitar,
                 )
-                SwitchCard("Tastiera per mancini", "Specchia i tasti da destra a sinistra.", guitar.leftHanded, true, model::setLeftHanded)
-                Section("Ritmo")
+                SwitchCard(tr("Tastiera per mancini", "Left-handed fretboard"), tr("Specchia i tasti da destra a sinistra.", "Mirrors the frets from right to left."), guitar.leftHanded, true, model::setLeftHanded)
+                Section(tr("Ritmo", "Rhythm"))
                 SwitchCard(
-                    "Battere il tempo", "Se lo spegni, nelle lezioni gli esercizi da battere sullo schermo diventano domande a cui rispondere.",
+                    tr("Battere il tempo", "Tapping the beat"), tr("Se lo spegni, nelle lezioni gli esercizi da battere sullo schermo diventano domande a cui rispondere.", "If you turn it off, exercises you tap on the screen become questions to answer in your lessons."),
                     screen.tapping, true, model::setTapping,
                 )
             }
@@ -73,6 +81,28 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
 @Composable
 private fun Section(name: String) =
     Text(name, style = display(20.sp), modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+
+/** I nomi delle lingue restano nella loro lingua, così si ritrova sempre la propria. */
+@Composable
+private fun LanguageCard(selected: LanguageChoice, onChoose: (LanguageChoice) -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Palette.line, shape).selectableGroup()) {
+        LanguageChoice.entries.forEach { choice ->
+            val name = when (choice) {
+                LanguageChoice.PHONE -> tr("Come il telefono", "Same as phone")
+                LanguageChoice.ITALIAN -> "Italiano"
+                LanguageChoice.ENGLISH -> "English"
+            }
+            Row(
+                Modifier.fillMaxWidth().selectable(choice == selected, role = Role.RadioButton) { onChoose(choice) }.padding(16.dp, 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(name, style = body(17.sp, weight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                RadioButton(choice == selected, null, colors = RadioButtonDefaults.colors(selectedColor = Palette.blue, unselectedColor = Palette.muted))
+            }
+        }
+    }
+}
 
 @Composable
 private fun SwitchCard(title: String, text: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
