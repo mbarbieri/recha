@@ -1,6 +1,6 @@
-# Recia
+# Recha
 
-An Android app for training your relative ear. Version 0.17 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
+An Android app for training your relative ear. Version 0.18 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
 
 The app is in English and Italian. It follows the phone's language, and you can change it in Settings.
 
@@ -71,7 +71,7 @@ Comments in the code are in Italian.
 - `tools/prepara_campioni.py`: rebuilds the piano samples in `assets/piano`. `tools/prepara_strumenti.py` does the same for classical guitar, vibraphone and clarinet, `tools/prepara_chitarra.py` for the electric guitar.
 
 `:app:assembleRelease` signs the APK only if it finds a `firma.properties` file in the root folder, or at the path
-in the `RECIA_FIRMA` environment variable, with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
+in the `RECHA_FIRMA` environment variable, with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
 The key of the official app is private and is not in this repository.
 
 ## License

@@ -1,4 +1,4 @@
-# Recia website
+# Recha website
 
 The page that presents the app, in Italian (`index.html`) and English (`en/index.html`). Plain HTML, CSS and JavaScript: nothing to build, no requests to other sites, no cookies.
 
@@ -15,6 +15,6 @@ To see it on your computer, run this in the folder and open http://localhost:800
 The folder is called `docs` because GitHub Pages can serve it directly. The repository has to be public (or on a paid plan).
 
 1. In Settings > Pages choose "Deploy from a branch", then `main` and `/docs`.
-2. The site appears at https://mbarbieri.github.io/recia/. From then on, every change to `docs` on `main` updates it. At a different address, update the `hreflang` and `og:` lines in the two pages.
+2. The site appears at https://mbarbieri.github.io/recha/. From then on, every change to `docs` on `main` updates it. At a different address, update the `hreflang` and `og:` lines in the two pages.
 
-The download button points to the file `recia.apk` of the latest GitHub release, so every release must include an APK with that exact name. Sign it with the private key of the official app: Android accepts updates only from the same key.
+The download button points to the file `recha.apk` of the latest GitHub release, so every release must include an APK with that exact name. Sign it with the private key of the official app: Android accepts updates only from the same key.

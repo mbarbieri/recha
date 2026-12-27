@@ -8,20 +8,20 @@ plugins {
 }
 
 android {
-    namespace = "app.recia"
+    namespace = "app.recha"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.recia"
+        applicationId = "app.recha"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.17"
+        versionCode = 18
+        versionName = "0.18"
     }
 
     // La chiave privata sta fuori dal repository. firma.properties contiene storeFile (relativo a quel file),
     // storePassword, keyAlias e keyPassword. Senza quel file l'APK di release resta non firmato.
-    val signingFile = file(System.getenv("RECIA_FIRMA") ?: rootProject.file("firma.properties").path)
+    val signingFile = file(System.getenv("RECHA_FIRMA") ?: rootProject.file("firma.properties").path)
     if (signingFile.exists()) {
         val signing = Properties().apply { signingFile.inputStream().use { load(it) } }
         signingConfigs.create("release") {
