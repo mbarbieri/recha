@@ -1,6 +1,6 @@
 # Recia
 
-App Android per allenare l'orecchio relativo. La versione 0.11 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale). Chi li finisce trova la sessione quotidiana. Per chi suona c'è un percorso chitarra facoltativo, per ora sul blues.
+App Android per allenare l'orecchio relativo. La versione 0.12 contiene tutti gli otto livelli del percorso: 1 (Suoni), 2 (Casa), 3 (Primi gradi), 4 (Scala maggiore), 5 (Intervalli), 6 (Accordi), 7 (Minore e colori) e 8 (Musica reale). Chi li finisce trova la sessione quotidiana. Per chi suona c'è un percorso chitarra facoltativo, per ora sul blues.
 
 - **Lezione di oggi:** 12 domande scelte in base ai progressi. Prima il ripasso, poi un esercizio nuovo, poi domande miste.
 - **Sfida del giorno:** cinque domande sugli esercizi già incontrati, una volta al giorno.
@@ -10,8 +10,9 @@ App Android per allenare l'orecchio relativo. La versione 0.11 contiene tutti gl
 - **Sessione quotidiana:** dopo il livello 8, 12 domande nuove ogni giorno: quattro di ripasso, quattro sul tema della settimana,
   due miste e due di musica reale. Strumento e tonalità cambiano sempre. Ogni tema ha quattro gradini di difficoltà (più veloce, più lungo):
   si sale dopo tre risposte giuste di fila, si scende a ogni errore. In fondo al Percorso si può provare senza toccare i progressi.
-- **Percorso chitarra:** facoltativo, si accende nel Percorso dopo il livello 6; gli esercizi si provano anche prima. Resta una lezione al giorno,
+- **Percorso chitarra:** facoltativo, si accende nelle Impostazioni dopo il livello 6; gli esercizi si provano anche prima. Resta una lezione al giorno,
   una volta normale e una volta di blues; nella sessione quotidiana quattro domande su dodici sono di blues. Si risponde solo sullo schermo.
+- **Impostazioni:** dall'ingranaggio in alto. Chitarra nelle lezioni, tastiera per mancini, battere il tempo.
 - **Serie di giorni:** basta la lezione o la sfida, e un giorno di riposo a settimana non la interrompe.
 
 Alcuni esercizi:
