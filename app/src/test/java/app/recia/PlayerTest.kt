@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.recia.audio.AndroidPlayer
 import app.recia.audio.Clip
-import app.recia.audio.PianoRenderer
+import app.recia.audio.SampleRenderer
 import app.recia.music.melody
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +43,7 @@ class PlayerTest {
         ShadowAudioTrack.addAudioDataListener { _, data, _ -> synchronized(bytes) { bytes.write(data) } }
         player.play(Clip.MINE to melody(listOf(60)), Clip.RIGHT to melody(listOf(64)))
         // Qui l'audio simulato è istantaneo, quindi si contano i campioni e non gli stati intermedi.
-        val piano = PianoRenderer.load(context.assets::open)
+        val piano = SampleRenderer.load(context.assets::open)
         val scores = listOf(60, 64).map { piano.render(melody(listOf(it))) }
         val total = scores.sumOf { it.size + 22_050 } * 2
         waitFor("entrambi i brani") { synchronized(bytes) { bytes.size() } >= total }

@@ -22,6 +22,12 @@ data class Ask(
     val forced: Any? = null,
 ) : Step
 
+/** Mescola evitando, se si può, due domande uguali di seguito. */
+internal fun spread(exercises: List<Exercise>, random: Random): List<Exercise> {
+    fun repeats(list: List<Exercise>) = list.zipWithNext().count { (a, b) -> a == b }
+    return List(40) { exercises.shuffled(random) }.minBy(::repeats)
+}
+
 /** Sceglie che cosa fare oggi in base ai progressi. */
 class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default) {
     private val skills = all.filter { !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
@@ -107,13 +113,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         val main = List(times) { focus!! }
         val others = pool.filter { it != focus }.take(count - main.size)
         val again = (pool - Exercise.TAP).ifEmpty { pool }.let { all -> (all - setOfNotNull(focus)).ifEmpty { all } }
-        return spread(main + others + repeating(again, count - main.size - others.size))
-    }
-
-    /** Mescola evitando, se si può, due domande uguali di seguito. */
-    private fun spread(exercises: List<Exercise>): List<Exercise> {
-        fun repeats(list: List<Exercise>) = list.zipWithNext().count { (a, b) -> a == b }
-        return List(40) { exercises.shuffled(random) }.minBy(::repeats)
+        return spread(main + others + repeating(again, count - main.size - others.size), random)
     }
 
     /** Cinque domande miste senza aiuti sugli esercizi già incontrati; nessuna finché non se ne incontra uno. */
@@ -135,7 +135,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         val exercises = skills.map { it.exercise }.filter { it.stage == stage }
         val tapping = exercises.filter { it == Exercise.TAP }
         val others = (exercises - Exercise.TAP).shuffled(random).sortedBy { Option.of(it) != null }
-        val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size)))
+        val questions = ask("Test, livello $stage", spread(tapping + repeating(others, TEST_QUESTIONS - tapping.size), random))
         val names = when (stage) {
             2 -> Exercise.NUMBER
             3 -> Exercise.DEGREES
@@ -159,6 +159,9 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
         const val MIXED = "Domande miste"
         const val CHALLENGE = "Sfida del giorno"
 
+        /** Le domande che un errore precedente non può sostituire. */
+        private val KEPT_PHASES = setOf(REVIEW, TODAY, SessionPlan.REAL)
+
         /** Al secondo gradino presentano un grado, un accordo o una tonalità mai sentiti. */
         private val NEW_DEGREE_AT_TWO = setOf(
             Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES, Exercise.CHORDS, Exercise.MINOR_DEGREES,
@@ -181,7 +184,7 @@ class LessonPlan(all: List<Skill>, private val today: LocalDate, skipsTapping: B
          * Prende il posto di una domanda senza aiuti, così la lezione non si allunga.
          */
         fun requeue(steps: List<Step>, mistakeAt: Int, exercise: Exercise, answer: Any): List<Step> {
-            fun free(i: Int) = (steps[i] as? Ask)?.let { !it.aidVisible && it.forced == null && it.phase != REVIEW && it.phase != TODAY } == true
+            fun free(i: Int) = (steps[i] as? Ask)?.let { !it.aidVisible && it.forced == null && it.phase !in KEPT_PHASES } == true
             val later = (mistakeAt + 2..steps.lastIndex).filter(::free)
             val slot = later.firstOrNull { (steps[it] as Ask).exercise == exercise } ?: later.firstOrNull() ?: return steps
             return steps.toMutableList().also { it[slot] = (it[slot] as Ask).copy(exercise = exercise, forced = answer) }

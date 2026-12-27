@@ -39,7 +39,7 @@ interface Player {
 class AndroidPlayer(context: Context, private val scope: CoroutineScope) : Player {
     private val app = context.applicationContext
     private val manager = app.getSystemService(AudioManager::class.java)
-    private val renderer = scope.async(Dispatchers.IO) { PianoRenderer.load(app.assets::open) }
+    private val renderer = scope.async(Dispatchers.IO) { SampleRenderer.load(app.assets::open) }
     private val state = MutableStateFlow<Playing?>(null)
     override val playing: StateFlow<Playing?> = state
     private var job: Job? = null

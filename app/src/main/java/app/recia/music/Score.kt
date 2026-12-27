@@ -1,6 +1,14 @@
 package app.recia.music
 
-enum class Instrument { PIANO, CLICK }
+/** [folder] contiene i campioni; il clic invece è calcolato. */
+enum class Instrument(val folder: String?) {
+    PIANO("piano"), GUITAR("guitar"), VIBRAPHONE("vibraphone"), CLARINET("clarinet"), CLICK(null);
+
+    companion object {
+        /** Quelli che suonano una nota. */
+        val PITCHED = entries.filter { it.folder != null }
+    }
+}
 
 /** Una nota da suonare. Con [gain] 0 è muta e serve solo a dare il [cue].
  * [cue] dice allo schermo che cosa evidenziare mentre si sente. */
@@ -25,6 +33,14 @@ data class Score(val events: List<SoundEvent>) {
 
     /** Due suoni insieme. */
     fun with(other: Score) = Score(events + other.events)
+
+    /** Lo stesso brano con un altro strumento, [speed] volte più veloce. I clic restano clic. */
+    fun played(instrument: Instrument, speed: Double) = Score(events.map {
+        it.copy(
+            start = it.start / speed, duration = it.duration / speed,
+            instrument = if (it.instrument == Instrument.PIANO) instrument else it.instrument,
+        )
+    })
 
     /** Tutto il brano evidenzia la stessa cosa; con null non evidenzia nulla. */
     fun withCue(cue: Int?) = Score(events.map { it.copy(cue = cue) })

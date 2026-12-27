@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,9 +66,13 @@ import androidx.compose.ui.unit.sp
 import app.recia.R
 import app.recia.exercise.Exercise
 import app.recia.lesson.AppViewModel
+import app.recia.lesson.Daily
 import app.recia.lesson.DayState
 import app.recia.lesson.HomeScreen
+import app.recia.lesson.Ladder
 import app.recia.lesson.Skill
+import app.recia.lesson.Theme
+import app.recia.lesson.ThemeProgress
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
@@ -128,15 +133,18 @@ private val Exercise.icon
 @Composable
 fun PathTab(screen: HomeScreen, model: AppViewModel) {
     var chosen by rememberSaveable { mutableStateOf<Exercise?>(null) }
+    val streak = screen.streak.takeIf { it > 0 }
+    if (screen.daily != null) DailySection(screen.daily, streak, model)
     Exercise.stages.forEachIndexed { i, name ->
-        StageHeader(i + 1, name, screen.streak.takeIf { i == 0 && it > 0 })
+        StageHeader("Livello ${i + 1} di 8", name, STAGE_ICONS[i], streak.takeIf { i == 0 && screen.daily == null })
         if (screen.testStage == i + 1) {
             InfoCard(Icons.target, "Sai già queste cose?", "Fai il test: 12 domande per saltare il livello ${i + 1}.", model::startTest)
         }
         StagePath(screen.skills.filter { it.exercise.stage == i + 1 }, screen) { chosen = it }
     }
+    if (screen.daily == null) TrialSection(model)
     Text(
-        "La lezione di oggi sceglie da sola che cosa fare. Se vuoi, tocca un esercizio per provarlo da solo.",
+        "La ${if (screen.daily == null) "lezione" else "sessione"} di oggi sceglie da sola che cosa fare. Se vuoi, tocca un esercizio per provarlo da solo.",
         style = body(15.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
     )
     chosen?.let { exercise ->
@@ -148,7 +156,7 @@ fun PathTab(screen: HomeScreen, model: AppViewModel) {
 }
 
 @Composable
-private fun StageHeader(number: Int, name: String, streak: Int?) {
+private fun StageHeader(label: String, name: String, icon: ImageVector, streak: Int?) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.ink).padding(16.dp, 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -157,9 +165,9 @@ private fun StageHeader(number: Int, name: String, streak: Int?) {
         Box(
             Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Palette.yellow),
             contentAlignment = Alignment.Center,
-        ) { Icon(listOf(Icons.sound, Icons.home, Icons.stairs, Icons.scale, Icons.interval, Icons.chord, Icons.moon, Icons.notes)[number - 1], null, Modifier.size(30.dp), tint = Palette.ink) }
+        ) { Icon(icon, null, Modifier.size(30.dp), tint = Palette.ink) }
         Column(Modifier.weight(1f)) {
-            Text("Livello $number di 8", style = body(14.sp, Color(0xFFC9D3EA)))
+            Text(label, style = body(14.sp, Color(0xFFC9D3EA)))
             Text(name, style = display(24.sp, Color.White), modifier = Modifier.semantics { heading() })
         }
         if (streak != null) {
@@ -167,6 +175,77 @@ private fun StageHeader(number: Int, name: String, streak: Int?) {
             Text(days(streak), style = body(16.sp, Palette.yellow, FontWeight.Bold))
         }
     }
+}
+
+private val STAGE_ICONS = listOf(Icons.sound, Icons.home, Icons.stairs, Icons.scale, Icons.interval, Icons.chord, Icons.moon, Icons.notes)
+
+private val Theme.icon
+    get() = when (this) {
+        Theme.INTERVALS -> Icons.interval
+        Theme.DEGREES -> Icons.stairs
+        Theme.MELODY -> Icons.notes
+        Theme.CHORDS -> Icons.chord
+        Theme.BASS -> Icons.bassVoice
+        Theme.MODE -> Icons.moon
+        Theme.KEY -> Icons.home
+        Theme.RHYTHM -> Icons.eighths
+    }
+
+/** In cima al Percorso, quando è finito. */
+@Composable
+private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val (theme, chosen) = daily.week
+    StageHeader("Ogni giorno", "Sessione quotidiana", Icons.sun, streak)
+    InfoCard(
+        theme.icon, "Tema della settimana: ${theme.label.lowercase()}",
+        (if (chosen) "L’hai scelto tu." else "Suggerito dai tuoi punti deboli.") + " Tocca per cambiarlo.",
+    ) { choosing = true }
+    if (choosing) {
+        ChoiceDialog(
+            "Tema della settimana", "Quattro domande al giorno, fino a domenica.",
+            Theme.entries.map { it.label }, selected = theme.ordinal, { choosing = false },
+        ) {
+            choosing = false
+            model.chooseTheme(Theme.entries[it])
+        }
+    }
+}
+
+/** In fondo al Percorso, finché non è finito: la sessione si può provare senza conseguenze. */
+@Composable
+private fun TrialSection(model: AppViewModel) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    StageHeader("Dopo il livello 8", "Sessione quotidiana", Icons.sun, null)
+    InfoCard(Icons.sun, "Prova la sessione", "È quella che arriva a percorso finito. I tuoi progressi non cambiano.") { choosing = true }
+    if (choosing) {
+        ChoiceDialog(
+            "Prova la sessione", "Dodici domande da tutti i livelli. La difficoltà poi si regola da sola: da dove parti?",
+            Ladder.STEPS.mapIndexed { i, name -> "${i + 1}. $name" }, selected = 0, { choosing = false },
+        ) {
+            choosing = false
+            model.startTrial(it + 1)
+        }
+    }
+}
+
+/** Un elenco in cui un tocco basta per scegliere. */
+@Composable
+private fun ChoiceDialog(title: String, text: String, choices: List<String>, selected: Int, onDismiss: () -> Unit, onChoose: (Int) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.background,
+        title = { Text(title, style = display(24.sp)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(text, style = body(16.sp, Palette.muted))
+                choices.forEachIndexed { i, name ->
+                    SecondaryButton(name, { onChoose(i) }, Modifier.fillMaxWidth(), edge = if (selected == i) Palette.blue else Palette.line)
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text("Annulla", style = display(16.sp, Palette.blue)) } },
+    )
 }
 
 /** Posizione orizzontale delle tappe, come nei mock-up. */
@@ -435,6 +514,16 @@ fun ProgressTab(screen: HomeScreen) {
             style = body(15.sp, Palette.muted),
         )
     }
+    screen.daily?.let { daily ->
+        Card {
+            Text("I temi della sessione", style = display(21.sp))
+            daily.themes.forEach { (theme, progress) -> ThemeRow(theme, progress) }
+            Text(
+                "Tre risposte giuste di fila rendono un tema più difficile, un errore più facile. Il confronto è solo con te stesso.",
+                style = body(14.sp, Palette.muted),
+            )
+        }
+    }
     Card {
         Text("Le tue abilità", style = display(21.sp))
         val known = screen.skills.filter { it.introduced }
@@ -491,6 +580,26 @@ private fun WeekDay(day: LocalDate, state: DayState, isToday: Boolean, modifier:
 }
 
 @Composable
+private fun ThemeRow(theme: Theme, progress: ThemeProgress) {
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(theme.label, style = body(16.sp, weight = FontWeight.Bold), modifier = Modifier.weight(1f))
+            Text("gradino ${progress.step} di ${Ladder.STEPS.size}", style = body(14.sp, weight = FontWeight.SemiBold))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (step in 1..Ladder.STEPS.size) {
+                Box(
+                    Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (step <= progress.step) Palette.yellow else Palette.line),
+                )
+            }
+        }
+        val before = progress.before?.let { if (it == progress.step) " · come quattro settimane fa" else " · quattro settimane fa: $it" }
+        Text(Ladder.STEPS[progress.step - 1] + before.orEmpty(), style = body(14.sp, Palette.muted))
+    }
+}
+
+@Composable
 private fun SkillRow(skill: Skill, today: LocalDate) {
     val exercise = skill.exercise
     val atLast = skill.level >= exercise.required
@@ -532,6 +641,7 @@ private fun Credits(onClose: () -> Unit) {
             Text(
                 "Suoni di pianoforte: Salamander Grand Piano V3 di Alexander Holm, licenza CC BY 3.0 " +
                     "(creativecommons.org/licenses/by/3.0). Le registrazioni sono state accorciate, accordate e portate allo stesso volume.\n\n" +
+                    "Chitarra, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT.\n\n" +
                     "Caratteri: Fredoka e Figtree, SIL Open Font License 1.1.",
                 style = body(16.sp),
             )
