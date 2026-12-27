@@ -64,7 +64,7 @@ class FamousTune(private val name: Words, val beatsPerBar: Int, notes: String, c
             FamousTune("Astro del ciel" en "Silent Night", 3, "4:1.5 5:.5 4|2:3|4:1.5 5:.5 4|2:3|8:2 8|6:3|7:2 7|4:3|5:2 5|7:1.5 6:.5 5|4:1.5 5:.5 4|2:3", "0|0|0|0|4|4|0|0|3|3|0|0"),
             FamousTune("Oh! Susanna" en "Oh! Susanna", 4, "0:.5 1:.5|2 4 4:1.5 5:.5|4 2 0:1.5 1:.5|2 2 1 0|1:3 0:.5 1:.5|2 4 4:1.5 5:.5|4 2 0:1.5 1:.5|2 2 1 1|0:4", "0|0|0|4|0|0|0 4|0", pickup = true),
             FamousTune("Valzer delle candele" en "Auld Lang Syne", 4, "-3|0:1.5 0:.5 0 2|1:1.5 0:.5 1 2|0:1.5 0:.5 2 4|5:3 5|4:1.5 2:.5 2 0|1:1.5 0:.5 1 2|0:1.5 -2:.5 -2 -3|0:4", "0|4|0|3|0|4|3 4|0", pickup = true),
-            FamousTune("Ninna nanna di Brahms" en "Brahms’ Lullaby", 3, "2:.5 2:.5|4:2 2:.5 2:.5|4:2 2:.5 4:.5|7 6 5|5 4 1:.5 2:.5|3:2 1:.5 2:.5|3:2 1:.5 3:.5|6:.5 5:.5 4 6|7:3", "0|0|0|0|4|4|4|0", pickup = true),
+            FamousTune("Ninna nanna di Brahms" en "Brahms’ Lullaby", 3, "2:.5 2:.5|4:1.5 2:.5 2|4:2 2:.5 4:.5|7 6:1.5 5:.5|5 4 1:.5 2:.5|3 1 1:.5 2:.5|3:2 1:.5 3:.5|6:.5 5:.5 4 6|7:3", "0|0|0|0|4|4|4|0", pickup = true),
             FamousTune("Tanti auguri a te" en "Happy Birthday", 3, "-3:.5 -3:.5|-2 -3 0|-1:2 -3:.5 -3:.5|-2 -3 1|0:2 -3:.5 -3:.5|4 2 0|-1 -2 3:.5 3:.5|2 0 1|0:3", "0|4|4|0|0|3|0 0 4|0", pickup = true),
             FamousTune("When the Saints" en "When the Saints", 4, "0 2 3|4:5 0 2 3|4:5 0 2 3|4:2 2:2|0:2 2:2|1:4", "0|0|0|0|0|0|4", pickup = true),
             FamousTune("Piccola serenata notturna" en "Eine kleine Nachtmusik", 4, "0:1.5 -3:.5 0:1.5 -3:.5|0:.5 -3:.5 0:.5 2:.5 4:2|3:1.5 1:.5 3:1.5 1:.5|3:.5 1:.5 -1:.5 1:.5 -3:2", "0|0|4|4"),
