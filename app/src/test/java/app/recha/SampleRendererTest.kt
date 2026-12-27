@@ -1,6 +1,6 @@
 package app.recha
 
-import app.recha.audio.SampleRenderer
+import app.recha.audio.loadSamples
 import app.recha.audio.PitchDetector
 import app.recha.audio.SAMPLE_RATE
 import app.recha.exercise.Exercise
@@ -25,7 +25,7 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 class SampleRendererTest {
-    private val renderer = SampleRenderer.load { File("src/main/assets", it).inputStream() }
+    private val renderer = loadSamples { File("src/main/assets", it).inputStream() }
 
     private fun energy(audio: ShortArray, frequency: Double): Double {
         val from = SAMPLE_RATE / 10

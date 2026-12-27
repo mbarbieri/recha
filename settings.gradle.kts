@@ -6,11 +6,12 @@ pluginManagement {
     }
 }
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    // Il plugin di Kotlin per il web aggiunge da sé gli indirizzi di Node e Yarn.
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         google()
         mavenCentral()
     }
 }
 rootProject.name = "Recha"
-include(":app")
+include(":app", ":shared")

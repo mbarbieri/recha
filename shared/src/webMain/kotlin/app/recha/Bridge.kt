@@ -1,0 +1,44 @@
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
+package app.recha
+
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsAny
+import kotlin.js.JsName
+import org.khronos.webgl.Float32Array
+
+/** Ciò che sa fare solo il browser: sta in `resources/ponte.js`. */
+@JsName("ponte")
+external object Bridge : JsAny {
+    /** I campioni a 44.100 Hz tra -1 e 1, o null se il file non si può caricare. */
+    fun loadSample(path: String, done: (Float32Array?) -> Unit)
+    fun play(samples: Float32Array)
+
+    /** Secondi già usciti dall'altoparlante, negativi se non sta suonando niente. */
+    fun position(): Double
+    fun stop()
+
+    fun openMicrophone(done: (Boolean) -> Unit)
+
+    /** Riempie [window] con gli ultimi campioni sentiti, a 44.100 Hz. */
+    fun readMicrophone(window: Float32Array)
+    fun closeMicrophone()
+
+    fun read(key: String): String?
+    fun write(key: String, value: String)
+    fun remove(key: String)
+
+    /** Le lingue del browser, separate da virgole. */
+    fun languages(): String
+    fun setLanguage(code: String)
+    fun uptimeMillis(): Double
+    fun onVisible(changed: (Boolean) -> Unit)
+    fun onBack(pressed: () -> Unit)
+
+    /** Prepara il browser a segnalare il prossimo «indietro» invece di uscire. */
+    fun holdBack()
+
+    /** Vero in Safari su iPhone e iPad, prima di aggiungere Recha alla schermata Home. */
+    fun needsInstall(): Boolean
+    fun ready()
+}

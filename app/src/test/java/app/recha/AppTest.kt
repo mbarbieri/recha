@@ -17,6 +17,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import app.recha.lesson.AndroidStore
+import app.recha.text.plusDays
+import app.recha.text.minusDays
 import app.recha.audio.Clip
 import app.recha.audio.Player
 import app.recha.audio.Playing
@@ -83,7 +86,7 @@ import app.recha.ui.RechaApp
 import app.recha.ui.RechaTheme
 import java.io.File
 import java.time.Duration
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
@@ -113,9 +116,9 @@ class FakePlayer : Player {
 class AppTest {
     @get:Rule val compose = createComposeRule()
 
-    private var day = LocalDate.of(2027, 1, 4)
+    private var day = LocalDate(2027, 1, 4)
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val progress = Progress(context) { day }
+    private val progress = Progress(AndroidStore(context)) { day }
     private val player = FakePlayer()
     private var voice = listOf<Double?>()
     private val model = AppViewModel(progress, QuestionFactory(Random(3)), { voice.asFlow() }) { player }
@@ -445,10 +448,10 @@ class AppTest {
         compose.onNodeWithText("Prima fai una lezione").assertExists()
         Exercise.path.take(4).forEach(progress::markIntroduced)
         listOf(3, 4, null, 5, 2, 4).forEachIndexed { i, right ->
-            day = LocalDate.of(2027, 1, 4).plusDays(i.toLong())
+            day = LocalDate(2027, 1, 4).plusDays(i)
             if (right != null) { progress.saveChallenge(right); progress.markToday() }
         }
-        day = LocalDate.of(2027, 1, 10)
+        day = LocalDate(2027, 1, 10)
         model.show(Tab.CHALLENGE)
         shot("sfida")
         compose.onNodeWithText("Inizia la sfida").performClick()
@@ -474,14 +477,14 @@ class AppTest {
         Exercise.path.take(5).forEachIndexed { i, exercise ->
             progress.setLevel(exercise, if (i == 3) 2 else exercise.required)
             repeat(if (i < 3) 20 else 6) {
-                day = LocalDate.of(2027, 1, 4).plusDays(it / 7L)
+                day = LocalDate(2027, 1, 4).plusDays(it / 7)
                 progress.markToday()
                 progress.record(exercise, it != 3)
             }
         }
-        day = LocalDate.of(2027, 1, 8)
+        day = LocalDate(2027, 1, 8)
         progress.markToday()
-        day = LocalDate.of(2027, 1, 9)
+        day = LocalDate(2027, 1, 9)
         model.show(Tab.PROGRESS)
         compose.setContent { RechaTheme { RechaApp(model) } }
         shot("progressi")
@@ -853,7 +856,7 @@ class AppTest {
         repeat(20) { assertNull(progress.record(exercise, true)) }
         day = day.plusDays(1)
         assertEquals(LevelChange.ACQUIRED, progress.record(exercise, true))
-        for (interval in listOf(1L, 3L, 7L, 14L, 30L, 30L)) {
+        for (interval in listOf(1, 3, 7, 14, 30, 30)) {
             assertEquals(day.plusDays(interval), progress.skill(exercise).due)
             // Prima della scadenza una risposta giusta non cambia niente.
             progress.record(exercise, true)
@@ -927,7 +930,7 @@ class AppTest {
         // Il primo livello vale subito, anche se poi si esce.
         val skills = progress.skills().filter { it.exercise.stage == 1 }
         assertTrue(skills.all { it.acquired && it.fromTest && it.level == it.exercise.required })
-        assertEquals(listOf(1L, 1L, 2L, 2L, 3L, 3L, 4L), skills.map { it.due!!.toEpochDay() - day.toEpochDay() }.sorted())
+        assertEquals(listOf(1L, 1L, 2L, 2L, 3L, 3L, 4L), skills.map { it.due!!.toEpochDays() - day.toEpochDays() }.sorted())
         assertEquals("Livello 1 superato! Ora il livello 2", (model.screen as LessonScreen).phase)
         shot("test_2_ascolto")
         compose.onNodeWithText("Continua").performClick()
@@ -1239,7 +1242,7 @@ class AppTest {
         }
         english("fine_sessione")
         // La scelta resta, e si può tornare alla lingua del telefono.
-        assertEquals(LanguageChoice.ENGLISH, Progress(context).languageChoice)
+        assertEquals(LanguageChoice.ENGLISH, Progress(AndroidStore(context)).languageChoice)
         model.setLanguage(LanguageChoice.PHONE)
         compose.onNodeWithText("Impostazioni").assertExists()
     }

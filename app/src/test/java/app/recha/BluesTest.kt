@@ -2,8 +2,10 @@ package app.recha
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.recha.lesson.AndroidStore
+import app.recha.audio.loadSamples
+import app.recha.text.plusDays
 import app.recha.audio.SAMPLE_RATE
-import app.recha.audio.SampleRenderer
 import app.recha.exercise.BendingQuestion
 import app.recha.exercise.BlueNoteQuestion
 import app.recha.exercise.BluesChordQuestion
@@ -35,7 +37,7 @@ import app.recha.music.Position
 import app.recha.music.TWELVE_BARS
 import app.recha.music.bent
 import java.io.File
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -55,9 +57,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BluesTest {
-    private var day = LocalDate.of(2027, 1, 4)
+    private var day = LocalDate(2027, 1, 4)
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val progress = Progress(context) { day }
+    private val progress = Progress(AndroidStore(context)) { day }
     private val factory = QuestionFactory(Random(5))
 
     private inline fun <reified Q : Question> each(exercise: Exercise, times: Int = 300, check: (Int, Q) -> Unit) {
@@ -223,7 +225,7 @@ class BluesTest {
     }
 
     @Test fun `la chitarra elettrica e intonata e il bending arriva alla nota giusta`() {
-        val renderer = SampleRenderer.load { File("src/main/assets", it).inputStream() }
+        val renderer = loadSamples { File("src/main/assets", it).inputStream() }
         fun pitch(audio: ShortArray, at: Double, around: Int): Double {
             fun hz(cents: Int) = 440 * 2.0.pow((around - 69 + cents / 100.0) / 12)
             val from = (at * SAMPLE_RATE).toInt()

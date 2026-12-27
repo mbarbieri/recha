@@ -2,6 +2,9 @@ package app.recha
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.recha.lesson.AndroidStore
+import app.recha.text.plusDays
+import app.recha.text.minusDays
 import app.recha.exercise.Exercise
 import app.recha.exercise.Option
 import app.recha.exercise.QuestionFactory
@@ -16,7 +19,7 @@ import app.recha.lesson.Theme
 import app.recha.lesson.Variation
 import app.recha.music.Instrument
 import app.recha.music.cadence
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,8 +34,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class DailySessionTest {
     /** Un lunedì. */
-    private var day = LocalDate.of(2027, 1, 4)
-    private val progress = Progress(ApplicationProvider.getApplicationContext<Context>()) { day }
+    private var day = LocalDate(2027, 1, 4)
+    private val progress = Progress(AndroidStore(ApplicationProvider.getApplicationContext<Context>())) { day }
 
     private fun plan(skills: List<Skill>, theme: Theme = Theme.BASS, seed: Int = 1, skipsTapping: Boolean = false) =
         SessionPlan(skills, theme, day, skipsTapping, Random(seed)).steps().map { it as Ask }
@@ -170,7 +173,7 @@ class DailySessionTest {
         acquireAll()
         progress.recordSession(Exercise.CHORDS, true)
         assertNull(progress.themes().getValue(Theme.CHORDS).before)
-        day = day.plusWeeks(4)
+        day = day.plusDays(28)
         repeat(3) { progress.recordSession(Exercise.CHORDS, true) }
         val chords = progress.themes().getValue(Theme.CHORDS)
         assertEquals(2 to 1, chords.step to chords.before)
