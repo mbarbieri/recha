@@ -19,6 +19,8 @@ import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.IntervalQuestion
 import app.recha.exercise.LengthQuestion
 import app.recha.exercise.LickQuestion
+import app.recha.exercise.LoopQuestion
+import app.recha.exercise.LoopStartQuestion
 import app.recha.exercise.MissingQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
@@ -39,6 +41,7 @@ import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TranscribeQuestion
 import app.recha.exercise.TwelveBarQuestion
+import app.recha.exercise.WriteLoopQuestion
 import app.recha.exercise.check
 import app.recha.lesson.Ladder
 import app.recha.lesson.Theme
@@ -109,6 +112,9 @@ class LanguageTest {
         is RebuildQuestion -> listOf(q.answer, q.answer.reversed(), q.answer.dropLast(1) + Degree.ONE)
         is TranscribeQuestion -> listOf(q.answer, q.answer.reversed(), q.answer.dropLast(1) + Degree.TWO)
         is ProgressionQuestion -> listOf(q.answer, q.answer.reversed(), q.answer.dropLast(1) + Harmony.SUBDOMINANT)
+        is LoopQuestion -> q.choices
+        is LoopStartQuestion -> q.choices
+        is WriteLoopQuestion -> listOf(q.answer, q.answer.dropLast(1) + Harmony.SUPERTONIC, q.given + q.answer.drop(q.given.size).map { Harmony.SUBDOMINANT })
         is BluesChordQuestion -> q.choices
         is TwelveBarQuestion -> (1..if (q.rows) 3 else 12).toList()
         is FindNoteQuestion -> q.marked ?: q.board.positions(BluesNote.entries)

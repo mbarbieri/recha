@@ -26,7 +26,7 @@ enum class Theme(val words: Words) {
     val label get() = words.text
 
     companion object {
-        /** Null per gli esercizi dei percorsi chitarra e ritmo, che non seguono i temi della settimana. */
+        /** Null per gli esercizi dei percorsi facoltativi, che non seguono i temi della settimana. */
         fun of(exercise: Exercise): Theme? = when (exercise) {
             Exercise.SAME, Exercise.DIRECTION, Exercise.STEP, Exercise.WIDER, Exercise.INTERVALS_UP, Exercise.INTERVALS_DOWN,
             Exercise.INTERVALS_IN_KEY, Exercise.FIND_INTERVAL, Exercise.INTERVALS_TOGETHER,
@@ -46,7 +46,7 @@ enum class Theme(val words: Words) {
             Exercise.BENDING, Exercise.LICK, Exercise.BLUES_SCALES, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_COLOR, Exercise.MODES, Exercise.MODE_NOTE, Exercise.MORE_COLORS, Exercise.ALL_MODES,
             Exercise.MODE_PHRASE, Exercise.METER, Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS,
             Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION,
-            Exercise.COMPOUND, Exercise.BUILD_METERS, Exercise.TAP_METERS,
+            Exercise.COMPOUND, Exercise.BUILD_METERS, Exercise.TAP_METERS, Exercise.LOOP, Exercise.LOOP_START, Exercise.WRITE_LOOP,
             -> null
         }
     }

@@ -153,6 +153,9 @@ private val Exercise.icon
         Exercise.COMPOUND -> Icons.sixEight
         Exercise.BUILD_METERS -> Icons.tiles
         Exercise.TAP_METERS -> Icons.tap
+        Exercise.LOOP -> Icons.loop
+        Exercise.LOOP_START -> Icons.target
+        Exercise.WRITE_LOOP -> Icons.write
     }
 
 @Composable
@@ -169,6 +172,7 @@ fun PathTab(screen: HomeScreen, model: AppViewModel) {
     }
     RhythmSection(screen) { chosen = it }
     GuitarSection(screen) { chosen = it }
+    LoopsSection(screen) { chosen = it }
     if (screen.daily == null) TrialSection(model)
     Text(
         tr("La ${if (screen.daily == null) "lezione" else "sessione"} di oggi sceglie da sola che cosa fare. Se vuoi, tocca un esercizio per provarlo da solo.", "Today’s ${if (screen.daily == null) "lesson" else "session"} picks what to do for you. If you like, tap an exercise to try it on its own."),
@@ -256,6 +260,15 @@ private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
     val guitar = screen.guitar
     StageHeader(tr("Percorso chitarra, facoltativo", "Guitar path, optional"), tr("Blues e modi", "Blues and modes"), Icons.guitar, null)
     ExtraPath(screen, guitar.on, guitar.available, 6, GUITAR_STAGES, onChoose)
+}
+
+private val LOOP_STAGES get() = listOf(18 to tr("I giri più comuni", "The most common loops"))
+
+/** Il percorso facoltativo dei giri di accordi delle canzoni, con le stesse regole. */
+@Composable
+private fun LoopsSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
+    StageHeader(tr("Giri di accordi, facoltativo", "Chord loops, optional"), tr("I giri delle canzoni", "The loops behind songs"), Icons.loop, null)
+    ExtraPath(screen, screen.loops.on, screen.loops.available, 7, LOOP_STAGES, onChoose)
 }
 
 /** Le tappe di un percorso facoltativo, che si può accendere quando il livello [after] è completo. */

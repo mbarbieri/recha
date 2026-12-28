@@ -38,9 +38,9 @@ import app.recha.lesson.SettingsScreen
 import app.recha.text.LanguageChoice
 import app.recha.text.tr
 
-/** Con chitarra e ritmo accesi insieme. */
-private val SHARED_SESSION get() = tr("Quattro domande nella sessione di ogni giorno, una volta sulla chitarra e una sul ritmo.", "Four questions in each daily session, on guitar one time and on rhythm the next.")
-private val SHARED_LESSONS get() = tr("Resta una lezione al giorno, a turno: percorso normale, chitarra, ritmo. Se lo spegni, i progressi restano.", "It’s still one lesson a day, taking turns: normal path, guitar, rhythm. If you turn it off, your progress stays.")
+/** Con più percorsi facoltativi accesi insieme. */
+private fun sharedSession(tracks: List<String>) = tr("Quattro domande nella sessione di ogni giorno, a turno: ${tracks.joinToString(", ")}.", "Four questions in each daily session, taking turns: ${tracks.joinToString(", ")}.")
+private fun sharedLessons(tracks: List<String>) = tr("Resta una lezione al giorno, a turno: percorso normale, ${tracks.joinToString(", ")}. Se lo spegni, i progressi restano.", "It’s still one lesson a day, taking turns: normal path, ${tracks.joinToString(", ")}. If you turn it off, your progress stays.")
 
 /** Ogni interruttore vale appena lo si tocca: non c'è niente da salvare. */
 @Composable
@@ -58,7 +58,10 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
             ) {
                 val guitar = screen.guitar
                 val rhythm = screen.rhythm
-                val both = guitar.on && rhythm.on
+                val loops = screen.loops
+                // Nell'ordine in cui si danno il turno.
+                val tracks = listOfNotNull(tr("chitarra", "guitar").takeIf { guitar.on }, tr("ritmo", "rhythm").takeIf { rhythm.on }, tr("giri di accordi", "chord loops").takeIf { loops.on })
+                fun shared(on: Boolean) = on && tracks.size > 1
                 installHint()?.let { InfoCard(Icons.home, tr("Usala come un’app", "Use it as an app"), it) }
                 Section(tr("Lingua", "Language"))
                 LanguageCard(screen.language, model::setLanguage)
@@ -67,9 +70,9 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
                     tr("Chitarra nelle lezioni", "Guitar in lessons"),
                     when {
                         !guitar.available -> tr("Si può accendere quando il livello 6 è completo. Intanto puoi provare gli esercizi in fondo al Percorso.", "You can turn it on when level 6 is complete. Meanwhile you can try the exercises at the bottom of the Path.")
-                        screen.daily && both -> SHARED_SESSION
+                        screen.daily && shared(guitar.on) -> sharedSession(tracks)
                         screen.daily -> tr("Quattro domande sulla chitarra nella sessione di ogni giorno.", "Four guitar questions in each daily session.")
-                        both -> SHARED_LESSONS
+                        shared(guitar.on) -> sharedLessons(tracks)
                         else -> tr("Resta una lezione al giorno: una volta il percorso normale, una volta quello per chitarra. Se lo spegni, i progressi restano.", "It’s still one lesson a day: one from the normal path, then one from the guitar path. If you turn it off, your progress stays.")
                     },
                     guitar.on, guitar.available, model::setGuitar,
@@ -80,9 +83,9 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
                     tr("Percorso ritmo nelle lezioni", "Rhythm path in lessons"),
                     when {
                         !rhythm.available -> tr("Si può accendere quando il livello 3 è completo. Intanto puoi provare gli esercizi in fondo al Percorso.", "You can turn it on when level 3 is complete. Meanwhile you can try the exercises at the bottom of the Path.")
-                        screen.daily && both -> SHARED_SESSION
+                        screen.daily && shared(rhythm.on) -> sharedSession(tracks)
                         screen.daily -> tr("Quattro domande sul ritmo nella sessione di ogni giorno.", "Four rhythm questions in each daily session.")
-                        both -> SHARED_LESSONS
+                        shared(rhythm.on) -> sharedLessons(tracks)
                         else -> tr("Resta una lezione al giorno: una volta il percorso normale, una volta quello di ritmo. Se lo spegni, i progressi restano.", "It’s still one lesson a day: one from the normal path, then one from the rhythm path. If you turn it off, your progress stays.")
                     },
                     rhythm.on, rhythm.available, model::setRhythm,
@@ -90,6 +93,18 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
                 SwitchCard(
                     tr("Battere il tempo", "Tapping the beat"), tr("Se lo spegni, nelle lezioni gli esercizi da battere sullo schermo diventano domande a cui rispondere.", "If you turn it off, exercises you tap on the screen become questions to answer in your lessons."),
                     screen.tapping, true, model::setTapping,
+                )
+                Section(tr("Giri di accordi", "Chord loops"))
+                SwitchCard(
+                    tr("Giri di accordi nelle lezioni", "Chord loops in lessons"),
+                    when {
+                        !loops.available -> tr("Si può accendere quando il livello 7 è completo. Intanto puoi provare gli esercizi in fondo al Percorso.", "You can turn it on when level 7 is complete. Meanwhile you can try the exercises at the bottom of the Path.")
+                        screen.daily && shared(loops.on) -> sharedSession(tracks)
+                        screen.daily -> tr("Quattro domande sui giri delle canzoni nella sessione di ogni giorno.", "Four questions about song loops in each daily session.")
+                        shared(loops.on) -> sharedLessons(tracks)
+                        else -> tr("Resta una lezione al giorno: una volta il percorso normale, una volta i giri delle canzoni. Se lo spegni, i progressi restano.", "It’s still one lesson a day: one from the normal path, then one about song loops. If you turn it off, your progress stays.")
+                    },
+                    loops.on, loops.available, model::setLoops,
                 )
                 Section(tr("I tuoi progressi", "Your progress"))
                 ProgressFiles(model)

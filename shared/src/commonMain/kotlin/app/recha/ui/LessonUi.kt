@@ -100,6 +100,8 @@ import app.recha.exercise.KeyChangeQuestion
 import app.recha.exercise.KeyIntervalQuestion
 import app.recha.exercise.LengthQuestion
 import app.recha.exercise.LickQuestion
+import app.recha.exercise.LoopQuestion
+import app.recha.exercise.LoopStartQuestion
 import app.recha.exercise.MelodyQuestion
 import app.recha.exercise.MemoryQuestion
 import app.recha.exercise.MeterQuestion
@@ -135,6 +137,7 @@ import app.recha.exercise.TranscribeQuestion
 import app.recha.exercise.TwelveBarQuestion
 import app.recha.exercise.VoiceQuestion
 import app.recha.exercise.WiderQuestion
+import app.recha.exercise.WriteLoopQuestion
 import app.recha.exercise.cap
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Asking
@@ -220,6 +223,9 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is ProgressionQuestion -> ProgressionContent(content, question, playing, model)
                         is ChordTypeQuestion -> ChordTypeContent(content, question, playing, model)
                         is CompleteQuestion -> CompleteContent(content, question, playing, model)
+                        is LoopQuestion -> LoopContent(content, question, playing, model)
+                        is LoopStartQuestion -> LoopStartContent(content, question, playing, model)
+                        is WriteLoopQuestion -> WriteLoopContent(content, question, playing, model)
                         is ChromaticQuestion -> ChromaticContent(content, question, playing, model)
                         is NewKeyQuestion -> NewKeyContent(content, question, playing, model)
                         is ChangedBarQuestion -> ChangedBarContent(content, question, playing, model)
@@ -343,6 +349,9 @@ private val Examples.explanation
             (if (items.size > 3) tr("Il ii prepara il V, il vi somiglia al I.", "The ii leads to the V, the vi resembles home.") else if (items.first().first.startsWith("ii")) tr("Il ii somiglia al IV e di solito prepara il V.", "The ii resembles the IV and usually leads to the V.") else tr("Il vi somiglia al I, ma è più scuro.", "The vi resembles the I, but it’s darker."))
         Exercise.COMPLETE -> tr("Questi giri si trovano in moltissime canzoni. Nelle domande manca un accordo: segui il basso per trovarlo.", "You’ll find these progressions in countless songs. In the questions one chord is missing: follow the bass to find it.") +
             if (items.first().first.startsWith("i–")) tr(" In minore l’accordo di casa è i, e VI e VII sono maggiori.", " In minor, home is i, and VI and VII are major.") else ""
+        Exercise.LOOP -> tr("Un giro è una fila di accordi che si ripete, spesso per tutta la canzone. Questi li hai già sentiti molte volte.", "A loop is a series of chords that repeats, often for a whole song. You’ve heard these many times.")
+        Exercise.LOOP_START -> tr("Lo stesso giro può partire da accordi diversi: l’ordine resta uguale, ma cambia l’effetto. Senti quando arriva il I, l’accordo di riposo.", "The same loop can start from different chords: the order stays the same, but the effect changes. Listen for when the I, the chord of rest, arrives.")
+        Exercise.WRITE_LOOP -> tr("Ora scrivi tu il giro, un accordo alla volta. Il basso dice quasi sempre qual è.", "Now you write the loop, one chord at a time. The bass almost always tells you which one it is.")
         Exercise.OUTSIDE -> tr("La musica vera a volte tocca note che non stanno nella scala. Dopo la nota senti tutta la scala: c’era o no?", "Real music sometimes touches notes that aren’t in the scale. After the note you’ll hear the whole scale: was it there or not?")
         Exercise.CHROMATIC -> tr("Tra due gradi a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta.", "Between two degrees there’s sometimes an extra note. ♭ means a half step lower than the number, ♯ a half step higher.")
         Exercise.KEY_CHANGE -> tr("A metà strada la musica può cambiare tonalità: la nota di casa, la tonica, diventa un’altra. Alla fine senti la tonica dell’inizio e poi quella d’arrivo.", "Halfway through, the music may find a new home. At the end you’ll hear the home it started from, then the one it reached.")
@@ -1535,6 +1544,8 @@ private fun FeedbackPanel(feedback: Feedback, playing: Playing?, model: AppViewM
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp, 28.dp))
             .background(if (feedback.correct) Palette.goodBackground else Palette.badBackground)
+            // Con il titolo di una canzone la conferma dura di più: chi ha già letto tocca e va avanti.
+            .then(if (feedback.song == null) Modifier else Modifier.clickable(onClickLabel = tr("Continua", "Continue"), onClick = model::next))
             .bottomInsetPadding()
             .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1542,12 +1553,17 @@ private fun FeedbackPanel(feedback: Feedback, playing: Playing?, model: AppViewM
         Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             Text(feedback.title, style = display(22.sp, if (feedback.correct) Palette.good else Palette.bad))
             Text(feedback.text, style = body(), modifier = Modifier.padding(top = 4.dp))
+            feedback.song?.let { Text(tr("Lo senti in «${it.title}», ${it.artist}", "You can hear it in “${it.title}”, ${it.artist}"), style = body(weight = FontWeight.SemiBold), modifier = Modifier.padding(top = 4.dp)) }
         }
         if (!feedback.correct) {
             fun edge(clip: Clip) = if (playing?.clip == clip) Palette.ink else Palette.badLine
             if (feedback.mineStrip != null && feedback.rightStrip != null) {
                 StripButton(feedback.mineLabel, feedback.mineStrip, playing?.takeIf { it.clip == Clip.MINE }?.cue, Palette.bad, edge(Clip.MINE)) { model.listenMine() }
                 StripButton(feedback.rightLabel, feedback.rightStrip, playing?.takeIf { it.clip == Clip.RIGHT }?.cue, Palette.good, edge(Clip.RIGHT)) { model.listenRight() }
+            } else if (feedback.mineChords != null && feedback.rightChords != null) {
+                fun active(clip: Clip) = playing?.takeIf { it.clip == clip }?.cue?.minus(feedback.chordsFrom)
+                ChordsButton(feedback.mineLabel, feedback.mineChords, active(Clip.MINE), edge(Clip.MINE)) { model.listenMine() }
+                ChordsButton(feedback.rightLabel, feedback.rightChords, active(Clip.RIGHT), edge(Clip.RIGHT)) { model.listenRight() }
             } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton(feedback.mineLabel, { model.listenMine() }, Modifier.weight(1f), Icons.sound, edge(Clip.MINE))
                 SecondaryButton(feedback.rightLabel, { model.listenRight() }, Modifier.weight(1f), Icons.sound, edge(Clip.RIGHT))

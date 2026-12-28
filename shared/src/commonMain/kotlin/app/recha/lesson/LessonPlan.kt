@@ -90,7 +90,7 @@ class LessonPlan(
     /** Le quattro domande di [extraTrack] nella sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza percorsi facoltativi. */
     fun extraSteps(): List<Step> {
         val track = extraTrack ?: return emptyList()
-        val phase = if (track == Track.GUITAR) GUITAR else RHYTHM
+        val phase = when (track) { Track.GUITAR -> GUITAR; Track.RHYTHM -> RHYTHM; else -> LOOPS }
         val known = (due + introduced.shuffled(random)).filter { it.exercise.track == track }.map { it.exercise }.distinct()
         val focus = extraFocus ?: return ask(phase, repeating(known, 4))
         return novelty(focus) + Ask(phase, known.firstOrNull { it != focus } ?: focus)
@@ -202,6 +202,7 @@ class LessonPlan(
         val CHALLENGE = "Sfida del giorno" en "Daily challenge"
         val GUITAR = "Percorso chitarra" en "Guitar path"
         val RHYTHM = "Percorso ritmo" en "Rhythm path"
+        val LOOPS = "Giri di accordi" en "Chord loops"
 
         /** Le domande che un errore precedente non può sostituire. */
         private val KEPT_PHASES = setOf(REVIEW, TODAY, SessionPlan.REAL)

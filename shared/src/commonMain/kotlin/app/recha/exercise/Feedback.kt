@@ -12,6 +12,7 @@ import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Held
 import app.recha.music.Interval
+import app.recha.music.LoopSong
 import app.recha.music.Meter
 import app.recha.music.Mode
 import app.recha.music.Position
@@ -43,6 +44,12 @@ data class Feedback(
     /** I due ritmi come strisce, con blocchi lunghi quanto le note: la differenza si vede anche senza leggere le figure. */
     val mineStrip: Strip? = null,
     val rightStrip: Strip? = null,
+    /** I due giri di accordi, da vedere mentre si riascoltano. I loro cue partono da [chordsFrom]. */
+    val mineChords: List<Harmony>? = null,
+    val rightChords: List<Harmony>? = null,
+    val chordsFrom: Int = 0,
+    /** Una canzone in cui si sente il giro. */
+    val song: LoopSong? = null,
 )
 
 /** [beats] è la lunghezza di tutta la striscia. */
@@ -95,6 +102,9 @@ fun Question.check(given: Any): Feedback = when (this) {
     is ChordTypeQuestion -> checkType(given as ChordType)
     is InversionQuestion -> checkInversion(given as Option)
     is CompleteQuestion -> checkComplete(given as Harmony)
+    is LoopQuestion -> checkLoop((given as List<*>).filterIsInstance<Harmony>())
+    is LoopStartQuestion -> checkStart(given as Harmony)
+    is WriteLoopQuestion -> checkWritten((given as List<*>).filterIsInstance<Harmony>())
     is OutsideQuestion -> checkOutside(given)
     is ChromaticQuestion -> checkChromatic(given as Chromatic)
     is KeyChangeQuestion -> checkKeyChange(given)

@@ -296,7 +296,7 @@ class BluesTest {
         val random = Random(8)
         var bluesDone = 0
         var lessons = 0
-        while (lessons < 400 && progress.skills().any { !it.acquired && !it.exercise.optional && it.exercise.track != Track.RHYTHM }) {
+        while (lessons < 400 && progress.skills().any { !it.acquired && !it.exercise.optional && it.exercise.track in setOf(Track.MAIN, Track.GUITAR) }) {
             lessons++
             val plan = LessonPlan(progress.skills(), day, random = random, extra = extra(true), last = if (lessons % 2 == 0) Track.MAIN else Track.GUITAR)
             for (step in plan.lesson()) when (step) {

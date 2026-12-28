@@ -29,6 +29,9 @@ import app.recha.exercise.InversionQuestion
 import app.recha.exercise.IsolatedIntervalQuestion
 import app.recha.exercise.KeyIntervalQuestion
 import app.recha.exercise.LickQuestion
+import app.recha.exercise.LoopFactory
+import app.recha.exercise.LoopQuestion
+import app.recha.exercise.LoopStartQuestion
 import app.recha.exercise.MelodyQuestion
 import app.recha.exercise.MissingQuestion
 import app.recha.exercise.ModeFactory
@@ -50,6 +53,7 @@ import app.recha.exercise.TileQuestion
 import app.recha.exercise.Track
 import app.recha.exercise.TranscribeQuestion
 import app.recha.exercise.TwelveBarQuestion
+import app.recha.exercise.WriteLoopQuestion
 import app.recha.exercise.check
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
@@ -57,6 +61,7 @@ import app.recha.music.BluesChord
 import app.recha.music.BluesNote
 import app.recha.music.Cell
 import app.recha.music.ChordType
+import app.recha.music.Chart
 import app.recha.music.Chromatic
 import app.recha.music.CountedTune
 import app.recha.music.Degree
@@ -70,6 +75,7 @@ import app.recha.music.Harmony
 import app.recha.music.HeldBar
 import app.recha.music.Instrument
 import app.recha.music.Interval
+import app.recha.music.Loops
 import app.recha.music.MIXED_RHYTHMS
 import app.recha.music.Meter
 import app.recha.music.MeterBar
@@ -82,6 +88,7 @@ import app.recha.music.Voicing
 import app.recha.music.bluesCadence
 import app.recha.music.cadence
 import app.recha.music.chords
+import app.recha.music.label
 import app.recha.music.melody
 import app.recha.music.overGround
 import app.recha.music.pair
@@ -127,7 +134,8 @@ data class HomeScreen(
     /** La sessione quotidiana, quando il percorso è finito. */
     val daily: Daily?,
     val guitar: Guitar,
-    val rhythm: RhythmPath,
+    val rhythm: OptionalPath,
+    val loops: OptionalPath,
     val rating: Rating,
 ) : Screen {
     val challengeToday get() = challenges.last().second
@@ -136,6 +144,7 @@ data class HomeScreen(
         Track.MAIN -> true
         Track.GUITAR -> guitar.on
         Track.RHYTHM -> rhythm.on
+        Track.LOOPS -> loops.on
     }
 }
 
@@ -143,13 +152,13 @@ data class HomeScreen(
 data class RatingScreen(val rating: Rating) : Screen
 
 /** Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni. */
-data class SettingsScreen(val guitar: Guitar, val rhythm: RhythmPath, val daily: Boolean, val tapping: Boolean, val language: LanguageChoice) : Screen
+data class SettingsScreen(val guitar: Guitar, val rhythm: OptionalPath, val loops: OptionalPath, val daily: Boolean, val tapping: Boolean, val language: LanguageChoice) : Screen
 
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
 
-/** Il percorso ritmo, che si può accendere quando il livello 3 è completo. */
-data class RhythmPath(val on: Boolean, val available: Boolean)
+/** Un altro percorso facoltativo. Il ritmo si può accendere quando il livello 3 è completo, i giri di accordi dopo il 7. */
+data class OptionalPath(val on: Boolean, val available: Boolean)
 
 data class Daily(val week: WeekTheme, val themes: Map<Theme, ThemeProgress>)
 
@@ -283,7 +292,7 @@ class AppViewModel(
             tab, progress.skills(), plan().let { if (finished) it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
-            guitar(), rhythm(), progress.rating(),
+            guitar(), rhythm(), loops(), progress.rating(),
         )
     }
 
@@ -293,12 +302,14 @@ class AppViewModel(
 
     private fun guitar() = Guitar(progress.guitar, progress.guitar || pathFinished() || done(6), progress.leftHanded)
 
-    private fun rhythm() = RhythmPath(progress.rhythm, progress.rhythm || pathFinished() || done(3))
+    private fun rhythm() = OptionalPath(progress.rhythm, progress.rhythm || pathFinished() || done(3))
+
+    private fun loops() = OptionalPath(progress.loops, progress.loops || pathFinished() || done(7))
 
     private fun done(stage: Int) = plan().testStage.let { it == null || it > stage }
 
     fun openSettings() {
-        screen = SettingsScreen(guitar(), rhythm(), pathFinished(), !progress.skipsTapping, progress.languageChoice)
+        screen = SettingsScreen(guitar(), rhythm(), loops(), pathFinished(), !progress.skipsTapping, progress.languageChoice)
     }
 
     fun setLanguage(choice: LanguageChoice) {
@@ -314,6 +325,11 @@ class AppViewModel(
 
     fun setRhythm(on: Boolean) {
         progress.rhythm = on
+        openSettings()
+    }
+
+    fun setLoops(on: Boolean) {
+        progress.loops = on
         openSettings()
     }
 
@@ -537,6 +553,7 @@ class AppViewModel(
             exercise.modal -> modeExamples(exercise)
             exercise.track == Track.GUITAR -> bluesExamples(exercise)
             exercise.track == Track.RHYTHM -> rhythmExamples(exercise)
+            exercise.track == Track.LOOPS -> loopExamples(exercise)
             exercise == Exercise.NUMBER || exercise == Exercise.REBUILD -> Guided(
                 factory.nextTonic(1),
                 if (exercise == Exercise.NUMBER) QuestionFactory.knownDegrees(level(exercise)) else knownDegrees(),
@@ -666,6 +683,24 @@ class AppViewModel(
             else -> Option.of(exercise)!!.map { it.label to factory.question(exercise, 1, it).aidedSound }
         }
         return Examples(exercise, items)
+    }
+
+    /** I giri si ascoltano tutti nella stessa tonalità, e la cadenza la fissa all'inizio. */
+    private fun loopExamples(exercise: Exercise): Examples {
+        val level = level(exercise)
+        val tonic = factory.nextTonic(1, QuestionFactory.CHORD_TONICS)
+        val items = when (exercise) {
+            Exercise.LOOP -> LoopQuestion(tonic, Loops.CIRCLE, emptyList(), strummed = true).let { question ->
+                listOf("I V vi IV", "I vi IV V", "I vi ii V").map(Loops::of).map { it.label to question.play(it, strongBass = false) }
+            }
+            Exercise.LOOP_START -> LoopFactory.startChoices(level).map { start ->
+                LoopStartQuestion(tonic, start, emptyList()).let { tr("Dal ${start.label}: ${it.loop.label}", "From the ${start.label}: ${it.loop.label}") to it.play(start) }
+            }
+            else -> WriteLoopQuestion(tonic, Chart.SINGLE.first(), 0).let { question ->
+                listOf(question.answer.label to question.play(question.answer), tr("Solo il suo basso", "Just its bass") to question.bassLine)
+            }
+        }
+        return Examples(exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score })
     }
 
     /** Le figure nuove si presentano qui, con il nome vero e una spiegazione semplice. */
@@ -1122,7 +1157,7 @@ class AppViewModel(
         if (!asking.aidVisible) record(question.exercise, feedback.correct)
         update(asking.copy(feedback = feedback))
         if (feedback.correct) {
-            after(CONFIRMATION_MILLIS, ::next)
+            after(if (feedback.song == null) CONFIRMATION_MILLIS else SONG_MILLIS, ::next)
         } else if (visible) {
             play(Clip.MINE to feedback.mine!!, Clip.RIGHT to feedback.right!!, delayMillis = 400)
         }
@@ -1254,5 +1289,8 @@ class AppViewModel(
 
         /** Quanto resta visibile la conferma prima di passare alla domanda dopo. */
         const val CONFIRMATION_MILLIS = 1200L
+
+        /** Il tempo di leggere anche il titolo di una canzone. */
+        const val SONG_MILLIS = 3200L
     }
 }

@@ -99,6 +99,7 @@ object Icons {
     val onClick = outline("M5 19v-4", "M12 19v-4", "M19 19v-4", "M5 8h.1", "M12 8h.1", "M19 8h.1", width = 3.2f)
     val offClick = outline("M5 19v-4", "M12 19v-4", "M19 19v-4", "M8.5 8h.1", "M15.5 8h.1", width = 3.2f)
     val syncopation = outline("M4 8h3.5", "M10.5 8h6", "M19.5 8h1", "M4 18v-3", "M12 18v-3", "M20 18v-3", width = 3f)
+    val loop = outline("M5 11a7 7 0 0 1 12.5-3.5L19.5 9.5", "M19.5 4.5v5h-5", "M19 13a7 7 0 0 1-12.5 3.5L4.5 14.5", "M4.5 19.5v-5h5")
     val metronome = outline("M9 4h6l3.5 16h-13z", "M12 15L17.5 7")
     val tap = outline("M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2")
     val step = outline("M4 17h7v-5h9", width = 2.8f)

@@ -47,6 +47,7 @@ import kotlin.math.abs
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
  * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
+ * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -329,6 +330,18 @@ enum class Exercise(
         17, "Batti in 3/4 e in 6/8" en "Tap in 3/4 and 6/8",
         listOf("In 3/4" en "In 3/4", "In 6/8" en "In 6/8", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
     ),
+    LOOP(
+        18, "Quale giro?" en "Which loop?",
+        listOf("Cambia il secondo accordo" en "The second chord changes", "Cambia solo il terzo" en "Only the third changes", "Con un ritmo da canzone" en "With a song’s rhythm"), track = Track.LOOPS,
+    ),
+    LOOP_START(
+        18, "Da dove parte?" en "Where does it start?",
+        listOf("I o vi" en "I or vi", "I, IV o vi" en "I, IV or vi", "Tutti e quattro" en "All four"), track = Track.LOOPS,
+    ),
+    WRITE_LOOP(
+        18, "Scrivi il giro" en "Write the loop",
+        listOf("Un accordo per battuta" en "One chord per bar", "Due accordi in una battuta" en "Two chords in one bar", "Otto battute" en "Eight bars"), track = Track.LOOPS,
+    ),
     ;
 
     val title get() = words.text
@@ -416,6 +429,9 @@ enum class Exercise(
             COMPOUND -> BUILD_METERS
             BUILD_METERS -> COMPOUND
             TAP_METERS -> BUILD_METERS
+            LOOP -> LOOP_START
+            LOOP_START -> LOOP
+            WRITE_LOOP -> LOOP
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -441,12 +457,15 @@ enum class Exercise(
 
         /** Gli esercizi del percorso ritmo, con la stessa regola. */
         val rhythm = entries.filter { it.track == Track.RHYTHM }
+
+        /** Gli esercizi dei giri di accordi, con la stessa regola. */
+        val loops = entries.filter { it.track == Track.LOOPS }
         val stages get() = listOf(tr("Suoni", "Sounds"), tr("La nota di casa", "Home"), tr("Primi gradi", "First degrees"), tr("Scala maggiore", "Major scale"), tr("Intervalli", "Intervals"), tr("Accordi", "Chords"), tr("Minore e colori", "Minor and color"), tr("Musica vera", "Real music"))
     }
 }
 
 /** Il percorso di tutti e quelli facoltativi, nell'ordine in cui si danno il turno. Il nome si salva nei progressi: non va cambiato. */
-enum class Track { MAIN, GUITAR, RHYTHM }
+enum class Track { MAIN, GUITAR, RHYTHM, LOOPS }
 
 /** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
 private val INTERVAL_LEVELS = listOf("Tre intervalli" en "Three intervals", "Cinque intervalli" en "Five intervals", "Intervalli stretti" en "Narrow intervals", "Intervalli ampi" en "Wide intervals")

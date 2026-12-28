@@ -39,8 +39,8 @@ fun ProgressFiles(model: AppViewModel) {
         ConfirmDialog(
             tr("Azzerare tutto?", "Reset everything?"),
             tr(
-                "Cancelli ${describe(model.summary())}, insieme alle scelte su chitarra e ritmo. Non si può annullare: se vuoi conservarli, prima esportali.",
-                "You’ll delete ${describe(model.summary())}, along with your guitar and rhythm choices. This can’t be undone: if you want to keep them, export them first.",
+                "Cancelli ${describe(model.summary())}, insieme alle scelte sui percorsi facoltativi. Non si può annullare: se vuoi conservarli, prima esportali.",
+                "You’ll delete ${describe(model.summary())}, along with your optional path choices. This can’t be undone: if you want to keep them, export them first.",
             ),
             tr("Azzera", "Reset"), Palette.bad, { resetting = false }, model::reset,
         )
