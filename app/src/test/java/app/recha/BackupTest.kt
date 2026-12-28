@@ -49,6 +49,7 @@ class BackupTest {
         repeat(9) { i -> Exercise.entries.forEach { recordSession(it, i % 4 != 0) }; markToday(); weekTheme(); day = day.plusDays(1) }
         repeat(20) { record(Exercise.SAME, true) }
         chooseTheme(Theme.entries.last())
+        saveRating()
         saveChallenge(4)
         saveResult("lezione", 11)
         saveResult("NUMBER_2", 8)
@@ -61,7 +62,7 @@ class BackupTest {
     }
 
     private fun Progress.all() = listOf(
-        skills(), themes(), weekTheme(), streak(), week(), challengeWeek(), pathFinished, skipsTapping, guitar, rhythm, leftHanded, lastTrack, isNew(), summary(),
+        skills(), themes(), weekTheme(), streak(), week(), challengeWeek(), pathFinished, skipsTapping, guitar, rhythm, leftHanded, lastTrack, isNew(), summary(), rating(),
     )
 
     @Test fun `da Android al web e ritorno non si perde niente`() {
@@ -105,7 +106,7 @@ class BackupTest {
         listOf("", "ciao", "Recha 1", "Recha 2\nfine", "Recha 1\ngiorni=2027-01-01").forEach { assertNull(it, Backup.parse(it)) }
         listOf(
             "giorni", "giorni=ieri", "giorni=2027-02-30", "gradino_SAME=alto", "gradino_SAME=-1", "intervallo_SAME=9", "ripasso_SAME=domani",
-            "storico_SAME=2027-01-01", "tema_del_2027-01-04=NIENTE", "ultimo_percorso=PIANO", "chitarra=forse", "tema_RHYTHM=7/0",
+            "storico_SAME=2027-01-01", "tema_del_2027-01-04=NIENTE", "ultimo_percorso=PIANO", "chitarra=forse", "tema_RHYTHM=7/0", "bravura_massima=1001", "ultime_SAME=012",
         ).forEach { assertNull(it, file(it)) }
         // A capo di Windows, segno iniziale e valori sconosciuti non danno problemi.
         assertNotNull(Backup.parse("\uFEFFRecha 1\r\ngiorni=2027-01-01\r\nfine\r\n"))

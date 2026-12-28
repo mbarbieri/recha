@@ -446,7 +446,7 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
 fun PageTitle(text: String) = Text(text, style = display(30.sp), modifier = Modifier.semantics { heading() })
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
+internal fun Card(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Palette.line, shape).padding(18.dp),
@@ -554,9 +554,10 @@ private fun Dot(filled: Boolean, dashed: Boolean) {
 }
 
 @Composable
-fun ProgressTab(screen: HomeScreen) {
+fun ProgressTab(screen: HomeScreen, model: AppViewModel) {
     var credits by rememberSaveable { mutableStateOf(false) }
     PageTitle(tr("Progressi", "Progress"))
+    RatingCard(screen.rating, model::openRating)
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.flame, null, Modifier.size(24.dp), tint = Palette.yellowDark)

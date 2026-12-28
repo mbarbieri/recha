@@ -82,6 +82,9 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     fun record(exercise: Exercise, correct: Boolean): LevelChange? {
         val name = exercise.name
         val level = level(exercise)
+        // Prima del resto: la prima volta si ricavano dai progressi delle versioni precedenti.
+        val answers = answers(exercise)
+        store.edit { putString("ultime_$name", (answers + if (correct) "1" else "0").takeLast(Rating.ANSWERS)) }
         val recent = (store.getString("risposte_$name", "") + if (correct) "1" else "0").takeLast(WINDOW)
         store.edit { putString("risposte_$name", recent); putString("sentito_$name", today().toString()) }
         val due = skill(exercise).due
@@ -113,7 +116,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
 
     /**
      * Registra una risposta della sessione. Se la domanda andava oltre il percorso, un errore non fa perdere l'abilità:
-     * la riporta soltanto al ripasso di domani. Un'abilità calata si recupera al suo gradino e non sposta il tema.
+     * la riporta soltanto al ripasso di domani, e non toglie punti di bravura. Un'abilità calata si recupera al suo gradino e non sposta il tema.
      */
     fun recordSession(exercise: Exercise, correct: Boolean): LevelChange? {
         val theme = Theme.of(exercise) ?: return record(exercise, correct)
@@ -209,8 +212,50 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
             store.edit {
                 putString("ripasso_${exercise.name}", today().plusDays(1 + i / 2).toString())
                 putBoolean("dal_test_${exercise.name}", true)
+                putString("ultime_${exercise.name}", Rating.PASSED)
             }
         }
+    }
+
+    /**
+     * Le ultime 20 risposte, dalla più vecchia, a qualsiasi gradino. Fino alla 0.24 si salvavano solo quelle al gradino attuale:
+     * quelle che mancano a chi è già salito si suppongono come le ha chi supera un esercizio con il minimo.
+     */
+    private fun answers(exercise: Exercise): String {
+        store.getString("ultime_${exercise.name}", null)?.let { return it }
+        val known = history(exercise).joinToString("") { if (it.second) "1" else "0" }.ifEmpty { store.getString("risposte_${exercise.name}", "")!! }
+        return if (level(exercise) > 1 || skill(exercise).acquired) Rating.PASSED.drop(known.length) + known else known
+    }
+
+    private fun points(max: Int, exercises: List<Exercise>) =
+        // Chi non può battere il tempo deve poter arrivare comunque al massimo.
+        Rating.points(max, exercises.filter { !(skipsTapping && it.tapping) }.map { Rating.share(it, level(it), answers(it)) })
+
+    /** Il punteggio di bravura. I giorni di pausa non lo cambiano. */
+    fun rating(): Rating {
+        val stages = Rating.STAGE_POINTS.mapIndexed { i, max -> StageRating(i + 1, points(max, Exercise.path.filter { it.stage == i + 1 }), max) }
+        val days = store.keys().filter { it.startsWith(RATING_DAY) && it != MILESTONE }.map { LocalDate.parse(it.removePrefix(RATING_DAY)) }
+        fun past(day: LocalDate?) = day?.let { PastRating(it, store.getInt("$RATING_DAY$it", 0)) }
+        return Rating(
+            today(), stages,
+            Milestone.of(maxOf(stages.sumOf { it.points }, store.getInt(MILESTONE, 0))),
+            past(days.filter { it < today() }.maxOrNull()),
+            past(days.filter { it.daysUntil(today()) in 30..60 }.maxOrNull()),
+            extraTracks.associateWith { track -> points(Rating.MAX, Exercise.entries.filter { it.track == track }) },
+        )
+    }
+
+    /** Salva il punteggio di oggi e restituisce il traguardo se è nuovo. */
+    fun saveRating(): Milestone? {
+        val points = rating().points
+        val before = store.getInt(MILESTONE, 0)
+        store.edit { putInt("$RATING_DAY${today()}", points); putInt(MILESTONE, maxOf(before, points)) }
+        return Milestone.of(points)?.takeIf { it.points > before }
+    }
+
+    /** Chi arriva da una versione senza punteggio ha già i suoi traguardi: non si festeggiano alla prossima lezione. */
+    fun startRating() {
+        if (!isEmpty() && !store.contains(MILESTONE)) saveRating()
     }
 
     /** Vero finché non si è scelto da dove partire. Chi ha già dei progressi non vede il benvenuto. */
@@ -335,6 +380,8 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
 
     companion object {
         const val LANGUAGE = "lingua"
+        private const val MILESTONE = "bravura_massima"
+        private const val RATING_DAY = "bravura_"
         val INTERVALS = listOf(1, 3, 7, 14, 30)
         private const val WINDOW = 10
         private const val MASTERY_WINDOW = 20

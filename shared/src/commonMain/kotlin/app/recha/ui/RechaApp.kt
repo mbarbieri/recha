@@ -45,6 +45,7 @@ import app.recha.lesson.AppViewModel
 import app.recha.lesson.EndScreen
 import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonScreen
+import app.recha.lesson.RatingScreen
 import app.recha.lesson.SettingsScreen
 import app.recha.lesson.Tab
 import app.recha.lesson.WelcomeScreen
@@ -57,6 +58,7 @@ fun RechaApp(model: AppViewModel) {
         WelcomeScreen -> Welcome(model)
         is HomeScreen -> Home(screen, model)
         is SettingsScreen -> Settings(screen, model)
+        is RatingScreen -> RatingDetail(screen, model)
         is LessonScreen -> Lesson(screen, model)
         is EndScreen -> End(screen, model)
     }
@@ -134,7 +136,7 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
                     when (screen.tab) {
                         Tab.PATH -> PathTab(screen, model)
                         Tab.CHALLENGE -> ChallengeTab(screen)
-                        Tab.PROGRESS -> ProgressTab(screen)
+                        Tab.PROGRESS -> ProgressTab(screen, model)
                     }
                 }
             }
@@ -221,15 +223,27 @@ private fun End(screen: EndScreen, model: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(Res.drawable.fennec_felice), tr("Il fennec, la mascotte", "The fennec, our mascot"), Modifier.size(200.dp))
-            Text(
-                screen.title, style = display(30.sp), textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 16.dp).semantics { heading() },
+            val milestone = screen.milestone
+            val reached = screen.rating?.milestone
+            Image(
+                painterResource(reached?.fennec ?: Res.drawable.fennec_felice), tr("Il fennec, la mascotte", "The fennec, our mascot"),
+                Modifier.size(if (milestone != null) 280.dp else 210.dp),
             )
+            if (milestone != null) Text("${milestone.points}", style = display(72.sp, Palette.blue))
+            Text(
+                milestone?.title ?: screen.title, style = display(30.sp), textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = if (milestone != null) 0.dp else 16.dp).semantics { heading() },
+            )
+            if (milestone != null) {
+                Text(milestone.description, style = body(17.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 16.dp))
+                // Dopo un test o una lezione il titolo dice com'è andata: il traguardo non deve nasconderlo.
+                InfoCard(Icons.target, screen.title, null)
+            }
             InfoCard(
                 Icons.check, tr("${screen.right} risposte giuste su ${screen.total}", "${screen.right} of ${screen.total} answers correct"),
                 screen.comparison,
             )
+            if (milestone == null) screen.rating?.let { InfoCard(Icons.ear, points(it.points), sinceLastTime(it)) }
             screen.notes.forEach { InfoCard(Icons.target, it, null) }
             if (screen.streak != null) {
                 InfoCard(Icons.flame, if (screen.streak == 1) tr("Primo giorno di esercizio", "First day of practice") else tr("${screen.streak} giorni di fila", "${screen.streak} days in a row"), tr("Per oggi sei a posto", "You’re all set for today"))
