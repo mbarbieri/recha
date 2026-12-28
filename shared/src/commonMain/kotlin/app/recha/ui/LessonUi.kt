@@ -73,6 +73,7 @@ import app.recha.exercise.BendingQuestion
 import app.recha.exercise.BlueNoteQuestion
 import app.recha.exercise.BluesChordQuestion
 import app.recha.exercise.BluesScaleQuestion
+import app.recha.exercise.CellsQuestion
 import app.recha.exercise.ChangedBarQuestion
 import app.recha.exercise.ChangedQuestion
 import app.recha.exercise.ChordQualityQuestion
@@ -104,6 +105,7 @@ import app.recha.exercise.MissingQuestion
 import app.recha.exercise.ModeQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
+import app.recha.exercise.OffbeatQuestion
 import app.recha.exercise.Option
 import app.recha.exercise.OptionQuestion
 import app.recha.exercise.OutsideQuestion
@@ -113,7 +115,6 @@ import app.recha.exercise.PullQuestion
 import app.recha.exercise.RebuildQuestion
 import app.recha.exercise.RepeatQuestion
 import app.recha.exercise.ResolvedQuestion
-import app.recha.exercise.RestsQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.SameQuestion
 import app.recha.exercise.SeventhQuestion
@@ -122,6 +123,7 @@ import app.recha.exercise.ShapeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.StepQuestion
 import app.recha.exercise.Strip
+import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
@@ -204,7 +206,8 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is ComposeQuestion -> ComposeContent(content, question, playing, model)
                         is RepeatQuestion -> TapRhythmContent(content, question, playing, model)
                         is LengthQuestion -> LengthContent(content, question, playing, model)
-                        is RestsQuestion -> RestsContent(content, question, playing, model)
+                        is CellsQuestion -> RestsContent(content, question, playing, model)
+                        is SyncopationQuestion -> SyncopationContent(content, question, playing, model)
                         is GroupQuestion -> GroupContent(content, question, playing, model)
                         is ChangedQuestion -> ChangedContent(content, question, playing, model)
                         is MissingQuestion -> MissingContent(content, question, playing, model)
@@ -375,6 +378,13 @@ private val Examples.explanation
             Cell.SIXTEENTHS_EIGHTH -> tr("Le stesse note possono stare in un altro ordine: qui le più veloci vengono prima.", "The same notes can come in another order: here the fastest ones come first.")
             else -> tr("Un battito può mescolare note lunghe e corte. Senti dove stanno le più veloci.", "A beat can mix longer and shorter notes. Listen for where the fastest ones are.")
         }
+        Exercise.OFFBEAT -> tr("Una nota sul battito cade insieme al clic. Una nota in levare arriva a metà strada, tra un clic e l’altro.", "A note on the beat comes together with the click. A note off the beat comes halfway, between one click and the next.")
+        Exercise.SYNCOPATIONS -> when (cells.lastOrNull()) {
+            Cell.SYNCOPATION -> tr("Quando una nota parte in levare e continua sul battito, il ritmo sembra spostarsi in avanti.", "When a note starts off the beat and carries over the next one, the rhythm seems to shift forward.")
+            Cell.TIED -> tr("La sincope può stare anche a metà della battuta. Lì si scrive con un arco.", "Syncopation can also sit in the middle of the bar. There it’s written with a tie.")
+            else -> tr("La stessa sincope può stare in punti diversi della battuta. Senti quale clic resta senza una nota sua.", "The same syncopation can sit in different spots of the bar. Listen for the click that gets no note of its own.")
+        }
+        Exercise.BUILD_SYNCOPATION -> tr("La sincope occupa due battiti, come la minima. Ora la metti in fila con le altre figure.", "The syncopation takes up two beats, like a half note. Now you’ll line it up with the other notes.")
         Exercise.TAP_GROUPS -> tr("Ascolta una battuta, poi ripetila battendo sullo schermo. Contano le distanze tra un tocco e l’altro, non la velocità.", "Listen to a bar, then repeat it by tapping the screen. What counts is the spacing between taps, not the speed.")
     }
 
@@ -452,6 +462,7 @@ private val Exercise.wording
         Exercise.BLUES_SCALES -> Wording(tr("La scala blues è minore o maggiore?", "Is the blues scale minor or major?"), tr("Accordo e frase", "Chord and phrase"))
         Exercise.BENDING -> Wording(tr("Di quanto sale la nota tirata?", "How far up does the bent note go?"), tr("Ascolta il bending", "Hear the bend"))
         Exercise.METER -> Wording(tr("In quanto si conta questa musica?", "What do you count this music in?"), tr("Ascolta la musica", "Hear the music"))
+        Exercise.OFFBEAT -> Wording(tr("Le note sono sul battito o in levare?", "Are the notes on or off the beat?"), tr("Ascolta le note", "Hear the notes"))
         else -> Wording(title, tr("Ascolta", "Listen"))
     }
 
@@ -485,6 +496,8 @@ private val Option.icon
         Option.WHOLE_STEP -> Icons.bend
         Option.THREE -> Icons.three
         Option.FOUR -> Icons.four
+        Option.ON_CLICK -> Icons.onClick
+        Option.OFF_CLICK -> Icons.offClick
     }
 
 /** Con tre risposte, oltre queste lettere il pulsante è più largo degli altri. */
@@ -493,7 +506,7 @@ private const val LONG_LABEL = 9
 @Composable
 private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Playing?, model: AppViewModel) {
     val wording = question.exercise.wording
-    Title(wording.title)
+    Title(if (question is OffbeatQuestion && question.before.isNotEmpty()) tr("L’ultima nota è sul battito o in levare?", "Is the last note on or off the beat?") else wording.title)
     Listen(wording.listen, playing, model)
     val answered = asking.feedback != null
     if (asking.aidVisible) OptionAid(question, answered, playing, model)
@@ -545,6 +558,10 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
         } else if (playing?.clip == Clip.MINE || playing?.clip == Clip.RIGHT) {
             val right = question.tune.count
             BeatRow(if (playing.clip == Clip.MINE) 7 - right else right, Modifier.padding(top = 18.dp), numbered = true) { it == playing.cue }
+        }
+        is OffbeatQuestion -> if (!answered) {
+            AidText(tr("La luce si accende a ogni clic: la nota arriva insieme alla luce o dopo?", "The light comes on at every click: does the note come with the light or after it?"))
+            Pulse(playing, 64.dp, Modifier.padding(top = 14.dp))
         }
         is ResolvedQuestion -> if (!answered) AidText(tr("Dopo la melodia senti la nota di casa: è la stessa su cui si era fermata?", "After the melody you’ll hear the home note: is it the one the melody stopped on?"))
         is WiderQuestion -> NoteDrawing(question.notes, answered, playing, split = 2)
@@ -843,7 +860,7 @@ private fun LengthContent(asking: Asking, question: LengthQuestion, playing: Pla
 }
 
 @Composable
-private fun RestsContent(asking: Asking, question: RestsQuestion, playing: Playing?, model: AppViewModel) {
+private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playing?, model: AppViewModel) {
     val placed = (asking.selection as? List<*>).orEmpty().filterIsInstance<Cell>()
     val answered = asking.feedback != null
     Title(tr("Componi il ritmo che senti", "Build the rhythm you hear"))
@@ -906,14 +923,43 @@ private fun RestsContent(asking: Asking, question: RestsQuestion, playing: Playi
     }
 }
 
-/** Una battuta di figure da un battito, con quella che suona accesa. */
+/** Una battuta, con le figure larghe quanto durano e accesa quella che suona nel battito [active]. */
 @Composable
-private fun CellRow(cells: List<Cell>, active: Int?) {
-    Row(Modifier.semantics { contentDescription = cells.joinToString(", ") { it.inSentence } }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        cells.forEachIndexed { i, cell ->
+private fun CellRow(cells: List<Cell>, active: Int?, modifier: Modifier = Modifier) {
+    Row(modifier.semantics { contentDescription = cells.joinToString(", ") { it.inSentence } }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        var start = 0
+        cells.forEach { cell ->
+            val lit = active != null && active in start until start + cell.beats
+            start += cell.beats
             Box(
-                Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(14.dp)).background(if (i == active) Palette.yellow else Color.Transparent).padding(4.dp, 9.dp),
+                Modifier.weight(cell.beats.toFloat()).height(60.dp).clip(RoundedCornerShape(14.dp)).background(if (lit) Palette.yellow else Color.Transparent).padding(4.dp, 9.dp),
             ) { CellDrawing(cell, Modifier.fillMaxSize()) }
+        }
+    }
+}
+
+@Composable
+private fun SyncopationContent(asking: Asking, question: SyncopationQuestion, playing: Playing?, model: AppViewModel) {
+    Title(tr("Quale ritmo hai sentito?", "Which rhythm did you hear?"))
+    Listen(tr("Ascolta il ritmo", "Hear the rhythm"), playing, model)
+    val answered = asking.feedback != null
+    Column(Modifier.padding(top = 18.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        question.choices.forEach { cells ->
+            // Come aiuto si accende il battito che suona in tutti i disegni; nel confronto solo nel ritmo che si sente.
+            val lit = when {
+                !answered -> asking.aidVisible
+                playing?.clip == Clip.MINE -> cells == asking.selection
+                else -> cells == question.answer
+            }
+            val corner = RoundedCornerShape(22.dp)
+            CellRow(
+                cells, playing?.cue?.takeIf { lit },
+                Modifier.fillMaxWidth().clip(corner)
+                    .background(if (cells == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .border(3.dp, optionBorder(cells, asking, Palette.line), corner)
+                    .selectable(cells == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(cells) }
+                    .padding(8.dp),
+            )
         }
     }
 }

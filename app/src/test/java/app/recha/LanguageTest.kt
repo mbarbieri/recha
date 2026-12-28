@@ -1,6 +1,7 @@
 package app.recha
 
 import app.recha.exercise.BluesChordQuestion
+import app.recha.exercise.BuildSyncopationQuestion
 import app.recha.exercise.ChangedBarQuestion
 import app.recha.exercise.ChangedQuestion
 import app.recha.exercise.ChordQuestion
@@ -30,6 +31,7 @@ import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
 import app.recha.exercise.SingQuestion
+import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
@@ -91,6 +93,8 @@ class LanguageTest {
         is GroupQuestion -> q.choices
         is TapGroupsQuestion -> (Cell.tapped(1) + Cell.tapped(3) + listOf(q.answer)).map { bar -> bar.held().map { (it.at * 900).toLong() } }
         is LengthQuestion -> q.choices
+        is SyncopationQuestion -> q.choices
+        is BuildSyncopationQuestion -> Cell.SYNCOPATED
         is RestsQuestion -> Cell.bars(q.tiles.size - 2)
         is IntervalQuestion -> q.choices
         is ChordQuestion -> q.choices

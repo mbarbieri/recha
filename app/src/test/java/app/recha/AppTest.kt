@@ -21,6 +21,7 @@ import app.recha.audio.Clip
 import app.recha.audio.Player
 import app.recha.audio.Playing
 import app.recha.exercise.BluesChordQuestion
+import app.recha.exercise.BuildSyncopationQuestion
 import app.recha.exercise.ChangedBarQuestion
 import app.recha.exercise.ChangedQuestion
 import app.recha.exercise.ChordQuestion
@@ -51,6 +52,7 @@ import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
 import app.recha.exercise.SingQuestion
+import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
@@ -170,6 +172,8 @@ class AppTest {
         is GuitarModeQuestion -> question.choices.first { it != question.answer }
         is LickQuestion -> question.positions.dropLast(1) + question.marked.first { it.midi != question.positions.last().midi }
         is LengthQuestion -> question.choices.first { it != question.answer }
+        is SyncopationQuestion -> question.choices.first { it != question.answer }
+        is BuildSyncopationQuestion -> Cell.SYNCOPATED.first { it != question.answer }
         is RestsQuestion -> Cell.bars(question.tiles.size - 2).first { it != question.answer }
     }
 
@@ -371,6 +375,12 @@ class AppTest {
                 shot("ritmo_RESTS_${level}_a_meta")
                 model.removeTile()
             }
+            if (exercise == Exercise.BUILD_SYNCOPATION) {
+                model.addTile(Cell.QUARTER)
+                model.addTile(Cell.SYNCOPATION)
+                shot("ritmo_BUILD_SYNCOPATION_${level}_a_meta")
+                repeat(2) { model.removeTile() }
+            }
             answer(wrong(asking()))
             assertFalse(asking().feedback!!.correct)
             passTime(2_000)
@@ -420,7 +430,7 @@ class AppTest {
     @Config(qualifiers = "en-w360dp-h640dp-xhdpi", fontScale = 1.3f)
     fun ritmoSuSchermoPiccolo() {
         compose.setContent { RechaTheme { RechaApp(model) } }
-        for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS)) {
+        for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS, Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION)) {
             model.startPractice(exercise, 3)
             shot("piccolo_ritmo_${exercise.name}_ascolto")
             model.next()

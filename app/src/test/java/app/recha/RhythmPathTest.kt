@@ -4,16 +4,19 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.recha.audio.SAMPLE_RATE
 import app.recha.audio.loadSamples
+import app.recha.exercise.BuildSyncopationQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.GroupQuestion
 import app.recha.exercise.LengthQuestion
 import app.recha.exercise.MeterQuestion
+import app.recha.exercise.OffbeatQuestion
 import app.recha.exercise.Option
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RANGE
 import app.recha.exercise.RestsQuestion
 import app.recha.exercise.Strip
+import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
 import app.recha.exercise.Track
 import app.recha.exercise.check
@@ -48,7 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Il percorso ritmo: note lunghe e pause, poi le figure dentro il battito. */
+/** Il percorso ritmo: note lunghe e pause, le figure dentro il battito, le sincopi. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RhythmPathTest {
@@ -246,10 +249,68 @@ class RhythmPathTest {
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 } + Exercise.rhythm.filter { it.stage == 14 } + Exercise.SPLIT + Exercise.GROUPS)
         fun focus(skips: Boolean) = LessonPlan(progress.skills(), day, skips, Random(1), setOf(Track.RHYTHM)).focus
         assertEquals(Exercise.TAP_GROUPS, focus(false))
-        assertEquals(Track.MAIN, focus(true)!!.track)
+        assertEquals(Exercise.OFFBEAT, focus(true))
         repeat(20) { seed ->
             val lesson = LessonPlan(progress.skills(), day, true, Random(seed), setOf(Track.RHYTHM)).lesson()
             assertTrue(lesson.none { (it as? Ask)?.exercise == Exercise.TAP_GROUPS })
+        }
+    }
+
+    @Test fun `in levare vuol dire a meta tra due clic`() = each<OffbeatQuestion>(Exercise.OFFBEAT) { level, q ->
+        val clicks = q.sound.events.filter { it.instrument == Instrument.CLICK }.map { it.start }.sorted()
+        val notes = q.sound.events.filter { it.instrument == Instrument.PIANO && it.gain > 0 }.map { it.start }.sorted()
+        // Quattro clic di attesa, quattro battiti e uno dopo, uguale nei due casi.
+        assertEquals(9, clicks.size)
+        val asked = if (level == 1) notes.also { assertEquals(4, it.size) } else notes.takeLast(1)
+        for (note in asked) {
+            val before = clicks.last { it <= note + 1e-6 }
+            assertEquals(if (q.answer == Option.ON_CLICK) 0.0 else q.bar.beat / 2, note - before, 1e-6)
+            assertTrue(clicks.any { it > note })
+        }
+        // L'aiuto accende la luce a ogni clic e non a ogni nota.
+        assertEquals(clicks, q.aidedSound.events.filter { it.cue != null }.map { it.start }.sorted())
+        q.options.forEach { assertEquals(it == q.answer, q.check(it).correct) }
+    }
+
+    @Test fun `tre battute simili, una sola giusta`() {
+        val asked = mutableMapOf<Int, MutableSet<Int>>()
+        each<SyncopationQuestion>(Exercise.SYNCOPATIONS) { level, q ->
+            assertEquals(3, q.choices.map { it.held() }.toSet().size)
+            assertTrue(q.answer in q.choices && q.choices.all { it.beats == 4 })
+            // Al primo gradino contare le note non basta.
+            if (level == 1) assertEquals(1, q.choices.map { it.held().size }.toSet().size)
+            asked.getOrPut(level) { mutableSetOf() } += q.choices.indexOf(q.answer)
+            q.choices.forEach { given ->
+                val feedback = q.check(given)
+                assertEquals(given == q.answer, feedback.correct)
+                if (!feedback.correct) assertEquals(Strip(4, given.held()), feedback.mineStrip)
+            }
+            // Un errore si ripropone con la stessa risposta.
+            assertEquals(q.answer, factory.question(Exercise.SYNCOPATIONS, level, q.answer).answer)
+        }
+        assertEquals(List(3) { setOf(0, 1, 2) }, (1..3).map { asked.getValue(it) })
+        val tied = listOf(Cell.QUARTER, Cell.TIED, Cell.QUARTER)
+        val q = SyncopationQuestion(SplitBar(80, List(8) { 60 }), tied, Cell.syncopations(3).first())
+        assertEquals(
+            "Nel secondo battito c’erano crome legate, non due crome. La nota legata continua sul clic del terzo battito: lì non ne comincia un’altra.",
+            q.check(listOf(Cell.QUARTER, Cell.EIGHTHS, Cell.EIGHTHS, Cell.QUARTER)).text,
+        )
+        assertTrue(q.copy(answer = q.choices.first { it[0] == Cell.SYNCOPATION }).check(tied).text.startsWith("Nel primo battito c’era una sincope, non una semiminima."))
+        // Sul terzo clic davvero non comincia niente.
+        assertTrue(tied.held().none { it.at == 2.0 })
+    }
+
+    @Test fun `la sincope si compone anche senza clic`() {
+        assertEquals(10, Cell.SYNCOPATED.map { it.held() }.toSet().size)
+        each<BuildSyncopationQuestion>(Exercise.BUILD_SYNCOPATION) { level, q ->
+            assertEquals(4, q.answer.beats)
+            assertEquals(1, q.answer.count { it == Cell.SYNCOPATION })
+            assertTrue(q.answer.all { it in q.tiles })
+            assertEquals(if (level == 2) 4 else 8, q.sound.events.count { it.instrument == Instrument.CLICK })
+            // Nel confronto il clic c'è sempre.
+            assertEquals(4, q.play(q.answer).events.count { it.instrument == Instrument.CLICK })
+            assertTrue(q.sound.events.filter { it.gain > 0 && it.instrument == Instrument.PIANO }.all { it.midi in RANGE.first - 1..RANGE.last })
+            for (other in Cell.SYNCOPATED) assertEquals(other == q.answer, q.check(other).correct)
         }
     }
 

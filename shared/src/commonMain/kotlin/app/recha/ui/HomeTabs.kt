@@ -56,8 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.recha.resources.Res
-import app.recha.resources.fennec
 import app.recha.exercise.Exercise
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Daily
@@ -67,8 +65,10 @@ import app.recha.lesson.Ladder
 import app.recha.lesson.Skill
 import app.recha.lesson.Theme
 import app.recha.lesson.ThemeProgress
-import app.recha.text.midSentence
+import app.recha.resources.Res
+import app.recha.resources.fennec
 import app.recha.text.label
+import app.recha.text.midSentence
 import app.recha.text.tr
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -147,6 +147,9 @@ private val Exercise.icon
         Exercise.SPLIT -> Icons.three
         Exercise.GROUPS -> Icons.eighths
         Exercise.TAP_GROUPS -> Icons.tap
+        Exercise.OFFBEAT -> Icons.offClick
+        Exercise.SYNCOPATIONS -> Icons.syncopation
+        Exercise.BUILD_SYNCOPATION -> Icons.tiles
     }
 
 @Composable
@@ -233,12 +236,12 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     }
 }
 
-private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long notes and rests"), 15 to tr("Dentro il battito", "Inside the beat"))
+private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long notes and rests"), 15 to tr("Dentro il battito", "Inside the beat"), 16 to tr("Le sincopi", "Syncopation"))
 
 /** Il percorso facoltativo di ritmo, con le stesse regole di quello per chitarra. */
 @Composable
 private fun RhythmSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
-    StageHeader(tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate, pause e gruppi", "Lengths, rests and groups"), Icons.eighths, null)
+    StageHeader(tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate, gruppi e sincopi", "Lengths, groups, syncopation"), Icons.eighths, null)
     ExtraPath(screen, screen.rhythm.on, screen.rhythm.available, 3, RHYTHM_STAGES, onChoose)
 }
 

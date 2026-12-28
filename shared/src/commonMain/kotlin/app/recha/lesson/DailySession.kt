@@ -6,10 +6,10 @@ import app.recha.music.Instrument
 import app.recha.text.Words
 import app.recha.text.en
 import app.recha.text.midSentence
-import app.recha.text.tr
 import app.recha.text.plusDays
-import kotlinx.datetime.LocalDate
+import app.recha.text.tr
 import kotlin.random.Random
+import kotlinx.datetime.LocalDate
 
 /** Gli argomenti della sessione quotidiana. I progressi sono salvati con il nome della costante: non va cambiato. */
 enum class Theme(val words: Words) {
@@ -45,6 +45,7 @@ enum class Theme(val words: Words) {
             Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.FIND_NOTE, Exercise.BLUE_NOTE, Exercise.PENTATONIC,
             Exercise.BENDING, Exercise.LICK, Exercise.BLUES_SCALES, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_COLOR, Exercise.MODES, Exercise.MODE_NOTE, Exercise.MORE_COLORS, Exercise.ALL_MODES,
             Exercise.MODE_PHRASE, Exercise.METER, Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS,
+            Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION,
             -> null
         }
     }
