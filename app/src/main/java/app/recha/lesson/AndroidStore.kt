@@ -8,6 +8,7 @@ class AndroidStore(context: Context) : Store {
     private val resources = context.resources
     private val preferences = context.getSharedPreferences("progressi", Context.MODE_PRIVATE)
 
+    override fun keys() = preferences.all.keys.toSet()
     override fun contains(key: String) = preferences.contains(key)
     override fun getInt(key: String, default: Int) = preferences.getInt(key, default)
     override fun getBoolean(key: String, default: Boolean) = preferences.getBoolean(key, default)

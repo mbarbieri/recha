@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -64,6 +65,7 @@ fun RechaApp(model: AppViewModel) {
 @Composable
 private fun Welcome(model: AppViewModel) {
     val hint = installHint()
+    val import = rememberProgressImport(model)
     ScreenLayout(
         bottom = {
             Column(
@@ -76,6 +78,9 @@ private fun Welcome(model: AppViewModel) {
                     tr("Il test ha 12 domande per livello e ti fa saltare ciò che sai già.", "The test has 12 questions per level and lets you skip what you already know."),
                     style = body(14.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
+                TextButton(import, Modifier.fillMaxWidth()) {
+                    Text(tr("Importa i miei progressi", "Import my progress"), style = body(15.sp, Palette.blue, FontWeight.SemiBold), textAlign = TextAlign.Center)
+                }
             }
         },
     ) {
