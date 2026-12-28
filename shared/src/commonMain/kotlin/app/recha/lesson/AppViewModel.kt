@@ -40,11 +40,11 @@ import app.recha.exercise.PentatonicQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
+import app.recha.exercise.RepeatQuestion
 import app.recha.exercise.SeventhQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.TapQuestion
-import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
 import app.recha.exercise.Track
 import app.recha.exercise.TranscribeQuestion
@@ -73,6 +73,7 @@ import app.recha.music.MIXED_RHYTHMS
 import app.recha.music.Mode
 import app.recha.music.Position
 import app.recha.music.Score
+import app.recha.music.SplitBar
 import app.recha.music.Voicing
 import app.recha.music.bluesCadence
 import app.recha.music.cadence
@@ -84,13 +85,12 @@ import app.recha.music.phrase
 import app.recha.music.picked
 import app.recha.music.scale
 import app.recha.music.tonalMelody
-import app.recha.text.joined
 import app.recha.text.Language
 import app.recha.text.LanguageChoice
+import app.recha.text.joined
 import app.recha.text.midSentence
 import app.recha.text.quoted
 import app.recha.text.tr
-import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +98,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 sealed interface Screen
 
@@ -184,7 +185,7 @@ data class Asking(
         get() = when (question) {
             is TileQuestion -> (selection as? List<*>).orEmpty().filterNotNull().sumOf(question::size) == question.answer.sumOf(question::size)
             // Con due tocchi c'è già un ritmo; si verifica quando chi batte si ferma.
-            is TapRhythmQuestion -> (selection as? List<*>).orEmpty().size >= 2
+            is RepeatQuestion -> (selection as? List<*>).orEmpty().size >= 2
             is TapQuestion -> (selection as? List<*>)?.size == TapQuestion.TAPS
             else -> selection != null
         }
@@ -640,6 +641,7 @@ class AppViewModel(
                 tr("In $count", "In $count") to tune.counted(count)
             })
         }
+        if (exercise.stage == 15) return splitExamples(exercise, level)
         val bar = HeldBar.random(random, factory.nextTonic(2))
         fun Cell.example() = label to bar.play(List(maxOf(1, BEATS_PER_BAR / beats)) { this })
         if (exercise == Exercise.LENGTH) {
@@ -651,6 +653,23 @@ class AppViewModel(
         val cells = if (level == 1) tiles else listOf(tiles.last())
         val examples = cells.map { if (it == Cell.REST) it.label to bar.play(listOf(Cell.QUARTER, it, Cell.QUARTER, it)) else it.example() }
         return Examples(exercise, examples + ((if (level == 1) tr("Tutte insieme", "All together") else tr("Insieme alle altre", "Together with the others")) to bar.question(Cell.bars(level).random(random))), cells)
+    }
+
+    private fun splitExamples(exercise: Exercise, level: Int): Examples {
+        val bar = SplitBar.random(random, factory.nextTonic(2))
+        fun Cell.example() = label to bar.play(List(BEATS_PER_BAR) { this })
+        if (exercise == Exercise.SPLIT) return Examples(exercise, Cell.SPLITS.map { it.example() }, Cell.SPLITS)
+        if (exercise == Exercise.TAP_GROUPS) {
+            val fast = if (level == 2) Cell.TRIPLET else Cell.SIXTEENTHS
+            return Examples(exercise, listOf(
+                fast.example(), tr("Una battuta da ripetere", "A bar to repeat") to bar.question(Cell.tapped(level).random(random)),
+            ))
+        }
+        // Solo il gruppo che arriva è nuovo; quello di prima si riascolta per confronto.
+        val (before, new) = Cell.groups(level).takeLast(2)
+        return Examples(exercise, listOf(
+            new.example(), before.example(), tr("Dentro una battuta", "Inside a bar") to bar.question(listOf(Cell.QUARTER, Cell.QUARTER, new, Cell.QUARTER)),
+        ), listOf(new))
     }
 
     private fun bluesExamples(exercise: Exercise): Content {
@@ -898,7 +917,7 @@ class AppViewModel(
     /** Un tocco a tempo. [millis] è l'istante del tocco, non quello in cui l'app lo riceve. */
     fun tap(millis: Long) {
         val asking = asking ?: return
-        if (asking.question is TapRhythmQuestion) return tapRhythm(asking, asking.question, millis)
+        if (asking.question is RepeatQuestion) return tapRhythm(asking, asking.question, millis)
         val question = asking.question as? TapQuestion ?: return
         if (asking.feedback != null) return
         // Il primo tocco dopo la fine della musica la fa ripartire.
@@ -911,14 +930,14 @@ class AppViewModel(
     }
 
     /** Si batte dopo aver ascoltato, e la risposta si verifica quando ci si ferma. */
-    private fun tapRhythm(asking: Asking, question: TapRhythmQuestion, millis: Long) {
+    private fun tapRhythm(asking: Asking, question: RepeatQuestion, millis: Long) {
         if (asking.feedback != null) return
         val playing = player.playing.value
         if (playing != null && playing.cue != Bar.OVER) return
         player.stop()
         val taps = (asking.selection as? List<*>).orEmpty().filterIsInstance<Long>() + millis
         update(asking.copy(selection = taps))
-        after((question.bar.beat * TAPPING_OVER_BEATS * 1000).toLong()) {
+        after((question.beat * TAPPING_OVER_BEATS * 1000).toLong()) {
             // Un tocco solo è quasi sempre uno sbaglio: si ricomincia.
             if (taps.size == 1) update(asking.copy(selection = null)) else check()
         }

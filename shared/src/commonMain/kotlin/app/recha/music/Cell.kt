@@ -42,6 +42,32 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
         4, listOf(Held(0.0, 4.0)), "Semibreve" en "Whole note", "una semibreve" en "a whole note",
         "Una nota lunghissima: quattro battiti." en "A very long note: four beats.", "La semibreve dura quattro battiti." en "A whole note lasts four beats.",
     ),
+    TRIPLET(
+        1, List(3) { Held(it / 3.0, 1 / 3.0) }, "Terzina" en "Triplet", "una terzina" en "a triplet",
+        "Tre note uguali in un battito." en "Three equal notes in one beat.", "La terzina divide il battito in tre note uguali." en "A triplet splits the beat into three equal notes.",
+    ),
+    SIXTEENTHS(
+        1, List(4) { Held(it / 4.0, 0.25) }, "Quattro semicrome" en "Four sixteenth notes", "quattro semicrome" en "four sixteenth notes",
+        "Quattro note uguali in un battito." en "Four equal notes in one beat.", "Quattro semicrome uguali riempiono un battito." en "Four equal sixteenth notes fill one beat.",
+    ),
+    EIGHTH_SIXTEENTHS(
+        1, listOf(Held(0.0, 0.5), Held(0.5, 0.25), Held(0.75, 0.25)), "Croma e due semicrome" en "Eighth and two sixteenths",
+        "una croma e due semicrome" en "an eighth note and two sixteenths",
+        "Una nota da mezzo battito, poi due note ancora più veloci." en "A note that lasts half a beat, then two even faster ones.",
+        "Prima la croma, poi due semicrome che portano al clic dopo." en "First the eighth note, then two sixteenths that lead to the next click.",
+    ),
+    SIXTEENTHS_EIGHTH(
+        1, listOf(Held(0.0, 0.25), Held(0.25, 0.25), Held(0.5, 0.5)), "Due semicrome e croma" en "Two sixteenths and eighth",
+        "due semicrome e una croma" en "two sixteenths and an eighth note",
+        "Due note velocissime, poi una da mezzo battito." en "Two very fast notes, then one that lasts half a beat.",
+        "Le due semicrome partono sul clic, poi la croma dura di più." en "The two sixteenths start on the click, then the eighth note lasts longer.",
+    ),
+    DOTTED_EIGHTH(
+        1, listOf(Held(0.0, 0.75), Held(0.75, 0.25)), "Croma puntata e semicroma" en "Dotted eighth and sixteenth",
+        "una croma puntata e una semicroma" en "a dotted eighth and a sixteenth note",
+        "Il punto allunga la croma: riempie quasi tutto il battito, poi arriva una nota brevissima." en "The dot makes the eighth note longer: it fills most of the beat, then comes a very short note.",
+        "La croma puntata occupa quasi tutto il battito, la semicroma arriva appena prima del clic." en "The dotted eighth fills most of the beat, and the sixteenth comes just before the click.",
+    ),
     ;
 
     val label get() = words.text
@@ -50,7 +76,7 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
     val clue get() = hint.text
 
     /** Più note da nominare insieme: «c’erano», non «c’era». */
-    val several get() = notes.size > 1
+    val several get() = notes.size > 1 && this != TRIPLET
 
     companion object {
         /** La nota sola che dura [beats] battiti. */
@@ -78,6 +104,29 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
                 tiles.filter { it.beats == 1 }.let { ones -> ones.flatMap { a -> ones.map { b -> listOf(a, b) } } }
             return halves.flatMap { a -> halves.map { b -> a + b } }.filter { bar ->
                 bar.count { it == tiles.last() } == 1 && bar.count { it == REST } <= 1 && bar.count { it == HALF } <= 1 && bar.toSet().size > 1
+            }
+        }
+
+        /** I modi di dividere un battito in parti uguali: due, tre o quattro. */
+        val SPLITS = listOf(EIGHTHS, TRIPLET, SIXTEENTHS)
+
+        /** I gruppi con le semicrome di ogni gradino. Anche qui ne arriva uno nuovo alla volta, sempre in fondo. */
+        fun groups(level: Int) = listOf(SIXTEENTHS, EIGHTH_SIXTEENTHS, SIXTEENTHS_EIGHTH, DOTTED_EIGHTH).take(level + 1)
+
+        /** Tutte le battute fatte di figure da un battito, senza pause. */
+        val ONE_BEAT_BARS: List<List<Cell>> by lazy {
+            val ones = entries.filter { it.beats == 1 && it != REST }
+            ones.flatMap { a -> ones.flatMap { b -> ones.flatMap { c -> ones.map { d -> listOf(a, b, c, d) } } } }
+        }
+
+        /** Le battute da ripetere battendo: un gruppo veloce tra semiminime e crome; all'ultimo gradino due gruppi diversi, uno almeno di note disuguali. */
+        fun tapped(level: Int): List<List<Cell>> = ONE_BEAT_BARS.filter { bar ->
+            if (level < 3) {
+                val fast = if (level == 1) SIXTEENTHS else TRIPLET
+                bar.count { it == fast } == 1 && bar.count { it == EIGHTHS } <= 1 && (bar - fast).all { it == QUARTER || it == EIGHTHS }
+            } else {
+                val fast = bar.filter { it != QUARTER }
+                fast.size == 2 && fast.toSet().size == 2 && EIGHTHS !in fast && DOTTED_EIGHTH !in fast && fast.any { it == EIGHTH_SIXTEENTHS || it == SIXTEENTHS_EIGHTH }
             }
         }
     }
@@ -121,6 +170,43 @@ data class HeldBar(val bpm: Int, val midi: Int) {
         const val CLICK_GAIN = 0.6f
 
         fun random(random: Random, tonic: Int) = HeldBar((72..88).random(random), tonic)
+    }
+}
+
+/**
+ * Le figure dentro il battito. Le suona il pianoforte, che ha l'attacco netto: con note così corte conta dove cominciano.
+ * [pitches] ha una nota per battito, così due ritmi sulla stessa battuta differiscono solo nel ritmo.
+ */
+data class SplitBar(val bpm: Int, val pitches: List<Int>) {
+    val beat get() = 60.0 / bpm
+
+    /** Quattro clic danno il tempo, poi arrivano le note, sempre con il clic. */
+    fun question(cells: List<Cell>) = score(cells, BEATS_PER_BAR)
+
+    /** Senza attesa, per confrontare due ritmi. */
+    fun play(cells: List<Cell>) = score(cells, 0)
+
+    /** Come [question], ma si accendono le note del battito [at], una per una. */
+    fun counted(cells: List<Cell>, at: Int): Score {
+        val notes = cells[at].notes.mapIndexed { i, it -> SoundEvent((BEATS_PER_BAR + at + it.at) * beat, it.beats * beat, pitches[at], gain = 0f, cue = i) }
+        return Score(question(cells).events.map { it.copy(cue = null) } + notes)
+    }
+
+    private fun score(cells: List<Cell>, countIn: Int): Score {
+        val clicks = List(countIn + cells.size) { SoundEvent(it * beat, 0.08, 0, HeldBar.CLICK_GAIN, instrument = Instrument.CLICK) }
+        val notes = cells.held().map { SoundEvent((countIn + it.at) * beat, it.beats * beat * 0.9, pitches[it.at.toInt()]) }
+        // Il cue è il battito; quello finale dice che la battuta è finita e tocca a chi ascolta.
+        val cues = cells.indices.map { SoundEvent((countIn + it) * beat, beat, pitches[it], gain = 0f, cue = it) } +
+            SoundEvent((countIn + cells.size - 0.2) * beat, 0.2 * beat + 0.3, pitches.first(), gain = 0f, cue = Bar.OVER)
+        return Score(clicks + notes + cues)
+    }
+
+    companion object {
+        /** Con [melodic] ogni battito ha una nota sua, sui primi cinque gradi; altrimenti è sempre la stessa. */
+        fun random(random: Random, tonic: Int, melodic: Boolean = false): SplitBar {
+            val steps = generateSequence(listOf(0, 2, 4).random(random)) { step -> listOf(step - 1, step + 1).filter { it in 0..4 }.random(random) }
+            return SplitBar((56..68).random(random), if (melodic) steps.take(BEATS_PER_BAR).map { tonic + scale(it) }.toList() else List(BEATS_PER_BAR) { tonic })
+        }
     }
 }
 

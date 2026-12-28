@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,6 +87,7 @@ import app.recha.exercise.Feedback
 import app.recha.exercise.FindHomeQuestion
 import app.recha.exercise.FindIntervalQuestion
 import app.recha.exercise.FindNoteQuestion
+import app.recha.exercise.GroupQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.HomeOrNotQuestion
 import app.recha.exercise.IntervalQuestion
@@ -109,6 +111,7 @@ import app.recha.exercise.PentatonicQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.PullQuestion
 import app.recha.exercise.RebuildQuestion
+import app.recha.exercise.RepeatQuestion
 import app.recha.exercise.ResolvedQuestion
 import app.recha.exercise.RestsQuestion
 import app.recha.exercise.RhythmQuestion
@@ -119,6 +122,7 @@ import app.recha.exercise.ShapeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.StepQuestion
 import app.recha.exercise.Strip
+import app.recha.exercise.TapGroupsQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
@@ -198,9 +202,10 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is RebuildQuestion -> RebuildContent(content, question, playing, model)
                         is RhythmQuestion -> RhythmContent(content, question, playing, model)
                         is ComposeQuestion -> ComposeContent(content, question, playing, model)
-                        is TapRhythmQuestion -> TapRhythmContent(content, question, playing, model)
+                        is RepeatQuestion -> TapRhythmContent(content, question, playing, model)
                         is LengthQuestion -> LengthContent(content, question, playing, model)
                         is RestsQuestion -> RestsContent(content, question, playing, model)
+                        is GroupQuestion -> GroupContent(content, question, playing, model)
                         is ChangedQuestion -> ChangedContent(content, question, playing, model)
                         is MissingQuestion -> MissingContent(content, question, playing, model)
                         is IntervalQuestion -> IntervalContent(content, question, playing, model)
@@ -364,6 +369,13 @@ private val Examples.explanation
             Cell.DOTTED -> tr("Una nota può finire anche a metà di un battito.", "A note can also end halfway through a beat.")
             else -> tr("Una tessera è larga quanto dura: la minima occupa due caselle.", "A tile is as wide as it lasts: a half note takes up two boxes.")
         }
+        Exercise.SPLIT -> tr("Un battito si può dividere in due, tre o quattro parti uguali. Senti quante note passano tra un clic e l’altro.", "A beat can be split into two, three or four equal parts. Listen for how many notes go by between one click and the next.")
+        Exercise.GROUPS -> when (cells.last()) {
+            Cell.DOTTED_EIGHTH -> tr("Una nota lunga e una brevissima: il ritmo saltella.", "One long note and one very short: the rhythm skips along.")
+            Cell.SIXTEENTHS_EIGHTH -> tr("Le stesse note possono stare in un altro ordine: qui le più veloci vengono prima.", "The same notes can come in another order: here the fastest ones come first.")
+            else -> tr("Un battito può mescolare note lunghe e corte. Senti dove stanno le più veloci.", "A beat can mix longer and shorter notes. Listen for where the fastest ones are.")
+        }
+        Exercise.TAP_GROUPS -> tr("Ascolta una battuta, poi ripetila battendo sullo schermo. Contano le distanze tra un tocco e l’altro, non la velocità.", "Listen to a bar, then repeat it by tapping the screen. What counts is the spacing between taps, not the speed.")
     }
 
 @Composable
@@ -661,14 +673,20 @@ private fun TapArea(height: Dp, description: String, model: AppViewModel, conten
 }
 
 @Composable
-private fun TapRhythmContent(asking: Asking, question: TapRhythmQuestion, playing: Playing?, model: AppViewModel) {
+private fun TapRhythmContent(asking: Asking, question: RepeatQuestion, playing: Playing?, model: AppViewModel) {
     val taps = (asking.selection as? List<*>)?.size ?: 0
     val listening = playing != null && playing.cue != Bar.OVER
     val answered = asking.feedback != null
     Title(tr("Ascolta il ritmo, poi ripetilo", "Listen to the rhythm, then repeat it"))
     Listen(tr("Riascolta il ritmo", "Hear the rhythm again"), playing, model)
     if (asking.aidVisible || answered) {
-        RhythmCard { RhythmDrawing(question.answer, playing?.takeIf { it.clip != Clip.MINE }?.cue) }
+        val beat = playing?.takeIf { it.clip != Clip.MINE }?.cue
+        RhythmCard {
+            when (question) {
+                is TapRhythmQuestion -> RhythmDrawing(question.answer, beat)
+                is TapGroupsQuestion -> CellRow(question.answer, beat)
+            }
+        }
     }
     TapArea(if (answered) 120.dp else 240.dp, tr("Batti qui il ritmo", "Tap the rhythm here"), model) {
         val ready = !listening && !answered
@@ -885,6 +903,103 @@ private fun RestsContent(asking: Asking, question: RestsQuestion, playing: Playi
             style = body(15.sp, Palette.muted), textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
+    }
+}
+
+/** Una battuta di figure da un battito, con quella che suona accesa. */
+@Composable
+private fun CellRow(cells: List<Cell>, active: Int?) {
+    Row(Modifier.semantics { contentDescription = cells.joinToString(", ") { it.inSentence } }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        cells.forEachIndexed { i, cell ->
+            Box(
+                Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(14.dp)).background(if (i == active) Palette.yellow else Color.Transparent).padding(4.dp, 9.dp),
+            ) { CellDrawing(cell, Modifier.fillMaxSize()) }
+        }
+    }
+}
+
+@Composable
+private fun GroupContent(asking: Asking, question: GroupQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    val split = question.exercise == Exercise.SPLIT
+    val beat = tr(listOf("primo", "secondo", "terzo", "quarto")[question.at], listOf("first", "second", "third", "fourth")[question.at])
+    Title(
+        if (!split) tr("Quale gruppo c’è nel $beat battito?", "Which group is on the $beat beat?")
+        else if (question.template.any { it == Cell.QUARTER }) tr("In quante note si divide il $beat battito?", "How many notes is the $beat beat split into?")
+        else tr("In quante note si divide il battito?", "How many notes is the beat split into?"),
+    )
+    Listen(tr("Ascolta il ritmo", "Hear the rhythm"), playing, model)
+    if (split) {
+        if (asking.aidVisible) NoteDots(question, answered, playing?.takeIf { it.clip == Clip.QUESTION && !answered }?.cue)
+        Row(Modifier.padding(top = 18.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            question.choices.forEach { cell -> GroupButton(cell, asking, Modifier.weight(1f), number = cell.notes.size, model) }
+        }
+    } else {
+        HiddenBeat(asking, question, playing)
+        Column(Modifier.padding(top = 22.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            question.choices.chunked(2).forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { cell -> GroupButton(cell, asking, Modifier.weight(1f).fillMaxHeight(), number = null, model) }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** Un punto per ogni nota del battito: compaiono mentre si sentono. */
+@Composable
+private fun NoteDots(question: GroupQuestion, complete: Boolean, cue: Int?) {
+    var reached by remember(question) { mutableIntStateOf(-1) }
+    LaunchedEffect(cue) { if (cue != null) reached = maxOf(reached, cue) }
+    val shown = if (complete) question.answer.notes.size else reached + 1
+    Row(
+        Modifier.padding(top = 18.dp).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(18.dp)).background(Palette.line)
+            .semantics { contentDescription = tr("Un punto per ogni nota", "One dot for each note") },
+        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(shown) { Box(Modifier.size(18.dp).clip(CircleShape).background(if (it == cue) Palette.yellowDark else Palette.ink)) }
+    }
+}
+
+/** La battuta, con un punto interrogativo sul battito da riconoscere. Nel confronto mostra il ritmo che si sente. */
+@Composable
+private fun HiddenBeat(asking: Asking, question: GroupQuestion, playing: Playing?) {
+    val cells = question.cells(if (playing?.clip == Clip.MINE) asking.selection as? Cell ?: question.answer else question.answer)
+    Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        cells.forEachIndexed { i, cell ->
+            val hidden = i == question.at && asking.feedback == null
+            val lit = playing?.cue == i
+            val corner = RoundedCornerShape(20.dp)
+            Box(
+                Modifier.weight(1f).height(80.dp).clip(corner).background(if (lit) Palette.yellow else Color.White)
+                    .border(3.dp, if (lit) Palette.yellowDark else if (i == question.at) Palette.blue else Palette.line, corner)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = if (hidden) tr("Battito ${i + 1}: da riconoscere", "Beat ${i + 1}: the one to recognize") else tr("Battito ${i + 1}: ${cell.inSentence}", "Beat ${i + 1}: ${cell.inSentence}")
+                    }
+                    .padding(6.dp, 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { if (hidden) Text("?", style = display(32.sp, Palette.blue)) else CellDrawing(cell, Modifier.fillMaxSize()) }
+        }
+    }
+}
+
+/** Una figura tra cui scegliere, con il suo nome o con quante note ha. */
+@Composable
+private fun GroupButton(cell: Cell, asking: Asking, modifier: Modifier, number: Int?, model: AppViewModel) {
+    val corner = RoundedCornerShape(22.dp)
+    Column(
+        modifier.clip(corner)
+            .background(if (cell == asking.selection) Color(0xFFE3EAFD) else Color.White)
+            .border(3.dp, optionBorder(cell, asking, Palette.line), corner)
+            .selectable(cell == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(cell) }
+            .semantics(mergeDescendants = true) { contentDescription = if (number == null) cell.label else "$number, ${cell.label.midSentence()}" }
+            .padding(horizontal = 10.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (number != null) Text("$number", style = display(34.sp))
+        CellDrawing(cell, Modifier.fillMaxWidth().height(if (number == null) 54.dp else 44.dp), if (number == null) Palette.ink else Palette.blue)
+        if (number == null) Text(cell.label, style = display(16.sp), textAlign = TextAlign.Center)
     }
 }
 

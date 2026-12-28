@@ -144,6 +144,9 @@ private val Exercise.icon
         Exercise.METER -> Icons.metronome
         Exercise.LENGTH -> Icons.width
         Exercise.RESTS -> Icons.tiles
+        Exercise.SPLIT -> Icons.three
+        Exercise.GROUPS -> Icons.eighths
+        Exercise.TAP_GROUPS -> Icons.tap
     }
 
 @Composable
@@ -230,12 +233,12 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     }
 }
 
-private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long notes and rests"))
+private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long notes and rests"), 15 to tr("Dentro il battito", "Inside the beat"))
 
 /** Il percorso facoltativo di ritmo, con le stesse regole di quello per chitarra. */
 @Composable
 private fun RhythmSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
-    StageHeader(tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate e pause", "Lengths and rests"), Icons.eighths, null)
+    StageHeader(tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate, pause e gruppi", "Lengths, rests and groups"), Icons.eighths, null)
     ExtraPath(screen, screen.rhythm.on, screen.rhythm.available, 3, RHYTHM_STAGES, onChoose)
 }
 

@@ -44,7 +44,7 @@ enum class Theme(val words: Words) {
             Exercise.ON_BEAT, Exercise.TAP, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM -> RHYTHM
             Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.FIND_NOTE, Exercise.BLUE_NOTE, Exercise.PENTATONIC,
             Exercise.BENDING, Exercise.LICK, Exercise.BLUES_SCALES, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_COLOR, Exercise.MODES, Exercise.MODE_NOTE, Exercise.MORE_COLORS, Exercise.ALL_MODES,
-            Exercise.MODE_PHRASE, Exercise.METER, Exercise.LENGTH, Exercise.RESTS,
+            Exercise.MODE_PHRASE, Exercise.METER, Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS,
             -> null
         }
     }

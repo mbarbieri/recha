@@ -16,6 +16,7 @@ import app.recha.music.Interval
 import app.recha.music.MIXED_RHYTHMS
 import app.recha.music.Mode
 import app.recha.music.Rhythm
+import app.recha.music.SplitBar
 import app.recha.music.Tune
 import app.recha.music.Voice
 import app.recha.music.Voicing
@@ -49,6 +50,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private var lastSequence: List<Degree>? = null
     private var lastRhythm: Rhythm? = null
     private val lengthBags = mutableMapOf<Int, Bag<Int>>()
+    private val groupBags = mutableMapOf<List<Cell>, Bag<Cell>>()
     private var lastCells: List<Cell>? = null
     private var lastStart: Int? = null
     private val blues = BluesFactory(random)
@@ -87,6 +89,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
             }
             Exercise.LENGTH -> length(level, forced as? Int)
             Exercise.RESTS -> rests(level, sequence?.filterIsInstance<Cell>())
+            Exercise.SPLIT, Exercise.GROUPS -> group(exercise, level, forced as? Cell)
+            Exercise.TAP_GROUPS -> TapGroupsQuestion(SplitBar.random(random, nextTonic(2)), nextCells(Cell.tapped(level), sequence?.filterIsInstance<Cell>()))
             Exercise.PULL -> pull(level, option())
             Exercise.SCALE_DEGREES -> scaleDegrees(level, forced as? Degree)
             Exercise.CHANGED -> changed(level, forced as? Int, extra)
@@ -337,10 +341,25 @@ class QuestionFactory(private val random: Random = Random.Default) {
     }
 
     private fun rests(level: Int, answer: List<Cell>?): RestsQuestion {
-        val bars = Cell.bars(level)
-        val cells = answer?.takeIf { it in bars } ?: bars.filter { it != lastCells }.random(random)
-        lastCells = cells
-        return RestsQuestion(HeldBar.random(random, nextTonic(2)), cells, Cell.tiles(level))
+        return RestsQuestion(HeldBar.random(random, nextTonic(2)), nextCells(Cell.bars(level), answer), Cell.tiles(level))
+    }
+
+    /** Mai la battuta appena sentita, tranne quando si ripropone un errore. */
+    private fun nextCells(bars: List<List<Cell>>, answer: List<Cell>?) =
+        (answer?.takeIf { it in bars } ?: bars.filter { it != lastCells }.random(random)).also { lastCells = it }
+
+    private fun group(exercise: Exercise, level: Int, answer: Cell?): GroupQuestion {
+        val split = exercise == Exercise.SPLIT
+        val choices = if (split) Cell.SPLITS else Cell.groups(level)
+        val cell = answer?.takeIf { it in choices } ?: groupBags.getOrPut(choices) { Bag(random) { choices } }.next()
+        val at = random.nextInt(BEATS_PER_BAR)
+        val template = when {
+            split && level == 1 -> List(BEATS_PER_BAR) { null }
+            // Dopo il battito da riconoscere resta solo il clic.
+            split && level == 2 -> listOf(null, Cell.REST)
+            else -> List(BEATS_PER_BAR) { if (it == at) null else Cell.QUARTER }
+        }
+        return GroupQuestion(exercise, SplitBar.random(random, nextTonic(2), melodic = split && level == 3), template, cell, choices)
     }
 
     private fun tapRhythm(level: Int, answer: Rhythm?): TapRhythmQuestion {

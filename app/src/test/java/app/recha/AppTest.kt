@@ -32,6 +32,7 @@ import app.recha.exercise.Exercise
 import app.recha.exercise.FindHomeQuestion
 import app.recha.exercise.FindIntervalQuestion
 import app.recha.exercise.FindNoteQuestion
+import app.recha.exercise.GroupQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.IntervalQuestion
 import app.recha.exercise.IsolatedIntervalQuestion
@@ -44,11 +45,13 @@ import app.recha.exercise.OptionQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RebuildQuestion
+import app.recha.exercise.RepeatQuestion
 import app.recha.exercise.RestsQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
 import app.recha.exercise.SingQuestion
+import app.recha.exercise.TapGroupsQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
@@ -82,6 +85,7 @@ import app.recha.music.Interval
 import app.recha.music.Mode
 import app.recha.music.Position
 import app.recha.music.Score
+import app.recha.music.held
 import app.recha.music.onsets
 import app.recha.text.LanguageChoice
 import app.recha.text.minusDays
@@ -154,7 +158,8 @@ class AppTest {
         is ChangedBarQuestion -> (question.answer + 1) % question.first.size
         is TranscribeQuestion -> question.answer.dropLast(1) + question.answer.last().let { last -> Degree.entries.first { it != last } }
         is ComposeQuestion -> question.answer.map { if (it == Figure.QUARTER) Figure.EIGHTHS else Figure.QUARTER }
-        is TapRhythmQuestion -> taps(question).dropLast(1)
+        is RepeatQuestion -> taps(question).dropLast(1)
+        is GroupQuestion -> question.choices.first { it != question.answer }
         is RebuildQuestion -> question.answer.reversed().let { if (it == question.answer) question.answer.map { Degree.ONE } else it }
         is FindHomeQuestion -> (question.answer + 1) % 3
         is TapQuestion -> taps(question, 1.3)
@@ -171,7 +176,7 @@ class AppTest {
     private fun right(asking: Asking): Any = when (val question = asking.question) {
         is TapQuestion -> taps(question, 1.0)
         is SingQuestion -> question.tonic - 12.2
-        is TapRhythmQuestion -> taps(question)
+        is RepeatQuestion -> taps(question)
         is FindNoteQuestion -> question.target
         is LickQuestion -> question.positions
         else -> question.answer
@@ -179,16 +184,19 @@ class AppTest {
 
     private fun taps(question: TapQuestion, speed: Double) = List(TapQuestion.TAPS) { (5000 + it * question.tune.beat * 1000 / speed).toLong() }
 
-    private fun taps(question: TapRhythmQuestion) = question.answer.onsets().map { (5000 + it * question.bar.beat * 1000).toLong() }
+    private fun taps(question: RepeatQuestion) = when (question) {
+        is TapRhythmQuestion -> question.answer.onsets()
+        is TapGroupsQuestion -> question.answer.held().map { it.at }
+    }.map { (5000 + it * question.beat * 1000).toLong() }
 
     private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
 
     private fun answer(choice: Any) {
         val question = asking().question
-        if (question is TapRhythmQuestion) {
+        if (question is RepeatQuestion) {
             (choice as List<*>).forEach { model.tap(it as Long) }
             assertNull(asking().feedback)
-            passTime((question.bar.beat * 1800).toLong() + 20)
+            passTime((question.beat * 1800).toLong() + 20)
         } else if (question is TapQuestion) {
             player.playing.value = Playing(Clip.QUESTION, 1)
             (choice as List<*>).forEach { model.tap(it as Long) }
@@ -352,6 +360,12 @@ class AppTest {
             model.startPractice(exercise, level)
             if ((model.screen as LessonScreen).content !is Asking) { shot("ritmo_${exercise.name}_${level}_ascolto"); model.next() }
             shot("ritmo_${exercise.name}_${level}_domanda")
+            if (exercise == Exercise.SPLIT && level == 1) {
+                assertTrue(asking().aidVisible)
+                player.playing.value = Playing(Clip.QUESTION, 1)
+                shot("ritmo_SPLIT_aiuto")
+                player.playing.value = null
+            }
             if (exercise == Exercise.RESTS) {
                 model.addTile(question<RestsQuestion>().answer.first())
                 shot("ritmo_RESTS_${level}_a_meta")
@@ -406,7 +420,7 @@ class AppTest {
     @Config(qualifiers = "en-w360dp-h640dp-xhdpi", fontScale = 1.3f)
     fun ritmoSuSchermoPiccolo() {
         compose.setContent { RechaTheme { RechaApp(model) } }
-        for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS)) {
+        for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS)) {
             model.startPractice(exercise, 3)
             shot("piccolo_ritmo_${exercise.name}_ascolto")
             model.next()
@@ -416,6 +430,29 @@ class AppTest {
             shot("piccolo_ritmo_${exercise.name}_errore")
             model.goHome()
         }
+    }
+
+    @Test fun chiNonBatteIlTempoRiconosceIGruppi() {
+        progress.markWelcomed()
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 } + Exercise.rhythm - Exercise.TAP_GROUPS)
+        progress.rhythm = true
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.startLesson()
+        while (!asked(Exercise.TAP_GROUPS)) advance()
+        compose.onNodeWithText("Non posso battere il tempo").performScrollTo().performClick()
+        assertTrue(progress.skipsTapping)
+        assertEquals(Exercise.GROUPS, asking().question.exercise)
+        while (model.screen is LessonScreen && (model.screen as LessonScreen).content.let { it is Asking || it is Examples }) {
+            assertFalse(asked(Exercise.TAP_GROUPS))
+            advance()
+        }
+    }
+
+    private fun asked(exercise: Exercise) = ((model.screen as LessonScreen).content as? Asking)?.question?.exercise == exercise
+
+    private fun advance() {
+        if ((model.screen as LessonScreen).content is Asking) answer(right(asking()))
+        model.next()
     }
 
     private inline fun <reified Q> question() = asking().question as Q

@@ -14,6 +14,7 @@ import app.recha.music.Mode
 import app.recha.music.Rhythm
 import app.recha.music.Score
 import app.recha.music.SoundEvent
+import app.recha.music.SplitBar
 import app.recha.music.Tune
 import app.recha.music.Voice
 import app.recha.music.Voicing
@@ -39,7 +40,7 @@ import kotlin.math.abs
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
- * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause.
+ * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -286,6 +287,18 @@ enum class Exercise(
         14, "Componi con le pause" en "Build it with rests",
         listOf("Con la minima" en "With the half note", "Con la pausa" en "With the rest", "Con la semiminima puntata" en "With the dotted quarter"), track = Track.RHYTHM,
     ),
+    SPLIT(
+        15, "Due, tre o quattro?" en "Two, three or four?",
+        listOf("Tutta la battuta" en "The whole bar", "Un battito solo" en "Just one beat", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
+    ),
+    GROUPS(
+        15, "Quale gruppo?" en "Which group?",
+        listOf("Due gruppi" en "Two groups", "Tre gruppi" en "Three groups", "Con la croma puntata" en "With the dotted eighth"), track = Track.RHYTHM,
+    ),
+    TAP_GROUPS(
+        15, "Batti le note veloci" en "Tap the fast notes",
+        listOf("Quattro semicrome" en "Four sixteenth notes", "Una terzina" en "A triplet", "Gruppi misti" en "Mixed groups"), track = Track.RHYTHM,
+    ),
     ;
 
     val title get() = words.text
@@ -364,10 +377,13 @@ enum class Exercise(
             METER -> LENGTH
             LENGTH -> RESTS
             RESTS -> LENGTH
+            SPLIT -> GROUPS
+            GROUPS -> SPLIT
+            TAP_GROUPS -> GROUPS
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
-    val tapping get() = this == TAP || this == TAP_RHYTHM
+    val tapping get() = this == TAP || this == TAP_RHYTHM || this == TAP_GROUPS
 
     /** Dopo il percorso può farsi più lungo o più fine dell'ultimo gradino richiesto. */
     val goesBeyond
@@ -378,7 +394,7 @@ enum class Exercise(
     val modal get() = stage in 12..13
 
     /** A ogni gradino arrivano intervalli, modi o figure nuove: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -653,9 +669,16 @@ data class ComposeQuestion(val bar: Bar, override val answer: Rhythm) : TileQues
     override fun tile(tile: Any) = bar.single(tile as Figure)
 }
 
-/** Si ripete il ritmo toccando lo schermo; si risponde con gli istanti dei tocchi. */
-data class TapRhythmQuestion(val bar: Bar, override val answer: Rhythm) : Question {
+/** Si ripete un ritmo toccando lo schermo dopo averlo sentito; si risponde con gli istanti dei tocchi. */
+sealed interface RepeatQuestion : Question {
+    /** La durata di un battito, in secondi. */
+    val beat: Double
+}
+
+/** Semiminime e coppie di crome da ripetere. */
+data class TapRhythmQuestion(val bar: Bar, override val answer: Rhythm) : RepeatQuestion {
     override val exercise get() = Exercise.TAP_RHYTHM
+    override val beat get() = bar.beat
     override val sound get() = bar.question(answer)
 }
 
@@ -696,6 +719,28 @@ data class RestsQuestion(val bar: HeldBar, override val answer: List<Cell>, val 
     override val sound get() = bar.question(answer)
     override fun tile(tile: Any) = bar.single(tile as Cell)
     override fun size(tile: Any) = (tile as Cell).beats
+}
+
+/**
+ * Una battuta con una figura da riconoscere: sta nei battiti che in [template] sono null.
+ * In «Due, tre o quattro?» il battito è diviso in parti uguali. Mai chiedere il tempo: le terzine e i 6/8 all'ascolto sono la stessa cosa.
+ */
+data class GroupQuestion(override val exercise: Exercise, val bar: SplitBar, val template: List<Cell?>, override val answer: Cell, val choices: List<Cell>) : Question {
+    /** Il primo battito con la figura da riconoscere. */
+    val at get() = template.indexOf(null)
+    fun cells(cell: Cell) = template.map { it ?: cell }
+    override val sound get() = bar.question(cells(answer))
+
+    /** Si accende una luce per ogni nota, oppure si sente tutto più lento. */
+    override val aidedSound get() = if (exercise == Exercise.SPLIT) bar.counted(cells(answer), at) else bar.copy(bpm = SLOW).question(cells(answer))
+    private companion object { const val SLOW = 40 }
+}
+
+/** Una battuta con semicrome o terzine da ripetere toccando lo schermo. */
+data class TapGroupsQuestion(val bar: SplitBar, override val answer: List<Cell>) : RepeatQuestion {
+    override val exercise get() = Exercise.TAP_GROUPS
+    override val beat get() = bar.beat
+    override val sound get() = bar.question(answer)
 }
 
 /** Una nota instabile: il 7 sale a casa, il 2, il 4 e il 6 scendono al gradino sotto. [step] può essere sotto casa. */
