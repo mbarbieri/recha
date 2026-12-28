@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.25 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there is an optional rhythm path for everyone.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.26 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
@@ -18,12 +18,14 @@ The app is in English and Italian. It follows the phone's language, and you can 
   you go up after three correct answers in a row and down after every mistake. At the bottom of the Path you can try it without touching your progress.
 - **Guitar path:** optional, turned on in Settings after level 6; you can try the exercises before that. It is still one lesson a day,
   alternating between the normal path and the guitar; in the daily session four questions out of twelve are about the guitar. First the blues, then the modes. You answer on the screen only.
-- **Rhythm path:** optional, turned on in Settings after level 3, with the same rules; if the guitar is on too, the three paths take turns. The first part is about long notes and rests:
+- **Rhythm path:** optional, turned on in Settings after level 3, with the same rules; the optional paths you turn on take turns with the normal one. The first part is about long notes and rests:
   count the music in 3 or 4, tell how many beats a note lasts, build a bar with half notes, rests and dotted quarters. Each tile is as wide as it lasts, and carries its real name; a plain explanation comes with the first listening. The second part goes inside the beat, with sixteenth notes and triplets:
   tell whether a beat is split into two, three or four, recognize a group of sixteenths inside a bar, and repeat fast notes by tapping. The third part is about syncopation:
   tell notes on the beat from notes off the beat, pick the right bar among three similar ones, build a bar with a syncopation. The fourth and last part is about 3/4 and 6/8:
   tell them apart from the bass, build and tap rhythms in both. The eighth notes always go at the same speed, only the grouping changes.
-- **Settings:** from the gear at the top. Language, guitar in lessons, rhythm path in lessons, left-handed fretboard, tapping the beat, your progress.
+- **Chord loops:** optional, turned on in Settings after level 7, with the same rules. The first part is about the most common loops, with the chords you already know (I, ii, IV, V, vi):
+  tell which of three written loops you hear, find which chord a loop starts from, write a loop with chord tiles, up to eight bars. A cadence always comes first, to set the key. After a right answer you may get the title of a song that uses that loop.
+- **Settings:** from the gear at the top. Language, guitar in lessons, rhythm path in lessons, chord loops in lessons, left-handed fretboard, tapping the beat, your progress.
 - **Your progress is yours:** from Settings you can export it to a text file, import it on another device (from Android to the web version and back too) or reset everything. The language stays as it is on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
   Old mistakes can be won back, days off cost nothing, and 1000 takes all eight levels without a recent mistake. In the daily session, missing a question harder than the path costs nothing.
@@ -94,6 +96,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `music/Cell.kt`: note values of the rhythm path (their length counts too, unlike `Figure`), the bars to build and the music to count, the groups inside the beat and the syncopations.
 - `music/Meter.kt`: 3/4 and 6/8, with their rhythms and the music to tell them apart.
 - `exercise/TapJudge.kt`: decides whether the taps repeat a rhythm of the rhythm path.
+- `music/Loop.kt`, `exercise/LoopQuestions.kt` and `ui/LoopUi.kt`: the loops and the songs they come from, questions and screens of the chord loops path.
 - `music/GuitarMode.kt`, `exercise/Mode*.kt` and `ui/ModeUi.kt`: the seven modes, the drone, questions and screens. The fretboard is the blues one with an extra fret, as for the major blues scale.
 - `ui/`: screens in Jetpack Compose.
 - `tools/prepara_campioni.py`: rebuilds the piano samples in `assets/piano`. `tools/prepara_strumenti.py` does the same for classical guitar, vibraphone and clarinet, `tools/prepara_chitarra.py` for the electric guitar. `tools/prepara_web.py` converts them all to FLAC, without loss, for the web. `tools/prepara_icone_web.js` draws the web icons.

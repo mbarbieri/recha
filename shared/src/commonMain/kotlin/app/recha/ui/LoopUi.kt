@@ -1,0 +1,194 @@
+package app.recha.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.recha.audio.Clip
+import app.recha.audio.Playing
+import app.recha.exercise.LoopQuestion
+import app.recha.exercise.LoopStartQuestion
+import app.recha.exercise.WriteLoopQuestion
+import app.recha.lesson.AppViewModel
+import app.recha.lesson.Asking
+import app.recha.music.Harmony
+import app.recha.music.label
+import app.recha.text.tr
+
+/** Gli accordi di un giro, ognuno con il colore del suo grado. [active] è quello che suona. */
+@Composable
+private fun ChordChips(chords: List<Harmony>, active: Int?, modifier: Modifier, height: Dp, size: TextUnit) {
+    Row(modifier.clearAndSetSemantics { contentDescription = chords.label }, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        chords.forEachIndexed { i, chord ->
+            val corner = RoundedCornerShape(height / 4)
+            Box(
+                Modifier.weight(1f).height(height).clip(corner).background(chord.root.color)
+                    .border(3.dp, if (i == active) Palette.ink else chord.root.color, corner),
+                contentAlignment = Alignment.Center,
+            ) { Text(chord.label, style = display(size), maxLines = 1) }
+        }
+    }
+}
+
+/** A che punto è il giro: una riga per ogni accordo. */
+@Composable
+private fun LoopPosition(count: Int, active: Int?) {
+    Row(Modifier.padding(top = 14.dp).fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        repeat(count) { i ->
+            Box(Modifier.width(44.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (i == active) Palette.yellow else Palette.lineStrong))
+        }
+    }
+}
+
+@Composable
+internal fun LoopContent(asking: Asking, question: LoopQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    Title(tr("Quale giro senti?", "Which loop do you hear?"))
+    Listen(tr("Tonalità e giro", "Key and loop"), playing, model)
+    LoopPosition(question.answer.size, playing?.takeIf { it.clip == Clip.QUESTION }?.cue)
+    if (asking.aidVisible && !answered) AidText(tr("Il basso è più forte: seguilo, dice quale accordo suona.", "The bass is louder: follow it, it tells you which chord is playing."))
+    Column(Modifier.padding(top = 20.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        question.choices.forEach { loop ->
+            val corner = RoundedCornerShape(22.dp)
+            ChordChips(
+                loop, null,
+                Modifier.fillMaxWidth().clip(corner)
+                    .background(if (loop == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .border(3.dp, optionBorder(loop, asking, Palette.line), corner)
+                    .selectable(loop == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(loop) }
+                    .padding(12.dp),
+                height = 56.dp, size = 26.sp,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LoopStartContent(asking: Asking, question: LoopStartQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    Title(tr("Da quale accordo parte il giro?", "Which chord does the loop start from?"))
+    Listen(tr("Tonalità e giro", "Key and loop"), playing, model)
+    val active = playing?.takeIf { it.clip != Clip.SINGLE }?.cue
+    // Nel confronto si vede il giro che si sente.
+    val shown = if (playing?.clip == Clip.MINE && asking.selection is Harmony) question.starting(asking.selection) else question.loop
+    Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        shown.forEachIndexed { i, chord ->
+            val lit = i == active
+            // Come aiuto, il I si scopre solo mentre passa.
+            val visible = answered || asking.aidVisible && lit && chord == Harmony.TONIC
+            ChordSlot(chord.takeIf { visible }, lit, null, tr("Accordo ${i + 1}", "Chord ${i + 1}"), Modifier.weight(1f), hidden = "?")
+        }
+    }
+    AidText(
+        if (asking.aidVisible && !answered) tr("Il I si accende quando passa. Conta quanti accordi arrivano prima.", "The I lights up when it goes by. Count how many chords come before it.")
+        else tr("L’ordine è sempre I, V, vi, IV, e poi si ricomincia.", "The order is always I, V, vi, IV, then around again."),
+    )
+    HarmonyChoices(question.choices, asking, model)
+}
+
+/** Una casella del giro: vuota, da indovinare o con il suo accordo. */
+@Composable
+private fun ChordSlot(chord: Harmony?, lit: Boolean, edge: Color?, name: String, modifier: Modifier, hidden: String = "", height: Dp = 72.dp, size: TextUnit = 28.sp, onClick: (() -> Unit)? = null) {
+    val corner = RoundedCornerShape(18.dp)
+    val color = chord?.root?.color ?: Color.White
+    Box(
+        modifier.height(height).clip(corner).background(color)
+            .border(if (lit) 5.dp else 3.dp, if (lit) Palette.ink else edge ?: if (chord == null) Palette.lineStrong else color, corner)
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+            .semantics(mergeDescendants = true) { contentDescription = "$name: ${chord?.label ?: if (hidden == "") tr("vuoto", "empty") else tr("da trovare", "to find")}" },
+        contentAlignment = Alignment.Center,
+    ) { Text(chord?.label ?: hidden, style = display(size, if (chord == null) Palette.muted else Palette.ink), maxLines = 1) }
+}
+
+@Composable
+internal fun WriteLoopContent(asking: Asking, question: WriteLoopQuestion, playing: Playing?, model: AppViewModel) {
+    val placed = (asking.selection as? List<*>).orEmpty().filterIsInstance<Harmony>()
+    val answered = asking.feedback != null
+    val given = question.given.size
+    Title(if (given > 0) tr("Scrivi le ultime quattro battute", "Write the last four bars") else tr("Quali accordi senti?", "Which chords do you hear?"))
+    Listen(tr("Tonalità e giro", "Key and loop"), playing, model)
+    if (asking.aidVisible && !answered) AidText(tr("Dopo il giro senti solo il basso.", "After the loop you’ll hear just the bass."))
+    val comparing = answered && playing?.clip == Clip.RIGHT
+    val shown = if (comparing) question.answer else placed
+    val active = playing?.takeIf { it.clip != Clip.SINGLE }?.cue
+    // Quattro battute per riga. Una battuta con due accordi è divisa a metà.
+    Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        var next = 0
+        question.chart.bars.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { bar ->
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        bar.forEach { _ ->
+                            val i = next++
+                            val chord = shown.getOrNull(i)
+                            val edge = if (!answered || comparing || i < given) null else if (chord == question.answer[i]) Palette.good else Palette.bad
+                            ChordSlot(
+                                chord, i == active, edge, tr("Accordo ${i + 1}", "Chord ${i + 1}"), Modifier.weight(1f), size = if (bar.size == 2) 20.sp else 28.sp,
+                                onClick = if (!answered && i >= given && placed.size > given) model::removeTile else null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Harmony.MAJOR_KEY.forEach { chord ->
+            Box(
+                Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(22.dp)).raised(chord.root.color, chord.root.darkColor, 22.dp, 5.dp)
+                    .clickable(role = Role.Button) { model.addTile(chord) },
+                contentAlignment = Alignment.Center,
+            ) { Text(chord.label, style = display(30.sp), maxLines = 1) }
+        }
+    }
+    if (!answered) {
+        Text(
+            (if (question.chart.bars.any { it.size == 2 }) tr("La battuta divisa ha due accordi. ", "The split bar has two chords. ") else "") +
+                tr("Tocca il giro per togliere l’ultimo.", "Tap the loop to remove the last one."),
+            style = body(15.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        )
+    }
+}
+
+/** Un giro da riascoltare, con i suoi accordi accanto al nome. */
+@Composable
+internal fun ChordsButton(label: String, chords: List<Harmony>, active: Int?, edge: Color, onClick: () -> Unit) {
+    val corner = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(corner).background(Color.White).border(2.dp, edge, corner)
+            .clickable(role = Role.Button, onClick = onClick).padding(12.dp, 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.sound, null, Modifier.size(22.dp), tint = Palette.blue)
+        Text(label, style = display(16.sp), modifier = Modifier.width(56.dp), maxLines = 1)
+        ChordChips(chords, active, Modifier.weight(1f), height = 32.dp, size = 16.sp)
+    }
+}

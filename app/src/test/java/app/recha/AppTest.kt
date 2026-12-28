@@ -40,6 +40,8 @@ import app.recha.exercise.IntervalQuestion
 import app.recha.exercise.IsolatedIntervalQuestion
 import app.recha.exercise.LengthQuestion
 import app.recha.exercise.LickQuestion
+import app.recha.exercise.LoopQuestion
+import app.recha.exercise.LoopStartQuestion
 import app.recha.exercise.MissingQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
@@ -61,6 +63,7 @@ import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
 import app.recha.exercise.Track
 import app.recha.exercise.TranscribeQuestion
+import app.recha.exercise.WriteLoopQuestion
 import app.recha.exercise.TwelveBarQuestion
 import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
@@ -169,6 +172,9 @@ class AppTest {
         is FindHomeQuestion -> (question.answer + 1) % 3
         is TapQuestion -> taps(question, 1.3)
         is SingQuestion -> question.tonic + 2.0
+        is LoopQuestion -> question.choices.first { it != question.answer }
+        is LoopStartQuestion -> question.choices.first { it != question.answer }
+        is WriteLoopQuestion -> question.answer.dropLast(1) + Harmony.MAJOR_KEY.first { it != question.answer.last() }
         is BluesChordQuestion -> question.choices.first { it != question.answer }
         is TwelveBarQuestion -> question.answer % (if (question.rows) 3 else 12) + 1
         is FindNoteQuestion -> (question.marked ?: question.board.positions(BluesNote.entries)).first { question.board.note(it) != question.answer }
@@ -416,6 +422,86 @@ class AppTest {
         assertEquals(listOf(Track.RHYTHM, Track.MAIN, Track.RHYTHM, Track.MAIN), tracks)
         model.show(Tab.PROGRESS)
         shot("ritmo_progressi")
+    }
+
+    @Test fun giriDiAccordi() {
+        progress.markWelcomed()
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.show(Tab.PATH)
+        compose.onNodeWithText("Tappa 1: i giri più comuni").performScrollTo()
+        compose.onNodeWithText("Scrivi il giro").performScrollTo()
+        shot("giri_percorso")
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.onNodeWithText("Giri di accordi nelle lezioni").performScrollTo().assertIsNotEnabled()
+        for (exercise in Exercise.loops) for (level in 1..3) {
+            model.goHome()
+            model.startPractice(exercise, level)
+            if ((model.screen as LessonScreen).content !is Asking) { shot("giri_${exercise.name}_${level}_ascolto"); model.next() }
+            if (level == 1) player.playing.value = Playing(Clip.QUESTION, 2)
+            shot("giri_${exercise.name}_${level}_domanda")
+            player.playing.value = null
+            (asking().question as? WriteLoopQuestion)?.let { question ->
+                question.answer.drop(question.given.size).take(2).forEach { model.addTile(it) }
+                shot("giri_${exercise.name}_${level}_a_meta")
+                // Le battute già scritte non si tolgono.
+                repeat(9) { model.removeTile() }
+                assertEquals(question.given, (asking().selection as List<*>))
+            }
+            answer(wrong(asking()))
+            assertFalse(asking().feedback!!.correct)
+            passTime(2_000)
+            player.playing.value = Playing(Clip.RIGHT, 3)
+            shot("giri_${exercise.name}_${level}_errore")
+        }
+        // Con il titolo di una canzone la conferma resta il tempo di leggerla, e un tocco la chiude.
+        model.goHome()
+        model.startPractice(Exercise.LOOP_START, 3)
+        if ((model.screen as LessonScreen).content !is Asking) model.next()
+        answer(right(asking()))
+        shot("giri_giusto")
+        val before = model.screen
+        passTime(AppViewModel.CONFIRMATION_MILLIS + 200)
+        assertEquals(before, model.screen)
+        compose.onNodeWithText("Lo senti in", substring = true).performClick()
+        assertTrue(before != model.screen)
+        // Con il livello 7 completo si accendono, e i tre percorsi facoltativi si danno il turno.
+        model.goHome()
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 7 })
+        progress.guitar = true
+        progress.rhythm = true
+        model.openSettings()
+        compose.onNodeWithText("Giri di accordi nelle lezioni").performScrollTo().performClick()
+        assertTrue(progress.loops)
+        shot("giri_impostazioni")
+        val tracks = List(4) {
+            model.goHome()
+            model.startLesson()
+            while (model.screen is LessonScreen) {
+                val content = (model.screen as LessonScreen).content
+                if (content is Asking) { answer(right(content)); passTime(5_000) } else model.next()
+            }
+            progress.lastTrack
+        }
+        assertEquals(listOf(Track.GUITAR, Track.RHYTHM, Track.LOOPS, Track.MAIN), tracks)
+        model.openRating()
+        compose.onNodeWithText("Giri di accordi").performScrollTo()
+        shot("giri_punteggio")
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun giriSuSchermoPiccolo() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        for (exercise in Exercise.loops) {
+            model.startPractice(exercise, 3)
+            shot("piccolo_giri_${exercise.name}_ascolto")
+            model.next()
+            shot("piccolo_giri_${exercise.name}_domanda")
+            answer(wrong(asking()))
+            passTime(2_000)
+            shot("piccolo_giri_${exercise.name}_errore")
+            model.goHome()
+        }
     }
 
     @Test fun unaTesseraCheNonCiStaNonSiAggiunge() {

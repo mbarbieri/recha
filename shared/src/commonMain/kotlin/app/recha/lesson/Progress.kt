@@ -294,8 +294,13 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         get() = store.getBoolean("percorso_ritmo", false)
         set(value) = store.edit { putBoolean("percorso_ritmo", value) }
 
+    /** I giri di accordi sono accesi. Spegnerli non cancella niente. */
+    var loops: Boolean
+        get() = store.getBoolean("percorso_giri", false)
+        set(value) = store.edit { putBoolean("percorso_giri", value) }
+
     /** I percorsi facoltativi accesi. */
-    val extraTracks get() = setOfNotNull(Track.GUITAR.takeIf { guitar }, Track.RHYTHM.takeIf { rhythm })
+    val extraTracks get() = setOfNotNull(Track.GUITAR.takeIf { guitar }, Track.RHYTHM.takeIf { rhythm }, Track.LOOPS.takeIf { loops })
 
     /** Il percorso dell'ultima lezione: la prossima tocca a un altro. Fino alla 0.19 si salvava solo se era quello per chitarra. */
     var lastTrack: Track

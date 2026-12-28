@@ -203,7 +203,7 @@ internal fun RatingDetail(screen: RatingScreen, model: AppViewModel) {
                 rating.extras.forEach { (track, points) ->
                     Card {
                         Row {
-                            Text(if (track == Track.GUITAR) tr("Percorso chitarra", "Guitar path") else tr("Percorso ritmo", "Rhythm path"), style = display(21.sp), modifier = Modifier.weight(1f).alignByBaseline())
+                            Text(track.label, style = display(21.sp), modifier = Modifier.weight(1f).alignByBaseline())
                             Text(tr("$points su ${Rating.MAX}", "$points of ${Rating.MAX}"), style = body(16.sp, weight = FontWeight.SemiBold), modifier = Modifier.alignByBaseline())
                         }
                         Text(tr("È facoltativo e ha un punteggio a parte.", "It’s optional and has its own score."), style = body(15.sp, Palette.muted))
@@ -213,6 +213,14 @@ internal fun RatingDetail(screen: RatingScreen, model: AppViewModel) {
         }
     }
 }
+
+private val Track.label
+    get() = when (this) {
+        Track.MAIN -> ""
+        Track.GUITAR -> tr("Percorso chitarra", "Guitar path")
+        Track.RHYTHM -> tr("Percorso ritmo", "Rhythm path")
+        Track.LOOPS -> tr("Giri di accordi", "Chord loops")
+    }
 
 @Composable
 private fun MilestoneFennec(milestone: Milestone, best: Milestone?, modifier: Modifier) {
