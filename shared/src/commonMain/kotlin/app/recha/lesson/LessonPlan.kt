@@ -40,7 +40,7 @@ class LessonPlan(
     extra: Set<Track> = emptySet(), last: Track = Track.MAIN,
 ) {
     private val main = all.filter { it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
-    private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track } }
+    private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track && !(skipsTapping && it.exercise.tapping) } }
     private val skills = main + extraSkills.values.flatten()
     private val introduced = skills.filter { it.introduced }
     private val inProgress = introduced.filter { !it.acquired }

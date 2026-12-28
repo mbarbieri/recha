@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.recha.audio.SAMPLE_RATE
 import app.recha.audio.loadSamples
 import app.recha.exercise.Exercise
+import app.recha.exercise.GroupQuestion
 import app.recha.exercise.LengthQuestion
 import app.recha.exercise.MeterQuestion
 import app.recha.exercise.Option
@@ -13,6 +14,7 @@ import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RANGE
 import app.recha.exercise.RestsQuestion
 import app.recha.exercise.Strip
+import app.recha.exercise.TapGroupsQuestion
 import app.recha.exercise.Track
 import app.recha.exercise.check
 import app.recha.lesson.AndroidStore
@@ -26,6 +28,7 @@ import app.recha.music.Cell
 import app.recha.music.Held
 import app.recha.music.HeldBar
 import app.recha.music.Instrument
+import app.recha.music.SplitBar
 import app.recha.music.beats
 import app.recha.music.held
 import app.recha.text.plusDays
@@ -45,7 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Il percorso ritmo, prima tappa: note lunghe e pause. */
+/** Il percorso ritmo: note lunghe e pause, poi le figure dentro il battito. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RhythmPathTest {
@@ -154,6 +157,102 @@ class RhythmPathTest {
         }
     }
 
+    @Test fun `le figure dentro il battito lo riempiono`() {
+        for (cell in Cell.entries.filter { it.notes.isNotEmpty() }) {
+            assertEquals(cell.name, cell.beats.toDouble(), cell.notes.sumOf { it.beats }, 1e-9)
+            cell.notes.zipWithNext { a, b -> assertEquals(cell.name, a.at + a.beats, b.at, 1e-9) }
+        }
+    }
+
+    @Test fun `il battito da riconoscere cambia da solo`() {
+        for (exercise in listOf(Exercise.SPLIT, Exercise.GROUPS)) {
+            val asked = mutableMapOf<Int, MutableSet<Cell>>()
+            each<GroupQuestion>(exercise) { level, q ->
+                asked.getOrPut(level) { mutableSetOf() } += q.answer
+                val clicks = q.sound.events.filter { it.instrument == Instrument.CLICK }.map { it.start }
+                assertEquals(4 + q.template.size, clicks.size)
+                val notes = q.sound.events.filter { it.instrument == Instrument.PIANO && it.gain > 0 }
+                // Le note del battito cominciano sul suo clic e finiscono prima del successivo.
+                val beat = notes.filter { it.start >= clicks[4 + q.at] - 1e-9 && it.start < clicks[4 + q.at] + q.bar.beat - 1e-9 }
+                assertEquals(q.answer.notes.size, beat.size)
+                assertEquals(1, beat.map { it.midi }.toSet().size)
+                assertEquals(exercise == Exercise.SPLIT && level == 3, notes.map { it.midi }.toSet().size > 1)
+                assertTrue(notes.all { it.midi in RANGE.first - 1..RANGE.last })
+                q.choices.forEach { given ->
+                    val feedback = q.check(given)
+                    assertEquals(given == q.answer, feedback.correct)
+                    if (!feedback.correct) {
+                        // Nel confronto cambia solo quello che si chiedeva.
+                        assertEquals(q.cells(given).held(), feedback.mineStrip!!.notes)
+                        assertEquals(q.cells(q.answer).held(), feedback.rightStrip!!.notes)
+                    }
+                }
+            }
+            val all = if (exercise == Exercise.SPLIT) List(3) { Cell.SPLITS } else List(3) { Cell.groups(it + 1) }
+            assertEquals(all.map { it.toSet() }, (1..3).map { asked.getValue(it) })
+        }
+        val groups = GroupQuestion(Exercise.GROUPS, SplitBar(60, List(4) { 60 }), listOf(Cell.QUARTER, Cell.QUARTER, null, Cell.QUARTER), Cell.EIGHTH_SIXTEENTHS, Cell.groups(2))
+        assertEquals(
+            "Nel terzo battito c’erano una croma e due semicrome, non quattro semicrome. Prima la croma, poi due semicrome che portano al clic dopo.",
+            groups.check(Cell.SIXTEENTHS).text,
+        )
+        // L'aiuto è la stessa battuta, più lenta.
+        assertTrue(groups.aidedSound.duration > groups.sound.duration * 1.4)
+        val split = GroupQuestion(Exercise.SPLIT, SplitBar(60, List(4) { 60 }), List(4) { null }, Cell.TRIPLET, Cell.SPLITS)
+        assertEquals("Nel battito c’erano tre note uguali. Prova a dire «un-due-tre» su ogni clic.", split.check(Cell.SIXTEENTHS).text)
+        assertEquals(listOf(0, 1, 2), split.aidedSound.events.mapNotNull { it.cue })
+    }
+
+    /** I tocchi di chi ripete [bar]: [jitter] è l'errore tipico in millisecondi, [speed] la velocità. */
+    private fun taps(bar: List<Cell>, random: java.util.Random, jitter: Double, speed: Double = 1.0) =
+        bar.held().map { (5000 + it.at * 940 / speed + random.nextGaussian() * jitter).toLong() }
+
+    @Test fun `chi batte bene passa e chi batte un altro ritmo no`() {
+        val random = java.util.Random(2)
+        fun share(level: Int, tapped: (List<Cell>) -> List<Long>) = Cell.tapped(level).let { bars ->
+            List(1500) { bars[random.nextInt(bars.size)] }.count { TapGroupsQuestion(SplitBar(64, List(4) { 60 }), it).check(tapped(it)).correct } / 1500.0
+        }
+        for (level in 1..3) {
+            for (bar in Cell.tapped(level)) for (speed in listOf(0.7, 1.0, 1.4)) {
+                assertTrue("$bar", TapGroupsQuestion(SplitBar(64, List(4) { 60 }), bar).check(taps(bar, random, 0.0, speed)).correct)
+            }
+            val good = share(level) { taps(it, random, 25.0) }
+            // Una sola figura diversa, con lo stesso numero di note: è l'errore più difficile da vedere.
+            val wrong = share(level) { bar ->
+                val near = Cell.ONE_BEAT_BARS.filter { other -> other.held().size == bar.held().size && other.zip(bar).count { (a, b) -> a != b } in 1..2 }
+                taps(near[random.nextInt(near.size)], random, 25.0)
+            }
+            println("Batti le note veloci $level: giusti accettati $good, sbagliati accettati $wrong")
+            assertTrue("$level: $good", good > 0.93)
+            assertTrue("$level: $wrong", wrong < 0.03)
+        }
+    }
+
+    @Test fun `tocchi in piu, in meno o tutti insieme`() {
+        val bar = listOf(Cell.QUARTER, Cell.SIXTEENTHS, Cell.QUARTER, Cell.QUARTER)
+        val q = TapGroupsQuestion(SplitBar(60, List(4) { 60 }), bar)
+        val right = bar.held().map { (it.at * 1000).toLong() }
+        assertEquals("Nel secondo battito c’erano quattro semicrome.", q.check(right).text)
+        assertEquals("Hai battuto 6 note, erano 7. Nel secondo battito c’erano quattro semicrome.", q.check(right.dropLast(1)).text)
+        val even = q.check(right.indices.map { it * 500L })
+        assertEquals("Il numero di note è giusto, ma non la loro distanza. Quattro semicrome uguali riempiono un battito.", even.text)
+        // Le due strisce finiscono insieme, così le distanze si confrontano.
+        assertEquals(even.rightStrip!!.notes.last().at, even.mineStrip!!.notes.last().at, 1e-9)
+        assertFalse(q.check(List(7) { 0L }).correct)
+        assertFalse(q.check(listOf(0L, 10L)).correct)
+    }
+
+    @Test fun `chi non batte il tempo salta le note veloci`() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 } + Exercise.rhythm.filter { it.stage == 14 } + Exercise.SPLIT + Exercise.GROUPS)
+        fun focus(skips: Boolean) = LessonPlan(progress.skills(), day, skips, Random(1), setOf(Track.RHYTHM)).focus
+        assertEquals(Exercise.TAP_GROUPS, focus(false))
+        assertEquals(Track.MAIN, focus(true)!!.track)
+        repeat(20) { seed ->
+            val lesson = LessonPlan(progress.skills(), day, true, Random(seed), setOf(Track.RHYTHM)).lesson()
+            assertTrue(lesson.none { (it as? Ask)?.exercise == Exercise.TAP_GROUPS })
+        }
+    }
+
     private fun plan(vararg extra: Track, last: Track = Track.MAIN, seed: Int = 1) =
         LessonPlan(progress.skills(), day, random = Random(seed), extra = extra.toSet(), last = last)
 
@@ -187,7 +286,7 @@ class RhythmPathTest {
         // Una figura nuova arriva a ogni gradino di «Componi con le pause», e si ascolta prima.
         progress.acquireFromTest(listOf(Exercise.LENGTH))
         progress.markIntroduced(Exercise.RESTS)
-        progress.setLevel(Exercise.RESTS, 3)
+        progress.setLevel(Exercise.RESTS, 2)
         assertTrue(GuidedListening(Exercise.RESTS) in plan(Track.RHYTHM).lesson())
     }
 
@@ -218,7 +317,7 @@ class RhythmPathTest {
         assertEquals(setOf(Track.RHYTHM), progress.extraTracks)
     }
 
-    @Test fun `la tappa si impara in poche settimane`() {
+    @Test fun `le tappe si imparano in poche settimane`() {
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 })
         val random = Random(3)
         var lessons = 0
@@ -230,7 +329,7 @@ class RhythmPathTest {
             day = day.plusDays(1)
             assertTrue("$lessons", lessons < 60)
         }
-        println("Tappa 1 del ritmo dopo $lessons lezioni")
+        println("Percorso ritmo dopo $lessons lezioni")
         assertTrue(Exercise.rhythm.all { progress.skill(it).acquired })
     }
 }

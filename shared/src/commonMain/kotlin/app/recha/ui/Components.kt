@@ -331,6 +331,13 @@ fun RhythmDrawing(rhythm: Rhythm, active: Int?, modifier: Modifier = Modifier, h
 
 private val CELL_PATHS = Cell.entries.associateWith { cell -> cellPath(cell).let { (width, path) -> width to addPathNodes(path) } }
 
+private const val THREE = "M75 24Q73.2 24 71.6 23.4Q70.1 22.8 68.9 21.8Q67.7 20.8 67 19.5Q66.3 18.3 66.3 16.9Q66.3 15.1 69 15.1Q69.8 15.1 70.2 15.2Q70.7 15.4 70.9 15.7Q71.1 16.1 71.4 16.8" +
+    "Q71.5 17.2 71.9 17.7Q72.3 18.2 73 18.6Q73.8 19.1 75 19.1Q76.1 19.1 77 18.7Q77.8 18.4 78.2 17.7Q78.7 17.1 78.7 16.4Q78.7 15.5 78.2 14.9Q77.8 14.3 77.1 14Q76.3 13.7 75.3 13.7" +
+    "Q74.6 13.7 74 13.6Q73.4 13.5 73.1 13Q72.7 12.5 72.7 11.2Q72.7 10 73.1 9.5Q73.4 9 74 9Q74.6 8.9 75.3 8.9Q76.2 8.9 76.8 8.7Q77.4 8.5 77.8 8.1Q78.1 7.7 78.1 7.1Q78.1 6.4 77.7 5.9" +
+    "Q77.4 5.4 76.8 5.1Q76.1 4.9 75.3 4.9Q74.4 4.9 73.8 5.1Q73.2 5.3 72.8 5.7Q72.5 6.1 72.2 6.6Q71.6 7.7 70.7 8Q69.9 8.2 68.7 7.5Q67.5 6.8 67.3 6Q67.2 5.3 67.7 4.2Q67.7 4.1 68 3.7" +
+    "Q68.2 3.2 68.7 2.6Q69.2 2 70.1 1.4Q70.9 .8 72.1 .4Q73.3 0 75 0Q77 0 78.5 .6Q80 1.2 81.1 2.3Q82.1 3.3 82.6 4.5Q83.2 5.7 83.2 7Q83.2 8.2 82.8 9.1Q82.3 9.9 81.7 10.5" +
+    "Q81.1 11 80.6 11.3Q81.1 11.5 81.7 12Q82.2 12.5 82.7 13.1Q83.1 13.8 83.4 14.6Q83.7 15.4 83.7 16.3Q83.7 18.5 82.6 20.2Q81.5 22 79.5 23Q77.5 24 75 24Z"
+
 /** Una figura come tracciato, alta 100 e larga quanto serve. Pausa e codetta vengono dal carattere Noto Music (licenza OFL). */
 private fun cellPath(cell: Cell): Pair<Float, String> {
     /** Una nota con la testa in [x]; [hollow] è una minima. */
@@ -345,6 +352,8 @@ private fun cellPath(cell: Cell): Pair<Float, String> {
     fun box(x: Double, y: Double, width: Double, height: Double) = "M$x ${y}h${width}v${height}h${-width}z"
     fun note(x: Double, hollow: Boolean = false) = head(x, hollow) + box(x + 9, 0.0, 6.5, if (hollow) 80.0 else 86.0)
     fun dot(x: Double) = "M${x + 24} 86a5.5 5.5 0 1 1 11 0a5.5 5.5 0 1 1 -11 0Z"
+    fun beam(from: Double, to: Double, y: Double = 20.0) = box(from + 26, y, to - from + 6.5, 13.0)
+    fun beamed(vararg heads: Double) = heads.joinToString("") { note(17 + it) } + beam(heads.first(), heads.last(), 0.0)
     return when (cell) {
         Cell.QUARTER -> 34f to note(17.0)
         Cell.EIGHTHS -> 84f to note(17.0) + note(67.0) + box(26.0, 0.0, 56.5, 13.0)
@@ -353,6 +362,13 @@ private fun cellPath(cell: Cell): Pair<Float, String> {
         Cell.WHOLE -> 54f to head(27.0, hollow = true, y = 50.0, rx = 24.0, ry = 16.0)
         Cell.DOTTED -> 144f to note(17.0) + dot(17.0) + note(101.0) +
             "M116 0h2.5q.7 3.9 1.5 7q.8 3 2.4 5.8q1.6 2.8 4.4 6.1l3.8 4.5q2.5 2.8 4.8 5.9q6.9 8.9 6.9 18.5q0 10 -8.4 24.2h-1.6q2.8 -5.7 4.9 -11.4q2.1 -5.7 2.1 -10.9q0 -2.6 -.7 -5.3q-.8 -2.7 -2.2 -5.6q-3 -5.9 -8.4 -9.6q-5.4 -3.7 -12 -3.7z"
+        // Le crome puntate e i gruppi con le semicrome: una barra sopra, la seconda dove le note sono più veloci.
+        Cell.SIXTEENTHS -> 148f to beamed(0.0, 38.0, 76.0, 114.0) + beam(0.0, 114.0)
+        Cell.EIGHTH_SIXTEENTHS -> 124f to beamed(0.0, 52.0, 90.0) + beam(52.0, 90.0)
+        Cell.SIXTEENTHS_EIGHTH -> 124f to beamed(0.0, 38.0, 90.0) + beam(0.0, 38.0)
+        Cell.DOTTED_EIGHTH -> 112f to beamed(0.0, 78.0) + dot(17.0) + box(84.0, 20.0, 26.0, 13.0)
+        // Sopra la terzina c'è il suo 3, preso dal carattere Fredoka (licenza OFL).
+        Cell.TRIPLET -> 126f to listOf(17.0, 63.0, 109.0).joinToString("") { head(it, false) + box(it + 9, 30.0, 6.5, 56.0) } + box(26.0, 30.0, 98.5, 12.0) + THREE
         Cell.REST -> 30f to "M10.7 8L28.5 29.7Q22.9 36.3 19.9 41Q16.9 45.8 16.9 50.7Q16.9 54.8 19.6 59.3Q22.3 63.9 28 70.7L26.3 73.2Q21.4 70.1 17.1 70.1" +
             "Q14 70.1 12.5 72.1Q10.9 74.2 10.9 77.1Q10.9 80.7 12.4 83.8Q13.9 87 16.5 89.9L15 92Q7.3 86.4 3.7 81.9Q0 77.3 0 72Q0 67.2 3 65" +
             "Q6 62.7 10.2 62.7Q13.6 62.7 18.9 65.3V65.1L1.8 42.3Q13 32.4 13 23.8Q13 17 5.9 8Z"
