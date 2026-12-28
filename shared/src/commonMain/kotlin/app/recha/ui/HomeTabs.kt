@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.sp
 import app.recha.resources.Res
 import app.recha.resources.fennec
 import app.recha.exercise.Exercise
-import app.recha.exercise.Track
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Daily
 import app.recha.lesson.DayState
@@ -142,6 +141,9 @@ private val Exercise.icon
         Exercise.MORE_COLORS -> Icons.sharp
         Exercise.ALL_MODES -> Icons.scale
         Exercise.MODE_PHRASE -> Icons.guitar
+        Exercise.METER -> Icons.metronome
+        Exercise.LENGTH -> Icons.width
+        Exercise.RESTS -> Icons.tiles
     }
 
 @Composable
@@ -156,6 +158,7 @@ fun PathTab(screen: HomeScreen, model: AppViewModel) {
         }
         StagePath(screen.skills.filter { it.exercise.stage == i + 1 }, screen) { chosen = it }
     }
+    RhythmSection(screen) { chosen = it }
     GuitarSection(screen) { chosen = it }
     if (screen.daily == null) TrialSection(model)
     Text(
@@ -227,6 +230,15 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     }
 }
 
+private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long notes and rests"))
+
+/** Il percorso facoltativo di ritmo, con le stesse regole di quello per chitarra. */
+@Composable
+private fun RhythmSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
+    StageHeader(tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate e pause", "Lengths and rests"), Icons.eighths, null)
+    ExtraPath(screen, screen.rhythm.on, screen.rhythm.available, 3, RHYTHM_STAGES, onChoose)
+}
+
 private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Blues, la scala maggiore", "Blues, the major scale"), 12 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 13 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
@@ -234,14 +246,20 @@ private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 1
 private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
     val guitar = screen.guitar
     StageHeader(tr("Percorso chitarra, facoltativo", "Guitar path, optional"), tr("Blues e modi", "Blues and modes"), Icons.guitar, null)
-    if (!guitar.on) {
+    ExtraPath(screen, guitar.on, guitar.available, 6, GUITAR_STAGES, onChoose)
+}
+
+/** Le tappe di un percorso facoltativo, che si può accendere quando il livello [after] è completo. */
+@Composable
+private fun ExtraPath(screen: HomeScreen, on: Boolean, available: Boolean, after: Int, stages: List<Pair<Int, String>>, onChoose: (Exercise) -> Unit) {
+    if (!on) {
         Text(
-            if (guitar.available) tr("Per averlo anche nelle lezioni, accendilo nelle Impostazioni.", "To have it in your lessons too, turn it on in Settings.")
-            else tr("Quando il livello 6 è completo puoi aggiungerlo alle lezioni, dalle Impostazioni. Intanto prova gli esercizi.", "When level 6 is complete you can add it to your lessons from Settings. Meanwhile, try the exercises."),
+            if (available) tr("Per averlo anche nelle lezioni, accendilo nelle Impostazioni.", "To have it in your lessons too, turn it on in Settings.")
+            else tr("Quando il livello $after è completo puoi aggiungerlo alle lezioni, dalle Impostazioni. Intanto prova gli esercizi.", "When level $after is complete you can add it to your lessons from Settings. Meanwhile, try the exercises."),
             style = body(15.sp, Palette.muted),
         )
     }
-    GUITAR_STAGES.forEachIndexed { i, (stage, name) ->
+    stages.forEachIndexed { i, (stage, name) ->
         Text(tr("Tappa ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}", "Part ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}"), style = display(20.sp), modifier = Modifier.semantics { heading() })
         StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
     }
@@ -567,7 +585,7 @@ fun ProgressTab(screen: HomeScreen) {
     }
     Card {
         Text(tr("Le tue abilità", "Your skills"), style = display(21.sp))
-        val known = screen.skills.filter { it.introduced && (it.exercise.track == Track.MAIN || screen.guitar.on) }
+        val known = screen.skills.filter { it.introduced && screen.isOn(it.exercise.track) }
         if (known.isEmpty()) {
             Text(tr("Qui vedrai come vanno gli esercizi, dopo la prima lezione.", "After your first lesson you’ll see here how the exercises are going."), style = body(15.sp, Palette.muted))
         } else {
@@ -683,7 +701,7 @@ private fun Credits(onClose: () -> Unit) {
                     tr("(creativecommons.org/licenses/by/3.0). Le registrazioni sono state accorciate, accordate e portate allo stesso volume.\n\n", "(creativecommons.org/licenses/by/3.0). The recordings were shortened, tuned and brought to the same volume.\n\n") +
                     tr("Chitarra classica, vibrafono e clarinetto: FluidR3 di Frank Wen, licenza MIT.\n\n", "Classical guitar, vibraphone and clarinet: FluidR3 by Frank Wen, MIT license.\n\n") +
                     tr("Chitarra elettrica: Electric Guitar FSBS di FreePats, pubblico dominio (CC0).\n\n", "Electric guitar: Electric Guitar FSBS by FreePats, public domain (CC0).\n\n") +
-                    tr("Caratteri: Fredoka e Figtree, SIL Open Font License 1.1.", "Fonts: Fredoka and Figtree, SIL Open Font License 1.1."),
+                    tr("Caratteri: Fredoka, Figtree e, per il segno di pausa, Noto Music, SIL Open Font License 1.1.", "Fonts: Fredoka, Figtree and, for the rest sign, Noto Music, SIL Open Font License 1.1."),
                 style = body(16.sp),
             )
         },

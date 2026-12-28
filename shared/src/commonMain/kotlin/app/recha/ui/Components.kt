@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +33,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.recha.exercise.Strip
+import app.recha.music.Cell
 import app.recha.music.Degree
 import app.recha.music.DegreeNames
 import app.recha.music.Figure
@@ -81,6 +87,8 @@ object Icons {
     val away = outline("M5 12h.1", "M12 12h.1", "M19 12h.1", width = 4f)
     val note = outline("M6 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0", "M11 17.5V5l6 2.5")
     val notes = outline("M4 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M14 15.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M8.6 17.5V7l10-2v10.5")
+    val three = outline("M6 5v14", "M12 11v8", "M18 11v8")
+    val four = outline("M4.5 5v14", "M9.5 11v8", "M14.5 11v8", "M19.5 11v8")
     val metronome = outline("M9 4h6l3.5 16h-13z", "M12 15L17.5 7")
     val tap = outline("M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2")
     val step = outline("M4 17h7v-5h9", width = 2.8f)
@@ -319,6 +327,72 @@ fun RhythmDrawing(rhythm: Rhythm, active: Int?, modifier: Modifier = Modifier, h
             ) { FigureDrawing(figure, Modifier.fillMaxSize()) }
         }
     }
+}
+
+private val CELL_PATHS = Cell.entries.associateWith { cell -> cellPath(cell).let { (width, path) -> width to addPathNodes(path) } }
+
+/** Una figura come tracciato, alta 100 e larga quanto serve. Pausa e codetta vengono dal carattere Noto Music (licenza OFL). */
+private fun cellPath(cell: Cell): Pair<Float, String> {
+    /** Una nota con la testa in [x]; [hollow] è una minima. */
+    fun head(x: Double, hollow: Boolean, y: Double = 88.0, rx: Double = 16.0, ry: Double = 11.5): String {
+        fun oval(rx: Double, ry: Double, sweep: Int): String {
+            val dx = rx * 0.94
+            val dy = -rx * 0.342
+            return "M${x - dx} ${y - dy}A$rx $ry -20 1 $sweep ${x + dx} ${y + dy}A$rx $ry -20 1 $sweep ${x - dx} ${y - dy}Z"
+        }
+        return oval(rx, ry, 1) + if (hollow) oval(rx - 4.5, ry - 6, 0) else ""
+    }
+    fun box(x: Double, y: Double, width: Double, height: Double) = "M$x ${y}h${width}v${height}h${-width}z"
+    fun note(x: Double, hollow: Boolean = false) = head(x, hollow) + box(x + 9, 0.0, 6.5, if (hollow) 80.0 else 86.0)
+    fun dot(x: Double) = "M${x + 24} 86a5.5 5.5 0 1 1 11 0a5.5 5.5 0 1 1 -11 0Z"
+    return when (cell) {
+        Cell.QUARTER -> 34f to note(17.0)
+        Cell.EIGHTHS -> 84f to note(17.0) + note(67.0) + box(26.0, 0.0, 56.5, 13.0)
+        Cell.HALF -> 34f to note(17.0, hollow = true)
+        Cell.DOTTED_HALF -> 54f to note(17.0, hollow = true) + dot(17.0)
+        Cell.WHOLE -> 54f to head(27.0, hollow = true, y = 50.0, rx = 24.0, ry = 16.0)
+        Cell.DOTTED -> 144f to note(17.0) + dot(17.0) + note(101.0) +
+            "M116 0h2.5q.7 3.9 1.5 7q.8 3 2.4 5.8q1.6 2.8 4.4 6.1l3.8 4.5q2.5 2.8 4.8 5.9q6.9 8.9 6.9 18.5q0 10 -8.4 24.2h-1.6q2.8 -5.7 4.9 -11.4q2.1 -5.7 2.1 -10.9q0 -2.6 -.7 -5.3q-.8 -2.7 -2.2 -5.6q-3 -5.9 -8.4 -9.6q-5.4 -3.7 -12 -3.7z"
+        Cell.REST -> 30f to "M10.7 8L28.5 29.7Q22.9 36.3 19.9 41Q16.9 45.8 16.9 50.7Q16.9 54.8 19.6 59.3Q22.3 63.9 28 70.7L26.3 73.2Q21.4 70.1 17.1 70.1" +
+            "Q14 70.1 12.5 72.1Q10.9 74.2 10.9 77.1Q10.9 80.7 12.4 83.8Q13.9 87 16.5 89.9L15 92Q7.3 86.4 3.7 81.9Q0 77.3 0 72Q0 67.2 3 65" +
+            "Q6 62.7 10.2 62.7Q13.6 62.7 18.9 65.3V65.1L1.8 42.3Q13 32.4 13 23.8Q13 17 5.9 8Z"
+    }
+}
+
+/** Una figura del percorso ritmo, disegnata nello spazio disponibile. */
+@Composable
+fun CellDrawing(cell: Cell, modifier: Modifier = Modifier, color: Color = Palette.ink) {
+    val (width, nodes) = CELL_PATHS.getValue(cell)
+    val path = remember(cell) { nodes.toPath() }
+    Box(
+        modifier.drawBehind {
+            val scale = minOf(size.height / 100, size.width / width)
+            translate((size.width - width * scale) / 2, (size.height - 100 * scale) / 2) {
+                scale(scale, Offset.Zero) { drawPath(path, color) }
+            }
+        },
+    )
+}
+
+/** Blocchi lunghi quanto le note, con una tacca per battito. Mentre si riascolta si accende la nota che suona nel battito [active]. */
+@Composable
+fun StripDrawing(strip: Strip, active: Int?, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier.height(30.dp).drawBehind {
+            val beat = size.width / strip.beats
+            val corner = CornerRadius(6.dp.toPx())
+            val height = 20.dp.toPx()
+            drawRoundRect(Palette.line, size = Size(size.width, height), cornerRadius = corner)
+            for (note in strip.notes) {
+                val lit = active != null && note.at < active + 1 && note.at + note.beats > active
+                drawRoundRect(
+                    if (lit) Palette.yellowDark else color, Offset((note.at * beat).toFloat(), 0f),
+                    Size((note.beats * beat).toFloat() - 3.dp.toPx(), height), corner,
+                )
+            }
+            repeat(strip.beats) { drawRoundRect(Palette.muted, Offset(it * beat, 24.dp.toPx()), Size(3.dp.toPx(), 6.dp.toPx()), CornerRadius(1.5.dp.toPx())) }
+        },
+    )
 }
 
 /** I gradi tra cui scegliere, su due righe quando sono più di cinque. */

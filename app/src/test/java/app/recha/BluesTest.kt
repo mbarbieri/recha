@@ -2,10 +2,8 @@ package app.recha
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import app.recha.lesson.AndroidStore
-import app.recha.audio.loadSamples
-import app.recha.text.plusDays
 import app.recha.audio.SAMPLE_RATE
+import app.recha.audio.loadSamples
 import app.recha.exercise.BendingQuestion
 import app.recha.exercise.BlueNoteQuestion
 import app.recha.exercise.BluesChordQuestion
@@ -21,8 +19,10 @@ import app.recha.exercise.PentatonicQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.SeventhQuestion
+import app.recha.exercise.Track
 import app.recha.exercise.TwelveBarQuestion
 import app.recha.exercise.check
+import app.recha.lesson.AndroidStore
 import app.recha.lesson.Ask
 import app.recha.lesson.GuidedListening
 import app.recha.lesson.LessonPlan
@@ -36,14 +36,15 @@ import app.recha.music.Instrument
 import app.recha.music.Position
 import app.recha.music.TWELVE_BARS
 import app.recha.music.bent
+import app.recha.text.plusDays
 import java.io.File
-import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -243,7 +244,9 @@ class BluesTest {
         }
     }
 
-    private fun plan(blues: Boolean, guitar: Boolean = true) = LessonPlan(progress.skills(), day, random = Random(1), guitar = guitar, guitarDay = blues)
+    private fun plan(blues: Boolean, guitar: Boolean = true) = LessonPlan(progress.skills(), day, random = Random(1), extra = extra(guitar), last = if (blues) Track.MAIN else Track.GUITAR)
+
+    private fun extra(guitar: Boolean) = if (guitar) setOf(Track.GUITAR) else emptySet()
 
     @Test fun `le lezioni alternano percorso e blues, e spegnendolo i progressi restano`() {
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
@@ -257,7 +260,7 @@ class BluesTest {
         progress.markIntroduced(Exercise.BLUES_SEVENTH)
         progress.setLevel(Exercise.BLUES_SEVENTH, 3)
         repeat(20) { seed ->
-            val off = LessonPlan(progress.skills(), day, random = Random(seed), guitar = false, guitarDay = true)
+            val off = LessonPlan(progress.skills(), day, random = Random(seed), last = Track.MAIN)
             assertEquals(main, off.focus)
             assertTrue(off.lesson().none { (it as? Ask)?.exercise in Exercise.guitar })
             assertTrue(off.challenge().none { (it as? Ask)?.exercise in Exercise.guitar })
@@ -277,13 +280,13 @@ class BluesTest {
         progress.acquireFromTest(Exercise.path)
         for (seed in 1..20) for (theme in Theme.entries) for (known in listOf(0, 1, 8)) {
             if (known > 0) progress.acquireFromTest(Exercise.guitar.take(known))
-            val blues = LessonPlan(progress.skills(), day, random = Random(seed), guitar = true).guitarSteps()
-            val steps = SessionPlan(progress.skills(), theme, day, random = Random(seed), guitar = blues).steps().filterIsInstance<Ask>()
+            val blues = LessonPlan(progress.skills(), day, random = Random(seed), extra = extra(true)).extraSteps()
+            val steps = SessionPlan(progress.skills(), theme, day, random = Random(seed), extra = blues).steps().filterIsInstance<Ask>()
             assertEquals(12, steps.size)
             assertEquals(4, steps.count { it.exercise in Exercise.guitar })
             assertEquals(SessionPlan.REAL_MUSIC, steps.takeLast(2).map { it.exercise })
         }
-        assertTrue(LessonPlan(progress.skills(), day).guitarSteps().isEmpty())
+        assertTrue(LessonPlan(progress.skills(), day).extraSteps().isEmpty())
     }
 
     /** Una lezione al giorno, alternata, con chi risponde bene quasi sempre: tutto il blues si acquisisce e il percorso non si ferma. */
@@ -293,9 +296,9 @@ class BluesTest {
         val random = Random(8)
         var bluesDone = 0
         var lessons = 0
-        while (lessons < 400 && progress.skills().any { !it.acquired && !it.exercise.optional }) {
+        while (lessons < 400 && progress.skills().any { !it.acquired && !it.exercise.optional && it.exercise.track != Track.RHYTHM }) {
             lessons++
-            val plan = LessonPlan(progress.skills(), day, random = random, guitar = true, guitarDay = lessons % 2 == 0)
+            val plan = LessonPlan(progress.skills(), day, random = random, extra = extra(true), last = if (lessons % 2 == 0) Track.MAIN else Track.GUITAR)
             for (step in plan.lesson()) when (step) {
                 is GuidedListening -> progress.markIntroduced(step.exercise)
                 is Ask -> progress.record(step.exercise, random.nextDouble() < 0.9)

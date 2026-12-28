@@ -2,9 +2,12 @@ package app.recha.exercise
 
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
+import app.recha.music.Cell
+import app.recha.music.CountedTune
 import app.recha.music.Degree
 import app.recha.music.Figure
 import app.recha.music.Harmony
+import app.recha.music.HeldBar
 import app.recha.music.Instrument
 import app.recha.music.Interval
 import app.recha.music.Mode
@@ -36,6 +39,7 @@ import kotlin.math.abs
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
+ * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -270,6 +274,18 @@ enum class Exercise(
         13, "Ripeti la frase" en "Repeat the phrase",
         listOf("Tre note, dorico o misolidio" en "Three notes, Dorian or Mixolydian", "Quattro note, frigio o lidio" en "Four notes, Phrygian or Lydian", "Cinque note, tutti i modi" en "Five notes, all the modes"), track = Track.GUITAR,
     ),
+    METER(
+        14, "In quanto si conta?" en "What’s the count?",
+        listOf("Con il clic" en "With the click", "Solo musica" en "Music only", "Basso leggero" en "Light bass"), track = Track.RHYTHM,
+    ),
+    LENGTH(
+        14, "Quanto dura?" en "How long is it?",
+        listOf("1, 2 o 4 battiti" en "1, 2 or 4 beats", "Da 1 a 4 battiti" en "From 1 to 4 beats", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
+    ),
+    RESTS(
+        14, "Componi con le pause" en "Build it with rests",
+        listOf("Con la minima" en "With the half note", "Con la pausa" en "With the rest", "Con la semiminima puntata" en "With the dotted quarter"), track = Track.RHYTHM,
+    ),
     ;
 
     val title get() = words.text
@@ -345,6 +361,9 @@ enum class Exercise(
             MORE_COLORS -> ALL_MODES
             ALL_MODES -> MORE_COLORS
             MODE_PHRASE -> MODE_NOTE
+            METER -> LENGTH
+            LENGTH -> RESTS
+            RESTS -> LENGTH
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -356,10 +375,10 @@ enum class Exercise(
             this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
 
     /** Un esercizio sui modi, sopra la nota di fondo. */
-    val modal get() = stage > 11
+    val modal get() = stage in 12..13
 
-    /** A ogni gradino arrivano intervalli o modi nuovi: prima di rispondere si riascoltano tutti. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal
+    /** A ogni gradino arrivano intervalli, modi o figure nuove: prima di rispondere si ascoltano. */
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -367,12 +386,15 @@ enum class Exercise(
 
         /** Gli esercizi del percorso chitarra, che ci entrano solo se lo si accende. */
         val guitar = entries.filter { it.track == Track.GUITAR }
+
+        /** Gli esercizi del percorso ritmo, con la stessa regola. */
+        val rhythm = entries.filter { it.track == Track.RHYTHM }
         val stages get() = listOf(tr("Suoni", "Sounds"), tr("La nota di casa", "Home"), tr("Primi gradi", "First degrees"), tr("Scala maggiore", "Major scale"), tr("Intervalli", "Intervals"), tr("Accordi", "Chords"), tr("Minore e colori", "Minor and color"), tr("Musica vera", "Real music"))
     }
 }
 
-/** Il percorso di tutti e quello facoltativo per chi suona la chitarra. */
-enum class Track { MAIN, GUITAR }
+/** Il percorso di tutti e quelli facoltativi, nell'ordine in cui si danno il turno. Il nome si salva nei progressi: non va cambiato. */
+enum class Track { MAIN, GUITAR, RHYTHM }
 
 /** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
 private val INTERVAL_LEVELS = listOf("Tre intervalli" en "Three intervals", "Cinque intervalli" en "Five intervals", "Intervalli stretti" en "Narrow intervals", "Intervalli ampi" en "Wide intervals")
@@ -406,6 +428,7 @@ enum class Option(private val words: Words) {
     SEVENTH("Settima" en "Seventh"),
     BLUE("C’è" en "It’s there"), NOT_BLUE("Non c’è" en "Not there"),
     HALF_STEP("Mezzo tono" en "Half step"), WHOLE_STEP("Un tono" en "Whole step"),
+    THREE("In 3" en "In 3"), FOUR("In 4" en "In 4"),
     ;
 
     val label get() = words.text
@@ -433,6 +456,7 @@ enum class Option(private val words: Words) {
             Exercise.BLUE_NOTE -> listOf(BLUE, NOT_BLUE)
             Exercise.PENTATONIC, Exercise.BLUES_SCALES -> listOf(MINOR, MAJOR)
             Exercise.BENDING -> listOf(HALF_STEP, WHOLE_STEP)
+            Exercise.METER -> listOf(THREE, FOUR)
             else -> null
         }
     }
@@ -463,6 +487,9 @@ sealed interface TileQuestion : Question {
 
     /** Come suona una tessera da sola. */
     fun tile(tile: Any): Score
+
+    /** Quanti posti occupa una tessera. */
+    fun size(tile: Any) = 1
 }
 
 data class SameQuestion(val first: Int, val second: Int, val distance: Int) : OptionQuestion {
@@ -630,6 +657,45 @@ data class ComposeQuestion(val bar: Bar, override val answer: Rhythm) : TileQues
 data class TapRhythmQuestion(val bar: Bar, override val answer: Rhythm) : Question {
     override val exercise get() = Exercise.TAP_RHYTHM
     override val sound get() = bar.question(answer)
+}
+
+/** Musica in 3 o in 4. Mai «2 o 4»: all'ascolto spesso valgono tutti e due. */
+data class MeterQuestion(val tune: CountedTune, val clicked: Boolean) : OptionQuestion {
+    override val exercise get() = Exercise.METER
+    override val answer get() = if (tune.count == 3) Option.THREE else Option.FOUR
+    override val sound get() = if (clicked) tune.score.with(tune.clicks) else tune.score
+    override val aidedSound get() = sound.with(tune.ones)
+}
+
+/** Si contano i battiti di una nota tenuta. Con [before] è l'ultima di una melodia di semiminime, una battuta esatta. */
+data class LengthQuestion(val bar: HeldBar, val before: List<Int>, override val answer: Int, val choices: List<Int>) : Question {
+    override val exercise get() = Exercise.LENGTH
+    override val sound: Score
+        get() {
+            // Le note prima non hanno cue: si illuminano solo i battiti da contare.
+            val melody = before.mapIndexed { i, midi ->
+                SoundEvent((BEATS_PER_BAR + i) * bar.beat, bar.beat - HeldBar.GAP, midi, instrument = Instrument.CLARINET)
+            }
+            return Score(clicks(0, BEATS_PER_BAR + before.size) + melody + shifted(play(answer), BEATS_PER_BAR + before.size))
+        }
+
+    /** La nota tenuta per [beats] battiti. I clic sono sempre cinque, così non dicono quando finisce. */
+    fun play(beats: Int) = bar.play(listOf(Cell.lasting(beats))).let { note ->
+        Score(note.events.filter { it.instrument != Instrument.CLICK } + clicks(0, BEATS_PER_BAR + 1))
+    }
+
+    private fun clicks(from: Int, until: Int) =
+        (from until until).map { SoundEvent(it * bar.beat, 0.08, 0, HeldBar.CLICK_GAIN, instrument = Instrument.CLICK) }
+
+    private fun shifted(score: Score, beats: Int) = score.events.map { it.copy(start = it.start + beats * bar.beat) }
+}
+
+/** Si compone una battuta con tessere larghe quanto durano, comprese minime e pause. */
+data class RestsQuestion(val bar: HeldBar, override val answer: List<Cell>, val tiles: List<Cell>) : TileQuestion {
+    override val exercise get() = Exercise.RESTS
+    override val sound get() = bar.question(answer)
+    override fun tile(tile: Any) = bar.single(tile as Cell)
+    override fun size(tile: Any) = (tile as Cell).beats
 }
 
 /** Una nota instabile: il 7 sale a casa, il 2, il 4 e il 6 scendono al gradino sotto. [step] può essere sotto casa. */

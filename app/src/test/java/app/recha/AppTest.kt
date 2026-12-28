@@ -8,18 +8,15 @@ import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import app.recha.lesson.AndroidStore
-import app.recha.text.plusDays
-import app.recha.text.minusDays
 import app.recha.audio.Clip
 import app.recha.audio.Player
 import app.recha.audio.Playing
@@ -38,6 +35,7 @@ import app.recha.exercise.FindNoteQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.IntervalQuestion
 import app.recha.exercise.IsolatedIntervalQuestion
+import app.recha.exercise.LengthQuestion
 import app.recha.exercise.LickQuestion
 import app.recha.exercise.MissingQuestion
 import app.recha.exercise.NewKeyQuestion
@@ -46,6 +44,7 @@ import app.recha.exercise.OptionQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RebuildQuestion
+import app.recha.exercise.RestsQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
@@ -53,8 +52,10 @@ import app.recha.exercise.SingQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
+import app.recha.exercise.Track
 import app.recha.exercise.TranscribeQuestion
 import app.recha.exercise.TwelveBarQuestion
+import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Ask
 import app.recha.lesson.Asking
@@ -62,8 +63,8 @@ import app.recha.lesson.DayState
 import app.recha.lesson.EndScreen
 import app.recha.lesson.Examples
 import app.recha.lesson.Guided
-import app.recha.lesson.HomeScreen
 import app.recha.lesson.GuidedBoard
+import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonPlan
 import app.recha.lesson.LessonScreen
 import app.recha.lesson.LevelChange
@@ -72,6 +73,7 @@ import app.recha.lesson.Tab
 import app.recha.lesson.Theme
 import app.recha.music.Bar
 import app.recha.music.BluesNote
+import app.recha.music.Cell
 import app.recha.music.Degree
 import app.recha.music.Figure
 import app.recha.music.Harmony
@@ -82,14 +84,16 @@ import app.recha.music.Position
 import app.recha.music.Score
 import app.recha.music.onsets
 import app.recha.text.LanguageChoice
+import app.recha.text.minusDays
+import app.recha.text.plusDays
 import app.recha.ui.RechaApp
 import app.recha.ui.RechaTheme
 import java.io.File
 import java.time.Duration
-import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -160,6 +164,8 @@ class AppTest {
         is FindNoteQuestion -> (question.marked ?: question.board.positions(BluesNote.entries)).first { question.board.note(it) != question.answer }
         is GuitarModeQuestion -> question.choices.first { it != question.answer }
         is LickQuestion -> question.positions.dropLast(1) + question.marked.first { it.midi != question.positions.last().midi }
+        is LengthQuestion -> question.choices.first { it != question.answer }
+        is RestsQuestion -> Cell.bars(question.tiles.size - 2).first { it != question.answer }
     }
 
     private fun right(asking: Asking): Any = when (val question = asking.question) {
@@ -323,7 +329,7 @@ class AppTest {
         val tracks = List(4) {
             model.goHome()
             model.startLesson()
-            val exercise = (model.screen as LessonScreen).let { _ -> progress.lastWasGuitar }
+            val exercise = (model.screen as LessonScreen).let { _ -> progress.lastTrack == Track.GUITAR }
             while (model.screen is LessonScreen) {
                 val content = (model.screen as LessonScreen).content
                 if (content is Asking) { answer(right(content)); passTime(5_000) } else model.next()
@@ -332,6 +338,87 @@ class AppTest {
         }
         assertEquals(listOf(false, true, false, true), tracks)
     }
+
+    @Test fun percorsoRitmo() {
+        progress.markWelcomed()
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.show(Tab.PATH)
+        compose.onNodeWithText("Tappa 1: note lunghe e pause").performScrollTo()
+        shot("ritmo_percorso")
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.onNodeWithText("Percorso ritmo nelle lezioni").performScrollTo().assertIsNotEnabled()
+        for (exercise in Exercise.rhythm) for (level in 1..3) {
+            model.goHome()
+            model.startPractice(exercise, level)
+            if ((model.screen as LessonScreen).content !is Asking) { shot("ritmo_${exercise.name}_${level}_ascolto"); model.next() }
+            shot("ritmo_${exercise.name}_${level}_domanda")
+            if (exercise == Exercise.RESTS) {
+                model.addTile(question<RestsQuestion>().answer.first())
+                shot("ritmo_RESTS_${level}_a_meta")
+                model.removeTile()
+            }
+            answer(wrong(asking()))
+            assertFalse(asking().feedback!!.correct)
+            passTime(2_000)
+            player.playing.value = Playing(Clip.RIGHT, 1)
+            shot("ritmo_${exercise.name}_${level}_errore")
+        }
+        // Con il livello 3 completo si accende, e le lezioni si alternano.
+        model.goHome()
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 })
+        model.openSettings()
+        compose.onNodeWithText("Percorso ritmo nelle lezioni").performScrollTo().performClick()
+        assertTrue(progress.rhythm)
+        shot("ritmo_impostazioni")
+        val tracks = List(4) {
+            model.goHome()
+            model.startLesson()
+            while (model.screen is LessonScreen) {
+                val content = (model.screen as LessonScreen).content
+                if (content is Asking) { answer(right(content)); passTime(5_000) } else model.next()
+            }
+            progress.lastTrack
+        }
+        assertEquals(listOf(Track.RHYTHM, Track.MAIN, Track.RHYTHM, Track.MAIN), tracks)
+        model.show(Tab.PROGRESS)
+        shot("ritmo_progressi")
+    }
+
+    @Test fun unaTesseraCheNonCiStaNonSiAggiunge() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.startPractice(Exercise.RESTS, 1)
+        model.next()
+        repeat(3) { model.addTile(Cell.QUARTER) }
+        compose.onNodeWithText("Minima").performScrollTo().assertIsNotEnabled()
+        model.addTile(Cell.HALF)
+        assertEquals(List(3) { Cell.QUARTER }, asking().selection)
+        assertFalse(asking().isComplete)
+        // Toccando la battuta si toglie l'ultima, e la minima ci sta di nuovo.
+        compose.onNodeWithContentDescription("Battito 3: una semiminima").performScrollTo().performClick()
+        compose.onNodeWithText("Minima").performScrollTo().performClick()
+        assertTrue(asking().isComplete)
+        assertNull(asking().feedback)
+        passTime(AppViewModel.LAST_TILE_MILLIS)
+        assertEquals(asking().question.answer == asking().selection, asking().feedback!!.correct)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun ritmoSuSchermoPiccolo() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS)) {
+            model.startPractice(exercise, 3)
+            shot("piccolo_ritmo_${exercise.name}_ascolto")
+            model.next()
+            shot("piccolo_ritmo_${exercise.name}_domanda")
+            answer(wrong(asking()))
+            passTime(2_000)
+            shot("piccolo_ritmo_${exercise.name}_errore")
+            model.goHome()
+        }
+    }
+
+    private inline fun <reified Q> question() = asking().question as Q
 
     @Test fun impostazioni() {
         progress.markWelcomed()
