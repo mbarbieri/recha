@@ -93,6 +93,8 @@ import app.recha.exercise.FindHomeQuestion
 import app.recha.exercise.FindIntervalQuestion
 import app.recha.exercise.FindNoteQuestion
 import app.recha.exercise.GroupQuestion
+import app.recha.exercise.GuitarChordQuestion
+import app.recha.exercise.GuitarLoopQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.HomeOrNotQuestion
 import app.recha.exercise.IntervalQuestion
@@ -118,6 +120,7 @@ import app.recha.exercise.Option
 import app.recha.exercise.OptionQuestion
 import app.recha.exercise.OutsideQuestion
 import app.recha.exercise.PentatonicQuestion
+import app.recha.exercise.PowerChordQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.PullQuestion
 import app.recha.exercise.RebuildQuestion
@@ -231,6 +234,9 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is LoopStartQuestion -> LoopStartContent(content, question, playing, model)
                         is WriteLoopQuestion -> WriteLoopContent(content, question, playing, model)
                         is NewChordQuestion -> NewChordContent(content, question, playing, model)
+                        is GuitarChordQuestion -> GuitarChordContent(content, question, playing, model)
+                        is GuitarLoopQuestion -> GuitarLoopContent(content, question, playing, model)
+                        is PowerChordQuestion -> PowerChordContent(content, question, playing, model)
                         is DominantQuestion -> DominantContent(content, question, playing, model)
                         is ArrivalQuestion -> ArrivalContent(content, question, playing, model)
                         is MissingChordQuestion -> MissingChordContent(content, question, playing, model)
@@ -369,6 +375,20 @@ private val Examples.explanation
         Exercise.DOMINANT_PULL -> tr("Una dominante tira verso l’accordo scritto dopo la barra, come il V tira verso il I. Nelle canzoni a volte va altrove: qui conta dove tira.", "A dominant pulls toward the chord written after the slash, the way the V pulls toward the I. In songs it sometimes goes elsewhere: here what counts is where it pulls.")
         Exercise.WRITE_DOMINANTS -> if (items.first().first.startsWith("V7/ii–V7/V")) tr("Una dominante può tirare verso un’altra dominante: V7/ii ha per basso il 6, V7/V il 2, poi arriva il V.", "A dominant can pull toward another dominant: V7/ii has the 6 in the bass, V7/V has the 2, then the V arrives.")
         else tr("Ora scrivi il giro, con una dominante al suo interno. Senti dove una nota esce dalla scala.", "Now write the loop, with a dominant inside it. Listen for where a note leaves the scale.")
+        Exercise.GUITAR_CHORD -> guitar!!.key.let { key ->
+            if (guitar.chords.size > 3) tr("In ogni tonalità i numeri diventano accordi veri. Siamo in ${key.label()}: ecco i cinque accordi che conosci.", "In each key the numbers become real chords. We’re in ${key.label()}: here are the five chords you know.")
+            else tr("Siamo in ${key.label()}. Questi tre accordi hanno una nota fuori dalla scala: il ♭VII e due dominanti.", "We’re in ${key.label()}. These three chords have a note outside the scale: the ♭VII and two dominants.")
+        }
+        Exercise.WRITE_GUITAR_LOOP -> when (items.first().first) {
+            tr("Senza capotasto", "Without a capo") -> tr("Il capotasto alza tutte le corde. Le dita fanno le stesse forme e i numeri non cambiano: cambia solo la tonalità che si sente.", "A capo raises all the strings. Your fingers make the same shapes and the numbers don’t change: only the key you hear does.")
+            else -> if (items.size > 1) tr("Un giro suonato con la chitarra. Siamo in sol: senti il numero, poi pensa all’accordo.", "A loop played on the guitar. We’re in G: hear the number, then think of the chord.")
+            else tr("Lo stesso giro con un ritmo di pennate. L’accordo cambia sempre all’inizio della battuta.", "The same loop with a strumming pattern. The chord always changes at the start of the bar.")
+        }
+        Exercise.POWER_CHORDS -> when (items.size) {
+            3 -> tr("Un power chord ha solo la fondamentale e la quinta. Senza la terza non è né maggiore né minore: segui la nota più grave.", "A power chord has only the root and the fifth. Without the third it’s neither major nor minor: follow the lowest note.")
+            2 -> tr("Nel rock le fondamentali sono spesso anche il ♭3 e il ♭7, che sta appena sotto l’1.", "In rock the roots are often the ♭3 and the ♭7 too, which sits just below the 1.")
+            else -> tr("Il ♭6 sta mezzo tono sopra il 5 e dà un colore scuro. Sulla tastiera ora resta scritto solo l’1.", "The ♭6 is a half step above the 5 and has a dark color. From now on only the 1 is written on the fretboard.")
+        }
         Exercise.OUTSIDE -> tr("La musica vera a volte tocca note che non stanno nella scala. Dopo la nota senti tutta la scala: c’era o no?", "Real music sometimes touches notes that aren’t in the scale. After the note you’ll hear the whole scale: was it there or not?")
         Exercise.CHROMATIC -> tr("Tra due gradi a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta.", "Between two degrees there’s sometimes an extra note. ♭ means a half step lower than the number, ♯ a half step higher.")
         Exercise.KEY_CHANGE -> tr("A metà strada la musica può cambiare tonalità: la nota di casa, la tonica, diventa un’altra. Alla fine senti la tonica dell’inizio e poi quella d’arrivo.", "Halfway through, the music may find a new home. At the end you’ll hear the home it started from, then the one it reached.")
@@ -443,6 +463,7 @@ private fun ExamplesContent(examples: Examples, playing: Playing?, model: AppVie
             val lit = playing?.cue == i
             val cell = examples.cells.getOrNull(i)
             if (cell != null) return@forEachIndexed CellCard(cell, lit) { model.playExample(i) }
+            examples.guitar?.let { guitar -> return@forEachIndexed GuitarCard(guitar.key, guitar.chords[i], guitar.leftHanded, lit) { model.playExample(i) } }
             examples.chords.getOrNull(i)?.let { return@forEachIndexed ChordCard(it, name, lit) { model.playExample(i) } }
             SecondaryButton(
                 name, { model.playExample(i) }, Modifier.fillMaxWidth().heightIn(min = 64.dp), Icons.sound,
@@ -1581,10 +1602,14 @@ private fun FeedbackPanel(feedback: Feedback, playing: Playing?, model: AppViewM
             if (feedback.mineStrip != null && feedback.rightStrip != null) {
                 StripButton(feedback.mineLabel, feedback.mineStrip, playing?.takeIf { it.clip == Clip.MINE }?.cue, Palette.bad, edge(Clip.MINE)) { model.listenMine() }
                 StripButton(feedback.rightLabel, feedback.rightStrip, playing?.takeIf { it.clip == Clip.RIGHT }?.cue, Palette.good, edge(Clip.RIGHT)) { model.listenRight() }
+            } else if (feedback.mineRoots != null && feedback.rightRoots != null) {
+                ChordsButton(feedback.mineLabel, feedback.mineRoots.map { it.label to it.brush }, playing?.takeIf { it.clip == Clip.MINE }?.cue, edge(Clip.MINE)) { model.listenMine() }
+                ChordsButton(feedback.rightLabel, feedback.rightRoots.map { it.label to it.brush }, playing?.takeIf { it.clip == Clip.RIGHT }?.cue, edge(Clip.RIGHT)) { model.listenRight() }
             } else if (feedback.mineChords != null && feedback.rightChords != null) {
+                fun chips(chords: List<Harmony>) = chords.map { (feedback.chordKey?.chord(it)?.label ?: it.label) to it.fill }
                 fun active(clip: Clip) = playing?.takeIf { it.clip == clip }?.cue?.minus(feedback.chordsFrom)
-                ChordsButton(feedback.mineLabel, feedback.mineChords, active(Clip.MINE), edge(Clip.MINE)) { model.listenMine() }
-                ChordsButton(feedback.rightLabel, feedback.rightChords, active(Clip.RIGHT), edge(Clip.RIGHT)) { model.listenRight() }
+                ChordsButton(feedback.mineLabel, chips(feedback.mineChords), active(Clip.MINE), edge(Clip.MINE)) { model.listenMine() }
+                ChordsButton(feedback.rightLabel, chips(feedback.rightChords), active(Clip.RIGHT), edge(Clip.RIGHT)) { model.listenRight() }
             } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryButton(feedback.mineLabel, { model.listenMine() }, Modifier.weight(1f), Icons.sound, edge(Clip.MINE))
                 SecondaryButton(feedback.rightLabel, { model.listenRight() }, Modifier.weight(1f), Icons.sound, edge(Clip.RIGHT))

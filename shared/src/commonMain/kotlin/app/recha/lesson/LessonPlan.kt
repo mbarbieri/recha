@@ -40,7 +40,7 @@ class LessonPlan(
     extra: Set<Track> = emptySet(), last: Track = Track.MAIN,
 ) {
     private val main = all.filter { it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
-    private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track && !(skipsTapping && it.exercise.tapping) } }
+    private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track && !(skipsTapping && it.exercise.tapping) && (Track.GUITAR in extra || !it.exercise.needsGuitar) } }
     private val skills = main + extraSkills.values.flatten()
     private val introduced = skills.filter { it.introduced }
     private val inProgress = introduced.filter { !it.acquired }
@@ -217,7 +217,7 @@ class LessonPlan(
         /** Sulla tastiera l'aiuto sono i numeri, che ai primi gradini ci sono sempre. */
         fun hasAid(exercise: Exercise) = exercise !in setOf(
             Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY, Exercise.FIND_NOTE, Exercise.LICK,
-            Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE,
+            Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE, Exercise.POWER_CHORDS,
         )
 
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */

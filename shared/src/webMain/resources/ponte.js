@@ -172,6 +172,8 @@ globalThis.ponte = (() => {
         // Solo ciò che si invia da qui: nessun ascolto dei tocchi.
         script.dataset.autoTrack = "false";
         script.dataset.excludeSearch = "true";
+        // Dopo il «#» possono arrivare i progressi dal vecchio indirizzo: sono già stati tolti, ma non devono partire mai.
+        script.dataset.excludeHash = "true";
         script.onload = () => {
             const events = waiting;
             waiting = null;
