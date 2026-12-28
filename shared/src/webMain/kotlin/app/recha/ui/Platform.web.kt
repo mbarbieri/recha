@@ -47,11 +47,23 @@ actual fun rememberMicrophoneRequest(onResult: (Boolean) -> Unit): () -> Unit {
     }
 }
 
+@Composable
+actual fun rememberFileExport(content: () -> String, onResult: (Boolean) -> Unit): (name: String) -> Unit {
+    val result by rememberUpdatedState(onResult)
+    return { name -> Bridge.saveFile(name, content()) { result(it) } }
+}
+
+@Composable
+actual fun rememberFileImport(onText: (String?) -> Unit): () -> Unit {
+    val result by rememberUpdatedState(onText)
+    return { Bridge.openFile(MAX_FILE_BYTES) { result(it) } }
+}
+
 actual fun uptimeMillis() = Bridge.uptimeMillis().toLong()
 
 actual fun installHint() = if (!Bridge.needsInstall()) null else tr(
-    "Tocca Condividi in Safari, poi «Aggiungi alla schermata Home». Fallo prima di cominciare: i progressi fatti in Safari non passano all’app.",
-    "Tap Share in Safari, then “Add to Home Screen”. Do it before you start: progress made in Safari doesn’t carry over to the app.",
+    "Tocca Condividi in Safari, poi «Aggiungi alla schermata Home». Fallo prima di cominciare: i progressi fatti in Safari non passano da soli all’app, vanno esportati e importati.",
+    "Tap Share in Safari, then “Add to Home Screen”. Do it before you start: progress made in Safari doesn’t move to the app by itself, you’d have to export and import it.",
 )
 
 actual fun Modifier.bottomInsetPadding() = padding(bottom = Bridge.bottomInset().dp)

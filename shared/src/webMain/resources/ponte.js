@@ -68,6 +68,66 @@ globalThis.ponte = (() => {
         }
     }
 
+    const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    function download(file) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(file);
+        link.download = file.name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    }
+
+    async function saveFile(name, text, done) {
+        const file = new File([text], name, { type: "text/plain" });
+        // Dalla schermata Home di iPhone i download non sono affidabili: il menu Condividi permette di salvare in File.
+        if (isApple() && navigator.canShare?.({ files: [file] })) {
+            try {
+                await navigator.share({ files: [file] });
+                return done(true);
+            } catch (error) {
+                if (error.name === "AbortError") return;
+            }
+        }
+        try {
+            download(file);
+            done(true);
+        } catch (error) {
+            done(false);
+        }
+    }
+
+    // Compose risponde quando il dito si alza, prima che il tocco sia finito: aperta in quel momento, la scelta del file a volte
+    // non compare. Si aspetta il «click» che chiude il tocco, o poco tempo se non arriva.
+    function afterClick(action) {
+        const ended = () => {
+            clearTimeout(timer);
+            removeEventListener("click", ended, true);
+            setTimeout(action, 0);
+        };
+        const timer = setTimeout(ended, 150);
+        addEventListener("click", ended, true);
+    }
+
+    function openFile(limit, done) {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".txt,text/plain";
+        input.hidden = true;
+        input.addEventListener("cancel", () => input.remove());
+        input.addEventListener("change", () => {
+            const file = input.files[0];
+            input.remove();
+            if (!file) return;
+            if (file.size > limit) done(null); else file.text().then(done, () => done(null));
+        });
+        // Safari apre la scelta del file solo se il campo è nella pagina.
+        document.body.append(input);
+        afterClick(() => input.click());
+    }
+
     return {
         loadSample: (path, done) => { load(path).then(done, () => done(null)); },
         play(samples) {
@@ -116,6 +176,10 @@ globalThis.ponte = (() => {
         },
         closeMicrophone,
 
+        saveFile,
+        openFile,
+
+        keys: () => Object.keys(localStorage).filter((key) => key.startsWith(PREFIX)).map((key) => key.slice(PREFIX.length)).join("\n"),
         read: (key) => localStorage.getItem(PREFIX + key),
         write: (key, value) => localStorage.setItem(PREFIX + key, value),
         remove: (key) => localStorage.removeItem(PREFIX + key),
@@ -129,8 +193,7 @@ globalThis.ponte = (() => {
         onBack(pressed) { addEventListener("popstate", pressed); },
         holdBack() { if (!history.state?.recha) history.pushState({ recha: true }, ""); },
         needsInstall() {
-            const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-            return apple && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
+            return isApple() && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
         },
         bottomInset: () => parseFloat(getComputedStyle(document.documentElement).paddingBottom) || 0,
         ready() {

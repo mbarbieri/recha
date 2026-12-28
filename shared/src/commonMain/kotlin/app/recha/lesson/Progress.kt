@@ -214,7 +214,18 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     }
 
     /** Vero finché non si è scelto da dove partire. Chi ha già dei progressi non vede il benvenuto. */
-    fun isNew() = !store.getBoolean("benvenuto_visto", false) && days().isEmpty() && skills().none { it.introduced }
+    fun isNew() = !store.getBoolean("benvenuto_visto", false) && isEmpty()
+
+    fun isEmpty() = days().isEmpty() && skills().none { it.introduced }
+
+    fun summary() = Summary(days().size, skills().count { it.acquired })
+
+    fun backup() = Backup.of(store)
+
+    fun restore(backup: Backup) = backup.restore(store)
+
+    /** Come appena installata, ma nella stessa lingua. */
+    fun reset() = store.edit { (store.keys() - LANGUAGE).forEach(::remove) }
 
     fun markWelcomed() = store.edit { putBoolean("benvenuto_visto", true) }
 
@@ -253,8 +264,8 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
 
     /** La lingua dei testi. Finché non la si sceglie è quella del telefono. */
     var languageChoice: LanguageChoice
-        get() = LanguageChoice.valueOf(store.getString("lingua", LanguageChoice.PHONE.name)!!)
-        set(value) = store.edit { putString("lingua", value.name) }
+        get() = LanguageChoice.valueOf(store.getString(LANGUAGE, LanguageChoice.PHONE.name)!!)
+        set(value) = store.edit { putString(LANGUAGE, value.name) }
 
     /** La lingua da usare adesso. */
     fun language(): Language = languageChoice.language ?: Language.of(store.phoneLanguages())
@@ -322,11 +333,12 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         return previous
     }
 
-    private companion object {
-        const val WINDOW = 10
-        const val MASTERY_WINDOW = 20
-        const val MASTERY = 17
-        const val STUCK_LESSONS = 3
+    companion object {
+        const val LANGUAGE = "lingua"
         val INTERVALS = listOf(1, 3, 7, 14, 30)
+        private const val WINDOW = 10
+        private const val MASTERY_WINDOW = 20
+        private const val MASTERY = 17
+        private const val STUCK_LESSONS = 3
     }
 }

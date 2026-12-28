@@ -91,6 +91,8 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
                     tr("Battere il tempo", "Tapping the beat"), tr("Se lo spegni, nelle lezioni gli esercizi da battere sullo schermo diventano domande a cui rispondere.", "If you turn it off, exercises you tap on the screen become questions to answer in your lessons."),
                     screen.tapping, true, model::setTapping,
                 )
+                Section(tr("I tuoi progressi", "Your progress"))
+                ProgressFiles(model)
             }
         }
     }

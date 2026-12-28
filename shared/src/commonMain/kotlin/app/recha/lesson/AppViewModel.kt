@@ -314,6 +314,24 @@ class AppViewModel(
         openSettings()
     }
 
+    fun hasProgress() = !progress.isEmpty()
+
+    fun summary() = progress.summary()
+
+    fun backup() = progress.backup()
+
+    /** I progressi importati si vedono subito nella loro pagina. */
+    fun import(backup: Backup) {
+        progress.restore(backup)
+        show(Tab.PROGRESS)
+    }
+
+    fun reset() {
+        progress.reset()
+        tab = Tab.PATH
+        screen = WelcomeScreen
+    }
+
     fun startFromZero() {
         progress.markWelcomed()
         show(Tab.PATH)

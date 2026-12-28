@@ -24,6 +24,14 @@ external object Bridge : JsAny {
     fun readMicrophone(window: Float32Array)
     fun closeMicrophone()
 
+    /** Fa salvare un file di testo. Se si rinuncia, [done] non viene chiamata. */
+    fun saveFile(name: String, text: String, done: (Boolean) -> Unit)
+
+    /** Fa scegliere un file e ne passa il testo, o null se è più grande di [limit] byte o non si legge. */
+    fun openFile(limit: Int, done: (String?) -> Unit)
+
+    /** I nomi di tutti i valori salvati, uno per riga. */
+    fun keys(): String
     fun read(key: String): String?
     fun write(key: String, value: String)
     fun remove(key: String)
