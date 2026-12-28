@@ -47,7 +47,8 @@ import kotlin.math.abs
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
  * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
- * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII, 20 = Le dominanti secondarie.
+ * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII, 20 = Le dominanti secondarie,
+ * 21 = Alla chitarra, che entra nelle lezioni solo se è acceso anche il percorso chitarra.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -366,6 +367,18 @@ enum class Exercise(
         20, "Scrivi il giro con le dominanti" en "Write the loop with dominants",
         listOf("Una dominante, posto segnato" en "One dominant, spot marked", "Una dominante, posto libero" en "One dominant, anywhere", "Due dominanti di fila" en "Two dominants in a row"), track = Track.LOOPS,
     ),
+    GUITAR_CHORD(
+        21, "Quale accordo suoni?" en "Which chord do you play?",
+        listOf("In sol" en "In G", "In do, re e la" en "In C, D and A", "Con ♭VII e dominanti" en "With ♭VII and dominants"), track = Track.LOOPS,
+    ),
+    WRITE_GUITAR_LOOP(
+        21, "Scrivi gli accordi" en "Write the chords",
+        listOf("Una pennata per accordo" en "One strum per chord", "Con un ritmo di pennate" en "With a strumming pattern", "Con il capotasto" en "With a capo"), track = Track.LOOPS,
+    ),
+    POWER_CHORDS(
+        21, "Segui i power chord" en "Follow the power chords",
+        listOf("1, 4 e 5" en "1, 4 and 5", "Anche ♭3 e ♭7" en "♭3 and ♭7 too", "Anche ♭6, senza numeri" en "♭6 too, no numbers"), track = Track.LOOPS,
+    ),
     ;
 
     val title get() = words.text
@@ -462,6 +475,9 @@ enum class Exercise(
             MINOR_OR_DOMINANT -> DOMINANT_PULL
             DOMINANT_PULL -> MINOR_OR_DOMINANT
             WRITE_DOMINANTS -> DOMINANT_PULL
+            GUITAR_CHORD -> WRITE_GUITAR_LOOP
+            WRITE_GUITAR_LOOP -> GUITAR_CHORD
+            POWER_CHORDS -> WRITE_GUITAR_LOOP
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -475,8 +491,11 @@ enum class Exercise(
     /** Un esercizio sui modi, sopra la nota di fondo. */
     val modal get() = stage in 12..13
 
+    /** Un giro alla chitarra: entra nelle lezioni solo per chi ha acceso anche il percorso chitarra. */
+    val needsGuitar get() = stage == 21
+
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..20
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */

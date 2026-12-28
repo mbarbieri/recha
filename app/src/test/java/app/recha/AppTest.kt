@@ -37,6 +37,8 @@ import app.recha.exercise.FindHomeQuestion
 import app.recha.exercise.FindIntervalQuestion
 import app.recha.exercise.FindNoteQuestion
 import app.recha.exercise.GroupQuestion
+import app.recha.exercise.GuitarChordQuestion
+import app.recha.exercise.GuitarLoopQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.IntervalQuestion
 import app.recha.exercise.IsolatedIntervalQuestion
@@ -50,6 +52,7 @@ import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
 import app.recha.exercise.OptionQuestion
+import app.recha.exercise.PowerChordQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RebuildQuestion
@@ -182,6 +185,9 @@ class AppTest {
         is NewChordQuestion -> question.choices.first { it != question.answer }
         is MissingChordQuestion -> question.choices.first { it != question.answer }
         is DominantQuestion -> question.choices.first { it != question.answer }
+        is GuitarChordQuestion -> question.choices.first { it != question.answer }
+        is GuitarLoopQuestion -> question.answer.dropLast(1) + Harmony.MAJOR_KEY.first { it != question.answer.last() }
+        is PowerChordQuestion -> question.answer.dropLast(1) + question.numbered.plus(5).first { it != question.answer.last() }
         is ArrivalQuestion -> question.choices.first { it != question.answer }
         is BluesChordQuestion -> question.choices.first { it != question.answer }
         is TwelveBarQuestion -> question.answer % (if (question.rows) 3 else 12) + 1
@@ -445,6 +451,9 @@ class AppTest {
         compose.onNodeWithText("Tappa 3: le dominanti secondarie").performScrollTo()
         compose.onNodeWithText("Scrivi il giro con le dominanti").performScrollTo()
         shot("giri_percorso_3")
+        compose.onNodeWithText("Tappa 4: alla chitarra").performScrollTo()
+        compose.onNodeWithText("Segui i power chord").performScrollTo()
+        shot("giri_percorso_4")
         compose.onNodeWithContentDescription("Impostazioni").performClick()
         compose.onNodeWithText("Giri di accordi nelle lezioni").performScrollTo().assertIsNotEnabled()
         for (exercise in Exercise.loops) for (level in 1..3) {
@@ -461,10 +470,25 @@ class AppTest {
                 repeat(9) { model.removeTile() }
                 assertEquals(question.given, (asking().selection as List<*>))
             }
+            if (asking().question is GuitarLoopQuestion) {
+                model.addTile(Harmony.SUBMEDIANT)
+                shot("giri_${exercise.name}_${level}_a_meta")
+                model.removeTile()
+                model.showAid()
+                shot("giri_${exercise.name}_${level}_aiuto")
+            }
+            (asking().question as? PowerChordQuestion)?.let { question ->
+                model.touch(Position(4, question.homeFret))
+                assertEquals(listOf(0, 5), asking().selection)
+                shot("giri_${exercise.name}_${level}_a_meta")
+                // Il primo accordo è dato e non si toglie.
+                repeat(3) { model.removeTile() }
+                assertEquals(listOf(0), asking().selection)
+            }
             answer(wrong(asking()))
             assertFalse(asking().feedback!!.correct)
             passTime(2_000)
-            player.playing.value = Playing(Clip.RIGHT, 3)
+            player.playing.value = Playing(Clip.RIGHT, 2)
             shot("giri_${exercise.name}_${level}_errore")
         }
         // Con il titolo di una canzone la conferma resta il tempo di leggerla, e un tocco la chiude.

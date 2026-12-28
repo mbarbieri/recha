@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recha.audio.Clip
@@ -70,30 +71,32 @@ private val STRING_WIDTHS = listOf(1f, 1.5f, 2f, 2.5f, 3.5f, 4f)
 
 /**
  * Quattro tasti (cinque per i modi e la scala blues maggiore) per sei corde, con la più sottile in alto come nelle intavolature. Ogni punto è alto almeno 48 dp.
- * [active] è il punto che suona, [enabled] dice quali si possono toccare.
+ * I power chord usano solo le due corde gravi e altri [frets]. [active] è il punto che suona, [enabled] dice quali si possono toccare.
  */
 @Composable
 internal fun Board(
-    board: Fretboard, active: Int?, leftHanded: Boolean, enabled: (Position) -> Boolean, onTap: (Position) -> Unit, mark: (Position) -> Mark,
+    board: Fretboard, active: Int?, leftHanded: Boolean, enabled: (Position) -> Boolean, onTap: (Position) -> Unit,
+    strings: List<Int> = STRING_NAMES.indices.toList(), frets: List<Int> = board.frets.toList(), stringHeight: Dp = 48.dp, lit: (Position) -> Boolean = { it.cue == active },
+    mark: (Position) -> Mark,
 ) {
-    val frets = board.frets.toList().let { if (leftHanded) it.reversed() else it }
+    val shownFrets = if (leftHanded) frets.reversed() else frets
     Column(Modifier.padding(top = 18.dp).fillMaxWidth()) {
         Column(Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF22315A)).padding(vertical = 6.dp)) {
-            for (string in STRING_NAMES.indices) Row {
-                frets.forEachIndexed { i, fret ->
+            for (string in strings) Row {
+                shownFrets.forEachIndexed { i, fret ->
                     val position = Position(string, fret)
-                    val lit = active == position.cue
+                    val lit = lit(position)
                     val shown = mark(position)
                     val name = tr("Corda ${STRING_NAMES[string]}, tasto $fret", "${STRING_NAMES[string]} string, fret $fret") + if (shown > Mark.DOT || lit) ", ${board.note(position).label}" else ""
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(stringHeight)
                             .drawBehind {
                                 if (lit) drawRect(Color.White.copy(alpha = 0.22f))
                                 val middle = size.height / 2
                                 drawLine(Color(0xFFB9C5E2), Offset(0f, middle), Offset(size.width, middle), STRING_WIDTHS[string].dp.toPx())
-                                if (i < frets.lastIndex) drawLine(Color(0xFF7F8FB8), Offset(size.width, 0f), Offset(size.width, size.height), 3.dp.toPx())
+                                if (i < shownFrets.lastIndex) drawLine(Color(0xFF7F8FB8), Offset(size.width, 0f), Offset(size.width, size.height), 3.dp.toPx())
                             }
                             .clickable(enabled(position), role = Role.Button) { onTap(position) }
                             .semantics { contentDescription = name },
@@ -103,7 +106,7 @@ internal fun Board(
             }
         }
         Row(Modifier.padding(top = 4.dp)) {
-            frets.forEach { Text("$it", style = body(13.sp, Palette.muted, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+            shownFrets.forEach { Text("$it", style = body(13.sp, Palette.muted, FontWeight.SemiBold), textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
     }
 }
@@ -176,7 +179,7 @@ internal fun FindNoteContent(asking: Asking, question: FindNoteQuestion, playing
 }
 
 @Composable
-private fun Hint(text: String) =
+internal fun Hint(text: String) =
     Text(text, style = body(15.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
 
 @Composable

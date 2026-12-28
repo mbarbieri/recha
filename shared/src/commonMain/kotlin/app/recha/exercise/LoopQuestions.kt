@@ -127,7 +127,7 @@ class LoopFactory(private val random: Random) {
 private val NTH get() = listOf(tr("primo", "first"), tr("secondo", "second"), tr("terzo", "third"), tr("quarto", "fourth"), tr("quinto", "fifth"), tr("sesto", "sixth"), tr("settimo", "seventh"), tr("ottavo", "eighth"))
 
 /** «Il terzo accordo», «L’ottavo accordo» */
-private fun nthChord(i: Int) = tr(if (i == 7) "L’ottavo accordo" else "Il ${NTH[i]} accordo", "The ${NTH[i]} chord")
+internal fun nthChord(i: Int) = tr(if (i == 7) "L’ottavo accordo" else "Il ${NTH[i]} accordo", "The ${NTH[i]} chord")
 
 internal val MINE get() = tr("Il tuo", "Yours")
 internal val THE_RIGHT_ONE get() = tr("Giusto", "Right")
@@ -161,6 +161,15 @@ internal fun LoopStartQuestion.checkStart(given: Harmony): Feedback {
     )
 }
 
+/** Che cosa si dice degli altri accordi quando [wrong] sono sbagliati e si è spiegato il primo. */
+internal fun othersText(wrong: Int) = when (wrong) {
+    1 -> tr(" Gli altri sono giusti.", " The others are right.")
+    2 -> tr(" C’è un altro errore più avanti.", " There’s another mistake further on.")
+    else -> tr(" Ci sono altri errori più avanti.", " There are more mistakes further on.")
+}
+
+internal fun almostOr(wrong: Int) = if (wrong == 1) tr("Quasi", "Almost") else tr("Riascolta la differenza", "Listen to the difference")
+
 internal fun WriteLoopQuestion.checkWritten(chords: List<Harmony>): Feedback {
     val from = given.size
     val wrong = answer.indices.filter { chords[it] != answer[it] }
@@ -169,14 +178,9 @@ internal fun WriteLoopQuestion.checkWritten(chords: List<Harmony>): Feedback {
         return Feedback(true, RIGHT, text, song = Loops.SONGS[answer])
     }
     val i = wrong.first()
-    val rest = when {
-        wrong.size == 1 -> tr(" Gli altri sono giusti.", " The others are right.")
-        wrong.size == 2 -> tr(" C’è un altro errore più avanti.", " There’s another mistake further on.")
-        else -> tr(" Ci sono altri errori più avanti.", " There are more mistakes further on.")
-    }
     return Feedback(
-        false, if (wrong.size == 1) tr("Quasi", "Almost") else tr("Riascolta la differenza", "Listen to the difference"),
-        nthChord(i) + tr(" era il ${answer[i].label}, non il ${chords[i].label}.", " was the ${answer[i].label}, not the ${chords[i].label}.") + rest,
+        false, almostOr(wrong.size),
+        nthChord(i) + tr(" era il ${answer[i].label}, non il ${chords[i].label}.", " was the ${answer[i].label}, not the ${chords[i].label}.") + othersText(wrong.size),
         play(chords, from), play(answer, from), MINE, THE_RIGHT_ONE, mineChords = chords.drop(from), rightChords = answer.drop(from), chordsFrom = from,
     )
 }

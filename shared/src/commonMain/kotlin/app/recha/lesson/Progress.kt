@@ -241,7 +241,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
             Milestone.of(maxOf(stages.sumOf { it.points }, store.getInt(MILESTONE, 0))),
             past(days.filter { it < today() }.maxOrNull()),
             past(days.filter { it.daysUntil(today()) in 30..60 }.maxOrNull()),
-            extraTracks.associateWith { track -> points(Rating.MAX, Exercise.entries.filter { it.track == track }) },
+            extraTracks.associateWith { track -> points(Rating.MAX, Exercise.entries.filter { it.track == track && (guitar || !it.needsGuitar) }) },
         )
     }
 
