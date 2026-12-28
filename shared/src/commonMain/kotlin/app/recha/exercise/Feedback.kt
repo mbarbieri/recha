@@ -71,8 +71,10 @@ fun Question.check(given: Any): Feedback = when (this) {
     is ComposeQuestion -> checkCompose((given as List<*>).filterIsInstance<Figure>())
     is MeterQuestion -> checkMeter(given as Option)
     is LengthQuestion -> checkLength(given as Int)
-    is RestsQuestion -> checkRests((given as List<*>).filterIsInstance<Cell>())
+    is CellsQuestion -> checkCells((given as List<*>).filterIsInstance<Cell>())
     is GroupQuestion -> if (exercise == Exercise.SPLIT) checkSplit(given as Cell) else checkGroup(given as Cell)
+    is OffbeatQuestion -> checkOffbeat(given as Option)
+    is SyncopationQuestion -> checkSyncopation((given as List<*>).filterIsInstance<Cell>())
     is TapGroupsQuestion -> checkTapGroups((given as List<*>).filterIsInstance<Long>())
     is TapRhythmQuestion -> checkTapRhythm((given as List<*>).filterIsInstance<Long>())
     is PullQuestion -> checkPull(given)
@@ -454,15 +456,45 @@ private fun LengthQuestion.checkLength(given: Int): Feedback {
     return Feedback(false, tr("Era $name", "It was $name"), lasted, play(given), play(answer), mineStrip = strip(given), rightStrip = strip(answer))
 }
 
-private fun RestsQuestion.checkRests(given: List<Cell>): Feedback {
+private fun CellsQuestion.checkCells(given: List<Cell>): Feedback {
     // La figura più nuova della battuta è quella da ricordare.
     if (given == answer) return Feedback(true, RIGHT, answer.maxBy(tiles::indexOf).clue)
+    return compared(given, answer, ::play)
+}
+
+/** Spiega la prima figura diversa e fa riascoltare le due battute. */
+private fun compared(given: List<Cell>, answer: List<Cell>, play: (List<Cell>) -> Score): Feedback {
     val same = given.zip(answer).takeWhile { (a, b) -> a == b }
     val right = answer[same.size]
     val text = difference(same.sumOf { (cell, _) -> cell.beats }, given[same.size], right) + right.clue
     return Feedback(
-        false, tr("Riascolta la differenza", "Listen to the difference"), text, bar.play(given), bar.play(answer),
+        false, tr("Riascolta la differenza", "Listen to the difference"), text, play(given), play(answer),
         mineStrip = Strip(BEATS_PER_BAR, given.held()), rightStrip = Strip(BEATS_PER_BAR, answer.held()),
+    )
+}
+
+private fun SyncopationQuestion.checkSyncopation(given: List<Cell>): Feedback {
+    if (given != answer) return compared(given, answer, bar::play)
+    val moved = answer.firstOrNull { it == Cell.SYNCOPATION || it == Cell.TIED }
+    return Feedback(true, RIGHT, moved?.clue ?: tr("Nessuna sincope: una nota comincia insieme a ogni clic.", "No syncopation: a note starts together with every click."))
+}
+
+private fun OffbeatQuestion.checkOffbeat(given: Option): Feedback {
+    val on = answer == Option.ON_CLICK
+    val text = when {
+        before.isEmpty() && on -> tr("Ogni nota cadeva insieme a un clic.", "Every note came together with a click.")
+        before.isEmpty() -> tr("Le note cadevano a metà tra un clic e l’altro.", "The notes came halfway between one click and the next.")
+        on -> tr("L’ultima nota cadeva insieme al clic.", "The last note came together with the click.")
+        else -> tr("L’ultima nota cadeva a metà tra un clic e l’altro.", "The last note came halfway between one click and the next.")
+    }
+    if (given == answer) return Feedback(true, RIGHT, text)
+    val title = when {
+        before.isEmpty() -> if (on) tr("Erano sul battito", "They were on the beat") else tr("Erano in levare", "They were off the beat")
+        else -> if (on) tr("Era sul battito", "It was on the beat") else tr("Era in levare", "It was off the beat")
+    }
+    return Feedback(
+        false, title, text, play(given), play(answer), given.label, answer.label,
+        mineStrip = Strip(BEATS_PER_BAR, notes(given)), rightStrip = Strip(BEATS_PER_BAR, notes(answer)),
     )
 }
 

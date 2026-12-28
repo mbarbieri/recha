@@ -68,6 +68,16 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
         "Il punto allunga la croma: riempie quasi tutto il battito, poi arriva una nota brevissima." en "The dot makes the eighth note longer: it fills most of the beat, then comes a very short note.",
         "La croma puntata occupa quasi tutto il battito, la semicroma arriva appena prima del clic." en "The dotted eighth fills most of the beat, and the sixteenth comes just before the click.",
     ),
+    SYNCOPATION(
+        2, listOf(Held(0.0, 0.5), Held(0.5, 1.0), Held(1.5, 0.5)), "Sincope" en "Syncopation", "una sincope" en "a syncopation",
+        "Croma, semiminima, croma: la nota di mezzo parte tra due clic e scavalca il secondo." en "Eighth, quarter, eighth: the middle note starts between two clicks and carries over the second.",
+        "La nota di mezzo parte tra due clic e continua durante il secondo." en "The middle note starts between two clicks and keeps sounding through the second.",
+    ),
+    TIED(
+        2, listOf(Held(0.0, 0.5), Held(0.5, 1.0), Held(1.5, 0.5)), "Crome legate" en "Tied eighth notes", "crome legate" en "tied eighth notes",
+        "L’arco unisce due note: si suona solo la prima, che dura quanto tutte e due." en "The curved line joins two notes: you only play the first, and it lasts as long as both.",
+        "La nota legata continua sul clic del terzo battito: lì non ne comincia un’altra." en "The tied note keeps sounding through the click of the third beat: no new note starts there.",
+    ),
     ;
 
     val label get() = words.text
@@ -76,7 +86,7 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
     val clue get() = hint.text
 
     /** Più note da nominare insieme: «c’erano», non «c’era». */
-    val several get() = notes.size > 1 && this != TRIPLET
+    val several get() = notes.size > 1 && this != TRIPLET && this != SYNCOPATION
 
     companion object {
         /** La nota sola che dura [beats] battiti. */
@@ -112,6 +122,32 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
 
         /** I gruppi con le semicrome di ogni gradino. Anche qui ne arriva uno nuovo alla volta, sempre in fondo. */
         fun groups(level: Int) = listOf(SIXTEENTHS, EIGHTH_SIXTEENTHS, SIXTEENTHS_EIGHTH, DOTTED_EIGHTH).take(level + 1)
+
+        /** Le tessere per comporre una battuta con la sincope, che è l'ultima. */
+        val SYNCOPATED_TILES = listOf(QUARTER, EIGHTHS, DOTTED, SYNCOPATION)
+
+        /** Metà battuta senza sincopi e senza note più lunghe di un battito. */
+        private val PLAIN_HALVES = listOf(listOf(QUARTER, QUARTER), listOf(EIGHTHS, QUARTER), listOf(QUARTER, EIGHTHS))
+
+        /** Le battute da comporre: una sincope, nella prima o nella seconda metà. */
+        val SYNCOPATED: List<List<Cell>> by lazy {
+            (PLAIN_HALVES + listOf(listOf(EIGHTHS, EIGHTHS), listOf(DOTTED))).flatMap { listOf(it + SYNCOPATION, listOf(SYNCOPATION) + it) }
+        }
+
+        /**
+         * I tre ritmi tra cui scegliere, in ogni combinazione: con o senza sincope; la sincope in un punto o nell'altro; una nota legata oltre il terzo battito.
+         * All'inizio hanno le stesse note in numero, così contarle non basta.
+         */
+        fun syncopations(level: Int): List<List<List<Cell>>> = when (level) {
+            1 -> PLAIN_HALVES.flatMap { half ->
+                val halves = listOf(listOf(SYNCOPATION), listOf(EIGHTHS, QUARTER), listOf(QUARTER, EIGHTHS))
+                listOf(halves.map { it + half }, halves.map { half + it })
+            }
+            2 -> PLAIN_HALVES.map { half -> listOf(listOf(SYNCOPATION) + half, half + SYNCOPATION, listOf(SYNCOPATION, SYNCOPATION)) }
+            else -> listOf(listOf(SYNCOPATION, QUARTER, QUARTER), listOf(QUARTER, QUARTER, SYNCOPATION)).map {
+                listOf(listOf(QUARTER, TIED, QUARTER), listOf(QUARTER, EIGHTHS, EIGHTHS, QUARTER), it)
+            }
+        }
 
         /** Tutte le battute fatte di figure da un battito, senza pause. */
         val ONE_BEAT_BARS: List<List<Cell>> by lazy {
@@ -174,38 +210,58 @@ data class HeldBar(val bpm: Int, val midi: Int) {
 }
 
 /**
- * Le figure dentro il battito. Le suona il pianoforte, che ha l'attacco netto: con note così corte conta dove cominciano.
- * [pitches] ha una nota per battito, così due ritmi sulla stessa battuta differiscono solo nel ritmo.
+ * Le figure dentro il battito e le sincopi. Le suona il pianoforte, che ha l'attacco netto: con note così corte conta dove cominciano.
+ * [pitches] ha una nota per battito, o una ogni mezzo, così due ritmi sulla stessa battuta differiscono solo nel ritmo.
+ * Senza [clicked] il clic dà il tempo e poi tace.
  */
-data class SplitBar(val bpm: Int, val pitches: List<Int>) {
+data class SplitBar(val bpm: Int, val pitches: List<Int>, val clicked: Boolean = true) {
     val beat get() = 60.0 / bpm
 
-    /** Quattro clic danno il tempo, poi arrivano le note, sempre con il clic. */
-    fun question(cells: List<Cell>) = score(cells, BEATS_PER_BAR)
+    /** Quattro clic danno il tempo, poi arrivano le note. */
+    fun question(cells: List<Cell>) = score(cells.held(), cells.beats, BEATS_PER_BAR, if (clicked) cells.beats else 0)
 
-    /** Senza attesa, per confrontare due ritmi. */
-    fun play(cells: List<Cell>) = score(cells, 0)
+    /** Senza attesa e sempre con il clic, per confrontare due ritmi. */
+    fun play(cells: List<Cell>) = score(cells.held(), cells.beats, 0, cells.beats)
+
+    /** Una tessera sola. */
+    fun single(cell: Cell) = score(cell.notes, cell.beats, 0, 0)
+
+    /** Note che non formano figure, in una battuta. C'è un clic in più, così anche l'ultima nota sta tra due clic. */
+    fun loose(notes: List<Held>, countIn: Int) = score(notes, BEATS_PER_BAR, countIn, BEATS_PER_BAR + 1)
 
     /** Come [question], ma si accendono le note del battito [at], una per una. */
     fun counted(cells: List<Cell>, at: Int): Score {
-        val notes = cells[at].notes.mapIndexed { i, it -> SoundEvent((BEATS_PER_BAR + at + it.at) * beat, it.beats * beat, pitches[at], gain = 0f, cue = i) }
+        val notes = cells[at].notes.mapIndexed { i, it -> SoundEvent((BEATS_PER_BAR + at + it.at) * beat, it.beats * beat, pitches.first(), gain = 0f, cue = i) }
         return Score(question(cells).events.map { it.copy(cue = null) } + notes)
     }
 
-    private fun score(cells: List<Cell>, countIn: Int): Score {
-        val clicks = List(countIn + cells.size) { SoundEvent(it * beat, 0.08, 0, HeldBar.CLICK_GAIN, instrument = Instrument.CLICK) }
-        val notes = cells.held().map { SoundEvent((countIn + it.at) * beat, it.beats * beat * 0.9, pitches[it.at.toInt()]) }
+    private fun score(held: List<Held>, beats: Int, countIn: Int, clicked: Int): Score {
+        val clicks = List(countIn + clicked) { SoundEvent(it * beat, 0.08, 0, HeldBar.CLICK_GAIN, instrument = Instrument.CLICK) }
+        val notes = held.map { SoundEvent((countIn + it.at) * beat, it.beats * beat * 0.9, pitches[(it.at * pitches.size / BEATS_PER_BAR).toInt()]) }
         // Il cue è il battito; quello finale dice che la battuta è finita e tocca a chi ascolta.
-        val cues = cells.indices.map { SoundEvent((countIn + it) * beat, beat, pitches[it], gain = 0f, cue = it) } +
-            SoundEvent((countIn + cells.size - 0.2) * beat, 0.2 * beat + 0.3, pitches.first(), gain = 0f, cue = Bar.OVER)
+        val cues = List(beats) { SoundEvent((countIn + it) * beat, beat, pitches.first(), gain = 0f, cue = it) } +
+            SoundEvent((countIn + beats - 0.2) * beat, 0.2 * beat + 0.3, pitches.first(), gain = 0f, cue = Bar.OVER)
         return Score(clicks + notes + cues)
     }
 
     companion object {
+        /** Con le semicrome si va piano: così si riescono a contare, e a battere con un dito. */
+        private val SLOW = 56..68
+
+        /** Con le sincopi le note più corte sono crome. */
+        private val STEADY = 70..86
+
         /** Con [melodic] ogni battito ha una nota sua, sui primi cinque gradi; altrimenti è sempre la stessa. */
-        fun random(random: Random, tonic: Int, melodic: Boolean = false): SplitBar {
+        fun random(random: Random, tonic: Int, melodic: Boolean = false) = SplitBar(SLOW.random(random), pitches(random, tonic, BEATS_PER_BAR, melodic))
+
+        /** Per le sincopi: più svelta, e in una melodia la nota può cambiare a ogni croma. */
+        fun steady(random: Random, tonic: Int, melodic: Boolean = false, clicked: Boolean = true) =
+            SplitBar(STEADY.random(random), pitches(random, tonic, BEATS_PER_BAR * 2, melodic), clicked)
+
+        private fun pitches(random: Random, tonic: Int, count: Int, melodic: Boolean): List<Int> {
+            if (!melodic) return List(count) { tonic }
             val steps = generateSequence(listOf(0, 2, 4).random(random)) { step -> listOf(step - 1, step + 1).filter { it in 0..4 }.random(random) }
-            return SplitBar((56..68).random(random), if (melodic) steps.take(BEATS_PER_BAR).map { tonic + scale(it) }.toList() else List(BEATS_PER_BAR) { tonic })
+            return steps.take(count).map { tonic + scale(it) }.toList()
         }
     }
 }

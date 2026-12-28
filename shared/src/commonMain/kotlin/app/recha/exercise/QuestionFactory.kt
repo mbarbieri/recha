@@ -90,6 +90,11 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.LENGTH -> length(level, forced as? Int)
             Exercise.RESTS -> rests(level, sequence?.filterIsInstance<Cell>())
             Exercise.SPLIT, Exercise.GROUPS -> group(exercise, level, forced as? Cell)
+            Exercise.OFFBEAT -> offbeat(level, option())
+            Exercise.SYNCOPATIONS -> syncopation(level, sequence?.filterIsInstance<Cell>())
+            Exercise.BUILD_SYNCOPATION -> BuildSyncopationQuestion(
+                SplitBar.steady(random, nextTonic(2), melodic = level == 3, clicked = level != 2), nextCells(Cell.SYNCOPATED, sequence?.filterIsInstance<Cell>()),
+            )
             Exercise.TAP_GROUPS -> TapGroupsQuestion(SplitBar.random(random, nextTonic(2)), nextCells(Cell.tapped(level), sequence?.filterIsInstance<Cell>()))
             Exercise.PULL -> pull(level, option())
             Exercise.SCALE_DEGREES -> scaleDegrees(level, forced as? Degree)
@@ -347,6 +352,23 @@ class QuestionFactory(private val random: Random = Random.Default) {
     /** Mai la battuta appena sentita, tranne quando si ripropone un errore. */
     private fun nextCells(bars: List<List<Cell>>, answer: List<Cell>?) =
         (answer?.takeIf { it in bars } ?: bars.filter { it != lastCells }.random(random)).also { lastCells = it }
+
+    /** Nella melodia ci sono anche crome, che cadono già in levare: bisogna seguire l'ultima nota. */
+    private fun offbeat(level: Int, answer: Option): OffbeatQuestion {
+        val before = when (level) {
+            1 -> emptyList()
+            2 -> List(3) { Cell.QUARTER }
+            else -> List(3) { Cell.QUARTER }.toMutableList().also { it[random.nextInt(3)] = Cell.EIGHTHS }
+        }
+        return OffbeatQuestion(SplitBar.steady(random, nextTonic(2), melodic = level == 3), before, answer)
+    }
+
+    private fun syncopation(level: Int, answer: List<Cell>?): SyncopationQuestion {
+        val all = Cell.syncopations(level)
+        val choices = all.filter { answer in it }.ifEmpty { all }.random(random)
+        val right = answer?.takeIf { it in choices } ?: choices[rhythmPositions.next()]
+        return SyncopationQuestion(SplitBar.steady(random, nextTonic(2)), right, choices.shuffled(random))
+    }
 
     private fun group(exercise: Exercise, level: Int, answer: Cell?): GroupQuestion {
         val split = exercise == Exercise.SPLIT

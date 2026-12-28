@@ -7,6 +7,7 @@ import app.recha.music.CountedTune
 import app.recha.music.Degree
 import app.recha.music.Figure
 import app.recha.music.Harmony
+import app.recha.music.Held
 import app.recha.music.HeldBar
 import app.recha.music.Instrument
 import app.recha.music.Interval
@@ -18,9 +19,11 @@ import app.recha.music.SplitBar
 import app.recha.music.Tune
 import app.recha.music.Voice
 import app.recha.music.Voicing
+import app.recha.music.beats
 import app.recha.music.cadence
 import app.recha.music.chords
 import app.recha.music.drone
+import app.recha.music.held
 import app.recha.music.melody
 import app.recha.music.pair
 import app.recha.music.phrase
@@ -40,7 +43,7 @@ import kotlin.math.abs
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
- * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito.
+ * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -299,6 +302,18 @@ enum class Exercise(
         15, "Batti le note veloci" en "Tap the fast notes",
         listOf("Quattro semicrome" en "Four sixteenth notes", "Una terzina" en "A triplet", "Gruppi misti" en "Mixed groups"), track = Track.RHYTHM,
     ),
+    OFFBEAT(
+        16, "Sul battito o in levare?" en "On or off the beat?",
+        listOf("Tutte le note" en "All the notes", "Solo l’ultima" en "Just the last one", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
+    ),
+    SYNCOPATIONS(
+        16, "Quale sincope?" en "Which syncopation?",
+        listOf("Con o senza sincope" en "With or without syncopation", "Cambia il punto" en "The spot changes", "Con le crome legate" en "With tied eighth notes"), track = Track.RHYTHM,
+    ),
+    BUILD_SYNCOPATION(
+        16, "Componi la sincope" en "Build the syncopation",
+        listOf("Con il clic" en "With the click", "Senza clic" en "Without the click", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
+    ),
     ;
 
     val title get() = words.text
@@ -380,6 +395,9 @@ enum class Exercise(
             SPLIT -> GROUPS
             GROUPS -> SPLIT
             TAP_GROUPS -> GROUPS
+            OFFBEAT -> SYNCOPATIONS
+            SYNCOPATIONS -> BUILD_SYNCOPATION
+            BUILD_SYNCOPATION -> SYNCOPATIONS
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -394,7 +412,7 @@ enum class Exercise(
     val modal get() = stage in 12..13
 
     /** A ogni gradino arrivano intervalli, modi o figure nuove: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -445,6 +463,7 @@ enum class Option(private val words: Words) {
     BLUE("C’è" en "It’s there"), NOT_BLUE("Non c’è" en "Not there"),
     HALF_STEP("Mezzo tono" en "Half step"), WHOLE_STEP("Un tono" en "Whole step"),
     THREE("In 3" en "In 3"), FOUR("In 4" en "In 4"),
+    ON_CLICK("Sul battito" en "On the beat"), OFF_CLICK("In levare" en "Off the beat"),
     ;
 
     val label get() = words.text
@@ -473,6 +492,7 @@ enum class Option(private val words: Words) {
             Exercise.PENTATONIC, Exercise.BLUES_SCALES -> listOf(MINOR, MAJOR)
             Exercise.BENDING -> listOf(HALF_STEP, WHOLE_STEP)
             Exercise.METER -> listOf(THREE, FOUR)
+            Exercise.OFFBEAT -> listOf(ON_CLICK, OFF_CLICK)
             else -> null
         }
     }
@@ -713,12 +733,54 @@ data class LengthQuestion(val bar: HeldBar, val before: List<Int>, override val 
     private fun shifted(score: Score, beats: Int) = score.events.map { it.copy(start = it.start + beats * bar.beat) }
 }
 
-/** Si compone una battuta con tessere larghe quanto durano, comprese minime e pause. */
-data class RestsQuestion(val bar: HeldBar, override val answer: List<Cell>, val tiles: List<Cell>) : TileQuestion {
+/** Si compone una battuta con tessere larghe quanto durano. */
+sealed interface CellsQuestion : TileQuestion {
+    override val answer: List<Cell>
+    val tiles: List<Cell>
+
+    /** Un'altra battuta con gli stessi suoni, per confrontarla. */
+    fun play(cells: List<Cell>): Score
+    override fun size(tile: Any) = (tile as Cell).beats
+}
+
+/** Comprende minime e pause. */
+data class RestsQuestion(val bar: HeldBar, override val answer: List<Cell>, override val tiles: List<Cell>) : CellsQuestion {
     override val exercise get() = Exercise.RESTS
     override val sound get() = bar.question(answer)
+    override fun play(cells: List<Cell>) = bar.play(cells)
     override fun tile(tile: Any) = bar.single(tile as Cell)
-    override fun size(tile: Any) = (tile as Cell).beats
+}
+
+/** Una battuta con una sincope. */
+data class BuildSyncopationQuestion(val bar: SplitBar, override val answer: List<Cell>) : CellsQuestion {
+    override val exercise get() = Exercise.BUILD_SYNCOPATION
+    override val tiles get() = Cell.SYNCOPATED_TILES
+    override val sound get() = bar.question(answer)
+    override fun play(cells: List<Cell>) = bar.play(cells)
+    override fun tile(tile: Any) = bar.single(tile as Cell)
+}
+
+/** Note brevi insieme al clic, oppure a metà tra un clic e l'altro. Con [before] si chiede solo dell'ultima, dopo tre battiti di altre figure. */
+data class OffbeatQuestion(val bar: SplitBar, val before: List<Cell>, override val answer: Option) : OptionQuestion {
+    override val exercise get() = Exercise.OFFBEAT
+    fun notes(option: Option): List<Held> {
+        val shift = if (option == Option.ON_CLICK) 0.0 else 0.5
+        return before.held() + (before.beats until BEATS_PER_BAR).map { Held(it + shift, 0.5) }
+    }
+    fun play(option: Option) = bar.loose(notes(option), 0)
+    override val sound get() = bar.loose(notes(answer), BEATS_PER_BAR)
+
+    /** Una luce breve a ogni clic. */
+    override val aidedSound: Score
+        get() = sound.events.map { it.copy(cue = null) }.let { events ->
+            Score(events + events.filter { it.instrument == Instrument.CLICK }.map { SoundEvent(it.start, bar.beat * 0.3, bar.pitches.first(), gain = 0f, cue = 0) })
+        }
+}
+
+/** Si sceglie tra tre battute scritte, simili tra loro. */
+data class SyncopationQuestion(val bar: SplitBar, override val answer: List<Cell>, val choices: List<List<Cell>>) : Question {
+    override val exercise get() = Exercise.SYNCOPATIONS
+    override val sound get() = bar.question(answer)
 }
 
 /**

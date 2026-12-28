@@ -89,6 +89,9 @@ object Icons {
     val notes = outline("M4 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M14 15.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M8.6 17.5V7l10-2v10.5")
     val three = outline("M6 5v14", "M12 11v8", "M18 11v8")
     val four = outline("M4.5 5v14", "M9.5 11v8", "M14.5 11v8", "M19.5 11v8")
+    val onClick = outline("M5 19v-4", "M12 19v-4", "M19 19v-4", "M5 8h.1", "M12 8h.1", "M19 8h.1", width = 3.2f)
+    val offClick = outline("M5 19v-4", "M12 19v-4", "M19 19v-4", "M8.5 8h.1", "M15.5 8h.1", width = 3.2f)
+    val syncopation = outline("M4 8h3.5", "M10.5 8h6", "M19.5 8h1", "M4 18v-3", "M12 18v-3", "M20 18v-3", width = 3f)
     val metronome = outline("M9 4h6l3.5 16h-13z", "M12 15L17.5 7")
     val tap = outline("M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2")
     val step = outline("M4 17h7v-5h9", width = 2.8f)
@@ -352,6 +355,7 @@ private fun cellPath(cell: Cell): Pair<Float, String> {
     fun box(x: Double, y: Double, width: Double, height: Double) = "M$x ${y}h${width}v${height}h${-width}z"
     fun note(x: Double, hollow: Boolean = false) = head(x, hollow) + box(x + 9, 0.0, 6.5, if (hollow) 80.0 else 86.0)
     fun dot(x: Double) = "M${x + 24} 86a5.5 5.5 0 1 1 11 0a5.5 5.5 0 1 1 -11 0Z"
+    fun flag(x: Double) = "M${x + 15} 0h2.5q.7 3.9 1.5 7q.8 3 2.4 5.8q1.6 2.8 4.4 6.1l3.8 4.5q2.5 2.8 4.8 5.9q6.9 8.9 6.9 18.5q0 10 -8.4 24.2h-1.6q2.8 -5.7 4.9 -11.4q2.1 -5.7 2.1 -10.9q0 -2.6 -.7 -5.3q-.8 -2.7 -2.2 -5.6q-3 -5.9 -8.4 -9.6q-5.4 -3.7 -12 -3.7z"
     fun beam(from: Double, to: Double, y: Double = 20.0) = box(from + 26, y, to - from + 6.5, 13.0)
     fun beamed(vararg heads: Double) = heads.joinToString("") { note(17 + it) } + beam(heads.first(), heads.last(), 0.0)
     return when (cell) {
@@ -360,8 +364,11 @@ private fun cellPath(cell: Cell): Pair<Float, String> {
         Cell.HALF -> 34f to note(17.0, hollow = true)
         Cell.DOTTED_HALF -> 54f to note(17.0, hollow = true) + dot(17.0)
         Cell.WHOLE -> 54f to head(27.0, hollow = true, y = 50.0, rx = 24.0, ry = 16.0)
-        Cell.DOTTED -> 144f to note(17.0) + dot(17.0) + note(101.0) +
-            "M116 0h2.5q.7 3.9 1.5 7q.8 3 2.4 5.8q1.6 2.8 4.4 6.1l3.8 4.5q2.5 2.8 4.8 5.9q6.9 8.9 6.9 18.5q0 10 -8.4 24.2h-1.6q2.8 -5.7 4.9 -11.4q2.1 -5.7 2.1 -10.9q0 -2.6 -.7 -5.3q-.8 -2.7 -2.2 -5.6q-3 -5.9 -8.4 -9.6q-5.4 -3.7 -12 -3.7z"
+        Cell.DOTTED -> 144f to note(17.0) + dot(17.0) + note(101.0) + flag(101.0)
+        Cell.SYNCOPATION -> 174f to note(17.0) + flag(17.0) + note(79.0) + note(131.0) + flag(131.0)
+        // Due coppie di crome; l'arco sotto le teste unisce la seconda e la terza.
+        Cell.TIED -> 194f to listOf(17.0, 67.0, 127.0, 177.0).joinToString("") { head(it, false, y = 74.0) + box(it + 9, 0.0, 6.5, 72.0) } +
+            box(26.0, 0.0, 56.5, 13.0) + box(136.0, 0.0, 56.5, 13.0) + "M67 89Q97 111 127 89Q97 103 67 89Z"
         // Le crome puntate e i gruppi con le semicrome: una barra sopra, la seconda dove le note sono più veloci.
         Cell.SIXTEENTHS -> 148f to beamed(0.0, 38.0, 76.0, 114.0) + beam(0.0, 114.0)
         Cell.EIGHTH_SIXTEENTHS -> 124f to beamed(0.0, 52.0, 90.0) + beam(52.0, 90.0)

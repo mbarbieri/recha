@@ -35,6 +35,7 @@ import app.recha.exercise.ModeFactory
 import app.recha.exercise.ModeQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
+import app.recha.exercise.OffbeatQuestion
 import app.recha.exercise.Option
 import app.recha.exercise.PentatonicQuestion
 import app.recha.exercise.ProgressionQuestion
@@ -642,6 +643,7 @@ class AppViewModel(
             })
         }
         if (exercise.stage == 15) return splitExamples(exercise, level)
+        if (exercise.stage == 16) return syncopationExamples(exercise, level)
         val bar = HeldBar.random(random, factory.nextTonic(2))
         fun Cell.example() = label to bar.play(List(maxOf(1, BEATS_PER_BAR / beats)) { this })
         if (exercise == Exercise.LENGTH) {
@@ -670,6 +672,31 @@ class AppViewModel(
         return Examples(exercise, listOf(
             new.example(), before.example(), tr("Dentro una battuta", "Inside a bar") to bar.question(listOf(Cell.QUARTER, Cell.QUARTER, new, Cell.QUARTER)),
         ), listOf(new))
+    }
+
+    private fun syncopationExamples(exercise: Exercise, level: Int): Examples {
+        val bar = SplitBar.steady(random, factory.nextTonic(2))
+        if (exercise == Exercise.OFFBEAT) {
+            return Examples(exercise, listOf(Option.ON_CLICK, Option.OFF_CLICK).map { it.label to OffbeatQuestion(bar, emptyList(), it).sound })
+        }
+        val quarters = List(2) { Cell.QUARTER }
+        val twice = bar.play(List(2) { Cell.SYNCOPATION })
+        return when {
+            exercise == Exercise.BUILD_SYNCOPATION -> Examples(exercise, listOf(
+                Cell.SYNCOPATION.label to twice, tr("Insieme alle altre", "Together with the others") to bar.question(Cell.SYNCOPATED.random(random)),
+            ))
+            level == 1 -> Examples(exercise, listOf(
+                Cell.SYNCOPATION.label to twice, tr("Senza sincope", "Without syncopation") to bar.play(List(4) { if (it % 2 == 0) Cell.EIGHTHS else Cell.QUARTER }),
+            ), listOf(Cell.SYNCOPATION))
+            level == 2 -> Examples(exercise, listOf(
+                tr("Nella prima metà della battuta", "In the first half of the bar") to bar.question(listOf(Cell.SYNCOPATION) + quarters),
+                tr("Nella seconda metà", "In the second half") to bar.question(quarters + Cell.SYNCOPATION),
+            ))
+            else -> Examples(exercise, listOf(
+                Cell.TIED.label to bar.question(listOf(Cell.QUARTER, Cell.TIED, Cell.QUARTER)),
+                tr("Le stesse crome, senza l’arco", "The same eighth notes, not tied") to bar.question(listOf(Cell.QUARTER, Cell.EIGHTHS, Cell.EIGHTHS, Cell.QUARTER)),
+            ), listOf(Cell.TIED))
+        }
     }
 
     private fun bluesExamples(exercise: Exercise): Content {

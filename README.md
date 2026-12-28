@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.21 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there is an optional rhythm path for everyone.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.22 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there is an optional rhythm path for everyone.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
@@ -20,7 +20,8 @@ The app is in English and Italian. It follows the phone's language, and you can 
   alternating between the normal path and the guitar; in the daily session four questions out of twelve are about the guitar. First the blues, then the modes. You answer on the screen only.
 - **Rhythm path:** optional, turned on in Settings after level 3, with the same rules; if the guitar is on too, the three paths take turns. The first part is about long notes and rests:
   count the music in 3 or 4, tell how many beats a note lasts, build a bar with half notes, rests and dotted quarters. Each tile is as wide as it lasts, and carries its real name; a plain explanation comes with the first listening. The second part goes inside the beat, with sixteenth notes and triplets:
-  tell whether a beat is split into two, three or four, recognize a group of sixteenths inside a bar, and repeat fast notes by tapping.
+  tell whether a beat is split into two, three or four, recognize a group of sixteenths inside a bar, and repeat fast notes by tapping. The third part is about syncopation:
+  tell notes on the beat from notes off the beat, pick the right bar among three similar ones, build a bar with a syncopation.
 - **Settings:** from the gear at the top. Language, guitar in lessons, rhythm path in lessons, left-handed fretboard, tapping the beat.
 - **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it.
 
@@ -84,7 +85,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `audio/Microphone.kt`, with `AndroidMicrophone` and `WebMicrophone`: the pitch of the voice for "Sing home". The audio is not saved.
 - You answer with a single tap. If the answer is right the app moves on by itself (`CONFIRMATION_MILLIS`), if it is wrong you stay and compare.
 - `music/Blues.kt`, `exercise/Blues*.kt` and `ui/BluesUi.kt`: chords, 12 bars, fretboard, questions and screens of the guitar path.
-- `music/Cell.kt`: note values of the rhythm path (their length counts too, unlike `Figure`), the bars to build and the music to count, and the groups inside the beat.
+- `music/Cell.kt`: note values of the rhythm path (their length counts too, unlike `Figure`), the bars to build and the music to count, the groups inside the beat and the syncopations.
 - `exercise/TapJudge.kt`: decides whether the taps repeat a bar with sixteenths or triplets.
 - `music/GuitarMode.kt`, `exercise/Mode*.kt` and `ui/ModeUi.kt`: the seven modes, the drone, questions and screens. The fretboard is the blues one with an extra fret, as for the major blues scale.
 - `ui/`: screens in Jetpack Compose.
