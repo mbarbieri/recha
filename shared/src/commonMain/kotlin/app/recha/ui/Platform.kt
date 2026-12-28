@@ -11,17 +11,6 @@ expect fun BackHandler(enabled: Boolean = true, onBack: () -> Unit)
 @Composable
 expect fun rememberMicrophoneRequest(onResult: (Boolean) -> Unit): () -> Unit
 
-/** Salva un file di testo dove sceglie chi usa l'app. [onResult] dice se è andata bene; se si rinuncia non arriva niente. */
-@Composable
-expect fun rememberFileExport(content: () -> String, onResult: (Boolean) -> Unit): (name: String) -> Unit
-
-/** Fa scegliere un file e ne legge il testo, o null se non si può leggere. Se si rinuncia non arriva niente. */
-@Composable
-expect fun rememberFileImport(onText: (String?) -> Unit): () -> Unit
-
-/** Un file di progressi è molto più piccolo: oltre questa misura non si legge nemmeno. */
-const val MAX_FILE_BYTES = 1_000_000
-
 /** Lo stesso orologio dei tocchi sullo schermo, in millisecondi. */
 expect fun uptimeMillis(): Long
 

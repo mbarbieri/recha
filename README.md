@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.26 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.27 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
@@ -88,7 +88,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `audio/`: `SampleRenderer` builds the audio from samples; `AndroidPlayer` and `WebPlayer` play it and report which note is sounding.
 - `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`), question generation and explanations of mistakes.
 - `lesson/`: `LessonPlan` chooses what to do today, `Progress` saves stages, reviews and days.
-- `lesson/Backup.kt`: the progress file, one value per line. Every new value saved by `Progress` must be listed there too, or it would be left out; `BackupTest` checks it.
+- `lesson/Backup.kt`: the progress file, one value per line. Every new value saved by `Progress` must be listed there too, or it would be left out; `BackupTest` checks it. `AndroidFiles` and `WebFiles` let you choose the file.
 - `lesson/DailySession.kt`: themes, difficulty and questions of the daily session.
 - `audio/Microphone.kt`, with `AndroidMicrophone` and `WebMicrophone`: the pitch of the voice for "Sing home". The audio is not saved.
 - You answer with a single tap. If the answer is right the app moves on by itself (`CONFIRMATION_MILLIS`), if it is wrong you stay and compare.

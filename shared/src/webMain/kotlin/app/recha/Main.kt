@@ -11,6 +11,7 @@ import app.recha.audio.WebMicrophone
 import app.recha.audio.WebPlayer
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Progress
+import app.recha.lesson.WebFiles
 import app.recha.lesson.WebStore
 import app.recha.resources.Res
 import app.recha.resources.figtree_400
@@ -29,6 +30,7 @@ import org.jetbrains.compose.resources.preloadFont
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
 fun main() {
     val model = AppViewModel(Progress(WebStore()), microphone = WebMicrophone()) { scope -> WebPlayer(scope) }
+    val files = WebFiles(model)
     Bridge.onVisible(model::onVisible)
     listenForBack()
     ComposeViewport("app") {
@@ -45,7 +47,7 @@ fun main() {
             }
         }
         if (ready && null !in fonts) {
-            RechaTheme { DialogHost { RechaApp(model) } }
+            RechaTheme { DialogHost { RechaApp(model, files) } }
             LaunchedEffect(Unit) { Bridge.ready() }
         }
     }
