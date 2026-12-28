@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.recha.audio.Clip
 import app.recha.audio.Playing
+import app.recha.exercise.ArrivalQuestion
 import app.recha.exercise.BeatQuestion
 import app.recha.exercise.BendingQuestion
 import app.recha.exercise.BlueNoteQuestion
@@ -85,6 +86,7 @@ import app.recha.exercise.CompleteQuestion
 import app.recha.exercise.ComposeQuestion
 import app.recha.exercise.CompoundQuestion
 import app.recha.exercise.DirectionQuestion
+import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.Feedback
 import app.recha.exercise.FindHomeQuestion
@@ -229,6 +231,8 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is LoopStartQuestion -> LoopStartContent(content, question, playing, model)
                         is WriteLoopQuestion -> WriteLoopContent(content, question, playing, model)
                         is NewChordQuestion -> NewChordContent(content, question, playing, model)
+                        is DominantQuestion -> DominantContent(content, question, playing, model)
+                        is ArrivalQuestion -> ArrivalContent(content, question, playing, model)
                         is MissingChordQuestion -> MissingChordContent(content, question, playing, model)
                         is ChromaticQuestion -> ChromaticContent(content, question, playing, model)
                         is NewKeyQuestion -> NewKeyContent(content, question, playing, model)
@@ -360,6 +364,11 @@ private val Examples.explanation
         else tr("Il I e il iii si somigliano: hanno in comune il 3 e il 5. Il I ha anche l’1, il iii ha il 7.", "The I and the iii sound alike: they share the 3 and the 5. The I also has the 1, the iii has the 7.")
         Exercise.FLAT_SEVEN_CHORD -> tr("Il V e il ♭VII riportano tutti e due al I. Nel V il 7 sale all’1 di mezzo tono; nel ♭VII il ♭7 sale di un tono, più morbido.", "The V and the ♭VII both lead back to the I. In the V, the 7 rises to the 1 by a half step; in the ♭VII, the ♭7 rises by a whole step, more softly.")
         Exercise.MISSING_CHORD -> tr("Nelle domande manca un accordo del giro: segui il basso per trovarlo.", "In the questions one chord of the loop is missing: follow the bass to find it.")
+        Exercise.MINOR_OR_DOMINANT -> if (items.first().first == "ii7") tr("Ogni accordo può avere la sua dominante, che si chiama dominante secondaria. V7/V si legge «quinto del quinto». Rispetto al ii7 cambia solo la terza, mezzo tono più alta: esce dalla scala.", "Any chord can have a dominant of its own, called a secondary dominant. V7/V reads “five of five”. Compared to the ii7 only the third changes, a half step higher: it leaves the scale.")
+        else tr("Le due fondamentali sono uguali. Nella dominante la terza è mezzo tono più alta, fuori dalla scala.", "The two roots are the same. In the dominant the third is a half step higher, outside the scale.")
+        Exercise.DOMINANT_PULL -> tr("Una dominante tira verso l’accordo scritto dopo la barra, come il V tira verso il I. Nelle canzoni a volte va altrove: qui conta dove tira.", "A dominant pulls toward the chord written after the slash, the way the V pulls toward the I. In songs it sometimes goes elsewhere: here what counts is where it pulls.")
+        Exercise.WRITE_DOMINANTS -> if (items.first().first.startsWith("V7/ii–V7/V")) tr("Una dominante può tirare verso un’altra dominante: V7/ii ha per basso il 6, V7/V il 2, poi arriva il V.", "A dominant can pull toward another dominant: V7/ii has the 6 in the bass, V7/V has the 2, then the V arrives.")
+        else tr("Ora scrivi il giro, con una dominante al suo interno. Senti dove una nota esce dalla scala.", "Now write the loop, with a dominant inside it. Listen for where a note leaves the scale.")
         Exercise.OUTSIDE -> tr("La musica vera a volte tocca note che non stanno nella scala. Dopo la nota senti tutta la scala: c’era o no?", "Real music sometimes touches notes that aren’t in the scale. After the note you’ll hear the whole scale: was it there or not?")
         Exercise.CHROMATIC -> tr("Tra due gradi a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta.", "Between two degrees there’s sometimes an extra note. ♭ means a half step lower than the number, ♯ a half step higher.")
         Exercise.KEY_CHANGE -> tr("A metà strada la musica può cambiare tonalità: la nota di casa, la tonica, diventa un’altra. Alla fine senti la tonica dell’inizio e poi quella d’arrivo.", "Halfway through, the music may find a new home. At the end you’ll hear the home it started from, then the one it reached.")
@@ -1523,6 +1532,8 @@ private fun ChordContent(asking: Asking, question: ChordQuestion, playing: Playi
 @Composable
 internal fun HarmonyChoices(choices: List<Harmony>, asking: Asking, model: AppViewModel, bass: Boolean = choices.size <= 3) {
     val many = choices.size > 3
+    // Con la stessa fondamentale il basso non dice niente: conta il tipo di accordo.
+    val sameRoot = choices.map { it.root }.toSet().size == 1
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (many) 8.dp else 12.dp)) {
         choices.forEach { harmony ->
             val corner = RoundedCornerShape(22.dp)
@@ -1540,7 +1551,8 @@ internal fun HarmonyChoices(choices: List<Harmony>, asking: Asking, model: AppVi
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(harmony.label, style = display(if (many) 28.sp else 36.sp), maxLines = 1)
-                if (bass) Text(tr("basso ${harmony.rootLabel}", "bass ${harmony.rootLabel}"), style = body(14.sp, weight = FontWeight.SemiBold), maxLines = 1)
+                val kind = if (harmony.target == null) tr("minore", "minor") else tr("dominante", "dominant")
+                if (bass) Text(if (sameRoot) kind else tr("basso ${harmony.rootLabel}", "bass ${harmony.rootLabel}"), style = body(14.sp, weight = FontWeight.SemiBold), maxLines = 1)
             }
         }
     }

@@ -2,6 +2,9 @@ package app.recha
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.recha.exercise.ArrivalQuestion
+import app.recha.exercise.DominantFactory
+import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.LoopQuestion
 import app.recha.exercise.LoopStartQuestion
@@ -23,6 +26,7 @@ import app.recha.lesson.Theme
 import app.recha.music.Chart
 import app.recha.music.CompleteLoops
 import app.recha.music.Degree
+import app.recha.music.DominantLoops
 import app.recha.music.Harmony
 import app.recha.music.Loops
 import app.recha.music.Mode
@@ -72,7 +76,7 @@ class LoopsTest {
             }
         }
         // Le canzoni si abbinano solo a giri che si possono sentire davvero.
-        val heard = Loops.COMMON + CompleteLoops.THIRD.with + CompleteLoops.FLAT_SEVEN.with + CompleteLoops.MINOR_THIRD.without
+        val heard = Loops.COMMON + CompleteLoops.THIRD.with + CompleteLoops.FLAT_SEVEN.with + CompleteLoops.MINOR_THIRD.without + (1..3).flatMap { DominantLoops.toWrite(it) }
         assertTrue(Loops.SONGS.keys.all { it in heard })
     }
 
@@ -246,11 +250,112 @@ class LoopsTest {
         progress.acquireFromTest(Exercise.path)
         assertEquals(18, plan(Track.LOOPS).focus!!.stage)
         progress.acquireFromTest(Exercise.loops.filter { it.stage == 18 })
-        for (level in 1..3) {
+        // All'ultima difficoltà si apre già la tappa dopo.
+        for (level in 1..2) {
             Exercise.loops.filter { it.stage == 19 }.forEach { if (level > 1) { progress.markIntroduced(it); progress.setLevel(it, level) } }
             val lesson = plan(Track.LOOPS).lesson()
             val focus = lesson.filterIsInstance<GuidedListening>().single().exercise
             assertEquals(19, focus.stage)
+        }
+    }
+
+    /** Tutte le risposte escono, si riconoscono e possono tornare; i suoni restano nei limiti. */
+    private fun dominants(exercise: Exercise, level: Int, expected: Collection<Harmony>): Map<Any, List<Question>> {
+        val questions = List(400) { factory.question(exercise, level) }
+        for (q in questions) {
+            assertEquals(exercise, q.exercise)
+            val choices = when (q) { is DominantQuestion -> q.choices; is ArrivalQuestion -> q.choices; else -> (q as MissingChordQuestion).choices }
+            assertTrue(q.answer in choices)
+            choices.forEach { given ->
+                val feedback = q.check(given)
+                assertEquals(given == q.answer, feedback.correct)
+                val sounds = listOfNotNull(q.sound, q.aidedSound, feedback.mine, feedback.right, feedback.arrival)
+                assertTrue("$q", sounds.flatMap { it.events }.all { it.midi in QuestionFactory.LOWEST_BASS..81 })
+            }
+            assertEquals(q.answer, factory.question(exercise, level, q.answer).answer)
+        }
+        return questions.groupBy { it.answer }.also { found ->
+            assertEquals(expected.toSet(), found.keys)
+            assertTrue(found.values.all { it.size >= 40 })
+        }
+    }
+
+    @Test fun `la dominante e l'accordo minore si distinguono solo per la terza`() {
+        for ((minor, dominant) in DominantFactory.pairs(3)) {
+            assertEquals(minor.root to minor.tops, dominant.root to dominant.tops)
+            for (top in minor.tops) {
+                val changed = Voicing(minor, top).upper(60).zip(Voicing(dominant, top).upper(60)).filter { (a, b) -> a != b }
+                assertEquals(1, changed.size)
+                assertEquals(1, changed.single().let { (a, b) -> b - a })
+                assertEquals(Voicing(minor, top).bass(60), Voicing(dominant, top).bass(60))
+            }
+        }
+        for (level in 1..3) {
+            val found = dominants(Exercise.MINOR_OR_DOMINANT, level, DominantFactory.pairs(level).flatten())
+            assertTrue(found.values.flatten().all { if (level == 3) it is MissingChordQuestion else it is DominantQuestion })
+        }
+        val q = DominantQuestion(60, Voicing.close(Harmony.DOMINANT_OF_DOMINANT), DominantFactory.pairs(1).single())
+        val feedback = q.check(Harmony.SUPERTONIC_SEVENTH)
+        assertEquals("Era l’accordo V7/V", feedback.title)
+        assertEquals("La terza era mezzo tono più alta, fuori dalla scala: è una dominante.", feedback.text)
+        assertEquals(listOf(5, 6), listOf(feedback.mine!!, feedback.right!!).map { Math.floorMod(it.events.last().midi - 60, 12) })
+        assertEquals("L’accordo V7/V tira verso il V, come il V tira verso casa.", q.check(q.answer).text)
+        // Dentro un giro il commento parla ancora della terza: il basso è lo stesso.
+        val missing = MissingChordQuestion(Exercise.MINOR_OR_DOMINANT, 60, Mode.MAJOR, Loops.of("I V7/V V I"), 1, q.choices)
+        assertEquals(feedback.text, missing.check(Harmony.SUPERTONIC_SEVENTH).text)
+    }
+
+    @Test fun `la dominante si ferma prima dell'arrivo`() {
+        for (level in 1..3) for (q in dominants(Exercise.DOMINANT_PULL, level, DominantFactory.arrivals(level)).values.flatten()) {
+            q as ArrivalQuestion
+            // Il basso della dominante sta una quinta sopra quello dell'arrivo.
+            assertEquals(7, Math.floorMod(q.dominant.root.semitones - q.answer.root.semitones, 12))
+            assertEquals(q.position, q.sound.events.mapNotNull { it.cue }.max())
+            assertEquals(q.position + 1, q.aidedSound.events.mapNotNull { it.cue }.max())
+            assertTrue(q.before.last() != q.answer && q.before.last().root != q.dominant.root)
+        }
+        val q = ArrivalQuestion(60, Loops.of("I IV"), Harmony.DOMINANT_OF_SUBMEDIANT, DominantFactory.arrivals(1))
+        val right = q.check(Harmony.SUBMEDIANT)
+        assertEquals("V7/vi tira verso il vi: ora lo senti arrivare.", right.text)
+        assertEquals(setOf(2, 3), right.arrival!!.events.map { it.cue }.toSet())
+        val wrong = q.check(Harmony.DOMINANT)
+        assertEquals("Tirava verso il vi", wrong.title)
+        assertEquals("Il basso va dal 3 al 6, come dal 5 all’1.", wrong.text)
+        assertNull(wrong.arrival)
+    }
+
+    @Test fun `i giri da scrivere con le dominanti`() {
+        for (level in 1..3) {
+            val loops = DominantLoops.toWrite(level)
+            assertEquals(loops.size, loops.toSet().size)
+            for (loop in loops) {
+                assertEquals(4, loop.size)
+                assertEquals(if (level == 3) 2 else 1, loop.count { it.target != null })
+                assertTrue("$loop", loop.zipWithNext().all { (a, b) -> a != b })
+                // Due di fila: la prima tira verso la fondamentale della seconda.
+                loop.zipWithNext().filter { (a, b) -> a.target != null && b.target != null }.let { pairs ->
+                    if (level == 3) assertEquals(pairs.single().first.target!!.root, pairs.single().second.root)
+                }
+            }
+        }
+        each<WriteLoopQuestion>(Exercise.WRITE_DOMINANTS) { level, q ->
+            assertEquals(if (level == 1) q.answer.indexOfFirst { it.target != null } else null, q.marked)
+            assertTrue(q.answer.all { it in q.tiles.flatten() })
+            assertTrue((q.sound.events + q.aidedSound.events).all { it.midi in QuestionFactory.LOWEST_BASS..81 })
+            assertTrue(q.check(q.answer).correct)
+            assertFalse(q.check(q.answer.reversed()).correct)
+            assertEquals(q.answer, factory.question(Exercise.WRITE_DOMINANTS, level, q.answer).answer)
+        }
+        val alice = WriteLoopQuestion(60, Chart(Loops.of("V7/ii V7/V V I").map(::listOf)), 0, Exercise.WRITE_DOMINANTS)
+        assertEquals("Alice’s Restaurant", alice.check(alice.answer).song!!.title)
+        assertEquals("Il secondo accordo era il V7/V, non il ii. Gli altri sono giusti.", alice.check(Loops.of("V7/ii ii V I")).text)
+    }
+
+    @Test fun `la terza tappa si apre dopo la seconda`() {
+        progress.acquireFromTest(Exercise.path + Exercise.loops.filter { it.stage < 20 })
+        for (level in 1..3) {
+            Exercise.loops.filter { it.stage == 20 }.forEach { if (level > 1) { progress.markIntroduced(it); progress.setLevel(it, level) } }
+            assertEquals(20, plan(Track.LOOPS).lesson().filterIsInstance<GuidedListening>().single().exercise.stage)
         }
     }
 

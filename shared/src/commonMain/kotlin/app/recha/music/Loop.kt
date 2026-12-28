@@ -16,7 +16,7 @@ fun Loop.from(start: Int): Loop = drop(start) + take(start)
 data class LoopSong(val title: String, val artist: String)
 
 object Loops {
-    private val MAJOR = Harmony.MAJOR_KEY + Harmony.MEDIANT + Harmony.SUBTONIC
+    private val MAJOR = Harmony.MAJOR_KEY + Harmony.MEDIANT + Harmony.SUBTONIC + Harmony.SECONDARY
     private val MINOR = Harmony.MINOR_KEY + Harmony.MINOR_MEDIANT
 
     fun of(text: String, mode: Mode = Mode.MAJOR): Loop =
@@ -51,6 +51,8 @@ object Loops {
         of("I vi ii V") to LoopSong("Il cielo in una stanza", "Gino Paoli"),
         of("I iii IV I") to LoopSong("Puff, the Magic Dragon", "Peter, Paul and Mary"),
         of("I ♭VII IV I") to LoopSong("Hey Jude", "The Beatles"),
+        of("I V7/V IV I") to LoopSong("Eight Days a Week", "The Beatles"),
+        of("V7/ii V7/V V I") to LoopSong("Alice’s Restaurant", "Arlo Guthrie"),
         of("i VII VI V", Mode.MINOR) to LoopSong("Hit the Road Jack", "Ray Charles"),
     )
 
@@ -86,6 +88,40 @@ class CompleteLoops private constructor(val chord: Harmony, val mode: Mode, with
         fun of(level: Int) = when (level) { 1 -> THIRD; 2 -> FLAT_SEVEN; else -> MINOR_THIRD }
         fun newChord(level: Int) = of(level).chord
     }
+}
+
+/** I giri con le dominanti secondarie. */
+object DominantLoops {
+    private fun all(vararg loops: String) = loops.map { Loops.of(it) }
+
+    /** I due accordi che precedono la dominante in «Dove tira?». */
+    val BEFORE = all("I vi", "I IV", "I V", "I ii", "I iii", "vi IV", "IV I", "vi V")
+
+    /** I giri in cui una dominante o l'accordo minore con la stessa fondamentale vanno bene tutti e due, con la posizione dell'accordo. */
+    fun gaps(dominant: Harmony): List<Pair<Loop, Int>> = GAPS.getValue(dominant)
+
+    private val GAPS = mapOf(
+        "V7/V" to all("I V7/V V I", "I vi V7/V V", "I IV V7/V V", "vi V7/V V I"),
+        "V7/ii" to all("I V7/ii ii V", "I V V7/ii ii", "IV V7/ii ii V", "I iii V7/ii ii"),
+        "V7/vi" to all("I V7/vi vi IV", "I IV V7/vi vi", "I V V7/vi vi", "IV V7/vi vi V"),
+    ).entries.associate { (label, loops) ->
+        val dominant = Harmony.SECONDARY.first { it.label == label }
+        dominant to loops.map { it to it.indexOf(dominant) }
+    }
+
+    /** Una dominante sola. */
+    private val ONE = all(
+        "I V7/vi vi IV", "I V7/ii ii V", "I V7/IV IV V", "I V7/V V I", "I V7/V IV I", "vi V7/V V I", "I IV V7/V V", "I vi V7/V V",
+        "IV V7/V V I", "I V V7/vi vi", "I V7/IV IV I", "I V7/vi IV V", "V7/ii ii V I", "vi IV V7/V V",
+    )
+
+    /** Due di fila: la prima tira verso la fondamentale della seconda. */
+    private val TWO = all(
+        "V7/ii V7/V V I", "I V7/ii V7/V V", "vi V7/ii V7/V V", "IV V7/ii V7/V V", "V7/vi V7/ii ii V", "I V7/vi V7/ii ii",
+        "V V7/vi V7/ii ii", "V7/ii V7/V V vi", "IV V7/vi V7/ii ii", "V7/ii V7/V IV I",
+    )
+
+    fun toWrite(level: Int) = if (level == 3) TWO else ONE
 }
 
 /** Un giro scritto battuta per battuta: una battuta ha un accordo, o due che se la dividono a metà. */

@@ -1,5 +1,6 @@
 package app.recha
 
+import app.recha.exercise.ArrivalQuestion
 import app.recha.exercise.BluesChordQuestion
 import app.recha.exercise.BuildMetersQuestion
 import app.recha.exercise.BuildSyncopationQuestion
@@ -10,6 +11,7 @@ import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
 import app.recha.exercise.CompleteQuestion
 import app.recha.exercise.ComposeQuestion
+import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.FindHomeQuestion
 import app.recha.exercise.FindIntervalQuestion
@@ -119,6 +121,8 @@ class LanguageTest {
         is WriteLoopQuestion -> listOf(q.answer, q.answer.dropLast(1) + Harmony.SUPERTONIC, q.given + q.answer.drop(q.given.size).map { Harmony.SUBDOMINANT })
         is NewChordQuestion -> q.choices
         is MissingChordQuestion -> q.choices
+        is DominantQuestion -> q.choices
+        is ArrivalQuestion -> q.choices
         is BluesChordQuestion -> q.choices
         is TwelveBarQuestion -> (1..if (q.rows) 3 else 12).toList()
         is FindNoteQuestion -> q.marked ?: q.board.positions(BluesNote.entries)

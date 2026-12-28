@@ -50,6 +50,8 @@ data class Feedback(
     val chordsFrom: Int = 0,
     /** Una canzone in cui si sente il giro. */
     val song: LoopSong? = null,
+    /** Ciò che si ascolta dopo una risposta giusta: dove arriva l'accordo. */
+    val arrival: Score? = null,
 )
 
 /** [beats] è la lunghezza di tutta la striscia. */
@@ -105,6 +107,8 @@ fun Question.check(given: Any): Feedback = when (this) {
     is LoopQuestion -> checkLoop((given as List<*>).filterIsInstance<Harmony>())
     is LoopStartQuestion -> checkStart(given as Harmony)
     is NewChordQuestion -> checkNewChord(given as Harmony)
+    is DominantQuestion -> checkDominant(given as Harmony)
+    is ArrivalQuestion -> checkArrival(given as Harmony)
     is MissingChordQuestion -> checkMissingChord(given as Harmony)
     is WriteLoopQuestion -> checkWritten((given as List<*>).filterIsInstance<Harmony>())
     is OutsideQuestion -> checkOutside(given)
@@ -724,6 +728,11 @@ internal val Harmony.effect
         Harmony.MINOR_SUBTONIC -> tr("è maggiore e sta un passo sotto l’accordo di casa, verso cui tende a salire", "is major and sits one step below home, where it tends to rise")
         Harmony.MEDIANT -> tr("è minore e sta tra il I e il V: ha due note in comune con ognuno", "is minor and sits between the I and the V: it shares two notes with each")
         Harmony.SUBTONIC -> tr("è maggiore e sta un tono sotto il I: è comune nel rock", "is major and sits a whole step below the I: it’s common in rock")
+        Harmony.SUPERTONIC_SEVENTH, Harmony.MEDIANT_SEVENTH, Harmony.SUBMEDIANT_SEVENTH -> tr("è minore, con la settima: tutte le sue note sono nella scala", "is minor, with a seventh: all its notes are in the scale")
+        Harmony.DOMINANT_OF_DOMINANT -> tr("tira verso il V, come il V tira verso casa", "pulls toward the V, the way the V pulls toward home")
+        Harmony.DOMINANT_OF_SUBMEDIANT -> tr("tira verso il vi", "pulls toward the vi")
+        Harmony.DOMINANT_OF_SUPERTONIC -> tr("tira verso il ii", "pulls toward the ii")
+        Harmony.DOMINANT_OF_SUBDOMINANT -> tr("è il I con il ♭7: così tira verso il IV", "is the I with the ♭7: that makes it pull toward the IV")
         Harmony.MINOR_MEDIANT -> tr("è maggiore: porta luce, come il VI", "is major: it brings light, like the VI")
     }
 

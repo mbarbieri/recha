@@ -53,14 +53,19 @@ class AdvancedQuestionTest {
             Harmony.DOMINANT to setOf(7, 11, 2), Harmony.SUBMEDIANT to setOf(9, 0, 4), Harmony.MINOR_TONIC to setOf(0, 3, 7),
             Harmony.MINOR_SUBDOMINANT to setOf(5, 8, 0), Harmony.MINOR_SUBMEDIANT to setOf(8, 0, 3), Harmony.MINOR_SUBTONIC to setOf(10, 2, 5),
             Harmony.MEDIANT to setOf(4, 7, 11), Harmony.SUBTONIC to setOf(10, 2, 5), Harmony.MINOR_MEDIANT to setOf(3, 7, 10),
+            Harmony.SUPERTONIC_SEVENTH to setOf(2, 5, 9, 0), Harmony.MEDIANT_SEVENTH to setOf(4, 7, 11, 2), Harmony.SUBMEDIANT_SEVENTH to setOf(9, 0, 4, 7),
+            Harmony.DOMINANT_OF_DOMINANT to setOf(2, 6, 9, 0), Harmony.DOMINANT_OF_SUBMEDIANT to setOf(4, 8, 11, 2),
+            Harmony.DOMINANT_OF_SUPERTONIC to setOf(9, 1, 4, 7), Harmony.DOMINANT_OF_SUBDOMINANT to setOf(0, 4, 7, 10),
         )
         assertEquals(Harmony.entries.toSet(), expected.keys)
         for (harmony in Harmony.entries) for (tonic in QuestionFactory.CHORD_TONICS) {
             val voicings = harmony.tops.map { Voicing(harmony, it) } + Voicing.close(harmony) + Voicing.INVERTED.filter { it.harmony == harmony }
             for (voicing in voicings) {
                 val upper = voicing.upper(tonic)
-                assertEquals("$voicing", expected[harmony], classes(upper, tonic))
-                assertEquals(tonic + scale(voicing.top, harmony.mode), upper.last())
+                assertEquals("$voicing", expected[harmony], classes(upper + voicing.bass(tonic), tonic))
+                assertEquals(3, upper.size)
+                assertEquals(upper.sorted(), upper)
+                if (harmony.type == null) assertEquals(tonic + scale(voicing.top, harmony.mode), upper.last())
                 assertTrue("$voicing", voicing.bass(tonic) < upper.first() && voicing.bass(tonic) >= QuestionFactory.LOWEST_BASS && upper.last() <= RANGE.last)
                 val degree = Math.floorMod(voicing.bass(tonic) - tonic, 12)
                 assertTrue(degree in expected.getValue(harmony))
