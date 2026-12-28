@@ -71,9 +71,12 @@ import app.recha.music.HeldBar
 import app.recha.music.Instrument
 import app.recha.music.Interval
 import app.recha.music.MIXED_RHYTHMS
+import app.recha.music.Meter
+import app.recha.music.MeterBar
 import app.recha.music.Mode
 import app.recha.music.Position
 import app.recha.music.Score
+import app.recha.music.SixEighthsTune
 import app.recha.music.SplitBar
 import app.recha.music.Voicing
 import app.recha.music.bluesCadence
@@ -643,6 +646,7 @@ class AppViewModel(
             })
         }
         if (exercise.stage == 15) return splitExamples(exercise, level)
+        if (exercise.stage == 17) return meterExamples(exercise, level)
         if (exercise.stage == 16) return syncopationExamples(exercise, level)
         val bar = HeldBar.random(random, factory.nextTonic(2))
         fun Cell.example() = label to bar.play(List(maxOf(1, BEATS_PER_BAR / beats)) { this })
@@ -672,6 +676,26 @@ class AppViewModel(
         return Examples(exercise, listOf(
             new.example(), before.example(), tr("Dentro una battuta", "Inside a bar") to bar.question(listOf(Cell.QUARTER, Cell.QUARTER, new, Cell.QUARTER)),
         ), listOf(new))
+    }
+
+    private fun meterExamples(exercise: Exercise, level: Int): Examples {
+        val tonic = factory.nextTonic(2)
+        fun bar(meter: Meter) = MeterBar.random(random, meter, tonic, melodic = level == 3)
+        fun example(meter: Meter) = "In ${meter.label}" to bar(meter).question(meter.tapped.random(random))
+        return when {
+            exercise == Exercise.COMPOUND -> SixEighthsTune.random(random, Meter.THREE_FOUR, tonic, chorded = true, varied = false).let { tune ->
+                Examples(exercise, Meter.entries.map { "In ${it.label}" to tune.counted(it) })
+            }
+            // Le figure del 6/8 sono nuove; quelle del 3/4 si conoscono già.
+            exercise == Exercise.BUILD_METERS && level == 2 -> bar(Meter.SIX_EIGHT).let { bar ->
+                val tiles = Meter.SIX_EIGHT.tiles
+                Examples(exercise, tiles.map { cell -> cell.label to bar.play(List(Meter.SIX_EIGHT.total) { cell }) }, tiles)
+            }
+            level == 3 || exercise == Exercise.TAP_METERS -> Examples(exercise, Meter.entries.map(::example))
+            else -> Examples(exercise, List(2) { i ->
+                (if (i == 0) tr("Una battuta in 3/4", "A bar in 3/4") else tr("Un’altra", "Another one")) to example(Meter.THREE_FOUR).second
+            })
+        }
     }
 
     private fun syncopationExamples(exercise: Exercise, level: Int): Examples {

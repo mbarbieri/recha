@@ -150,6 +150,9 @@ private val Exercise.icon
         Exercise.OFFBEAT -> Icons.offClick
         Exercise.SYNCOPATIONS -> Icons.syncopation
         Exercise.BUILD_SYNCOPATION -> Icons.tiles
+        Exercise.COMPOUND -> Icons.sixEight
+        Exercise.BUILD_METERS -> Icons.tiles
+        Exercise.TAP_METERS -> Icons.tap
     }
 
 @Composable
@@ -236,7 +239,7 @@ private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel) {
     }
 }
 
-private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long notes and rests"), 15 to tr("Dentro il battito", "Inside the beat"), 16 to tr("Le sincopi", "Syncopation"))
+private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long notes and rests"), 15 to tr("Dentro il battito", "Inside the beat"), 16 to tr("Le sincopi", "Syncopation"), 17 to tr("3/4 e 6/8", "3/4 and 6/8"))
 
 /** Il percorso facoltativo di ritmo, con le stesse regole di quello per chitarra. */
 @Composable

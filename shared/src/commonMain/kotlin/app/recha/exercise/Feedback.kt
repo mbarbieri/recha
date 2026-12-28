@@ -12,6 +12,7 @@ import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Held
 import app.recha.music.Interval
+import app.recha.music.Meter
 import app.recha.music.Mode
 import app.recha.music.Position
 import app.recha.music.Rhythm
@@ -73,9 +74,11 @@ fun Question.check(given: Any): Feedback = when (this) {
     is LengthQuestion -> checkLength(given as Int)
     is CellsQuestion -> checkCells((given as List<*>).filterIsInstance<Cell>())
     is GroupQuestion -> if (exercise == Exercise.SPLIT) checkSplit(given as Cell) else checkGroup(given as Cell)
+    is CompoundQuestion -> checkCompound(given as Option)
+    is TapMetersQuestion -> checkRepeat((given as List<*>).filterIsInstance<Long>(), answer, setOf(bar.meter.plain), bar.meter.confusable, bar::play)
     is OffbeatQuestion -> checkOffbeat(given as Option)
     is SyncopationQuestion -> checkSyncopation((given as List<*>).filterIsInstance<Cell>())
-    is TapGroupsQuestion -> checkTapGroups((given as List<*>).filterIsInstance<Long>())
+    is TapGroupsQuestion -> checkRepeat((given as List<*>).filterIsInstance<Long>(), answer, setOf(Cell.QUARTER, Cell.EIGHTHS), Cell.ONE_BEAT_BARS, bar::play)
     is TapRhythmQuestion -> checkTapRhythm((given as List<*>).filterIsInstance<Long>())
     is PullQuestion -> checkPull(given)
     is ChangedQuestion -> checkChanged(given as Int)
@@ -469,7 +472,7 @@ private fun compared(given: List<Cell>, answer: List<Cell>, play: (List<Cell>) -
     val text = difference(same.sumOf { (cell, _) -> cell.beats }, given[same.size], right) + right.clue
     return Feedback(
         false, tr("Riascolta la differenza", "Listen to the difference"), text, play(given), play(answer),
-        mineStrip = Strip(BEATS_PER_BAR, given.held()), rightStrip = Strip(BEATS_PER_BAR, answer.held()),
+        mineStrip = Strip(answer.beats, given.held()), rightStrip = Strip(answer.beats, answer.held()),
     )
 }
 
@@ -477,6 +480,17 @@ private fun SyncopationQuestion.checkSyncopation(given: List<Cell>): Feedback {
     if (given != answer) return compared(given, answer, bar::play)
     val moved = answer.firstOrNull { it == Cell.SYNCOPATION || it == Cell.TIED }
     return Feedback(true, RIGHT, moved?.clue ?: tr("Nessuna sincope: una nota comincia insieme a ogni clic.", "No syncopation: a note starts together with every click."))
+}
+
+private fun CompoundQuestion.checkCompound(given: Option): Feedback {
+    val text = if (meter == Meter.THREE_FOUR) tr("Il basso batte tre colpi per battuta, ognuno con due crome.", "The bass plays three strokes per bar, each with two eighth notes.")
+    else tr("Il basso batte due colpi per battuta, ognuno con tre crome.", "The bass plays two strokes per bar, each with three eighth notes.")
+    if (given == answer) return Feedback(true, RIGHT, text)
+    val other = Meter.entries.first { it != meter }
+    return Feedback(
+        false, tr("Era in ${meter.label}", "It was in ${meter.label}"), text + tr(" Senti la stessa melodia nei due tempi.", " Hear the same melody in both."),
+        tune.counted(other), tune.counted(meter), "In ${other.label}", "In ${meter.label}",
+    )
 }
 
 private fun OffbeatQuestion.checkOffbeat(given: Option): Feedback {
@@ -533,14 +547,15 @@ private fun difference(beat: Int, given: Cell, right: Cell) = tr(
     "On the ${BEATS[beat]} beat there ${if (right.several) "were" else "was"} ${right.inSentence}, not ${given.inSentence}. ",
 )
 
-private fun TapGroupsQuestion.checkTapGroups(taps: List<Long>): Feedback {
-    val beat = answer.indexOfFirst { it != Cell.QUARTER && it != Cell.EIGHTHS }
-    val group = answer[beat]
+/** Il commento nomina la prima figura che non sta tra quelle [plain]. I tocchi si confrontano con [others]. */
+private fun checkRepeat(taps: List<Long>, answer: List<Cell>, plain: Set<Cell>, others: List<List<Cell>>, play: (List<Cell>) -> Score): Feedback {
+    val group = answer.first { it !in plain }
+    val beat = answer.takeWhile { it in plain }.beats
     val expected = answer.held()
     val where = tr(
         "Nel ${BEATS[beat]} battito ${if (group.several) "c’erano" else "c’era"} ${group.inSentence}.", "On the ${BEATS[beat]} beat there ${if (group.several) "were" else "was"} ${group.inSentence}.",
     )
-    if (repeats(taps, answer)) return Feedback(true, RIGHT, where)
+    if (repeats(taps, answer, others)) return Feedback(true, RIGHT, where)
     val text = if (taps.size != expected.size) tr("Hai battuto ${taps.size} note, erano ${expected.size}. $where", "You tapped ${taps.size} notes, there were ${expected.size}. $where")
     else tr("Il numero di note è giusto, ma non la loro distanza. ${group.clue}", "The number of notes is right, but not the spacing. ${group.clue}")
     // I tocchi si allungano o si accorciano fino a finire insieme al ritmo giusto: così si confrontano le distanze.
@@ -548,7 +563,7 @@ private fun TapGroupsQuestion.checkTapGroups(taps: List<Long>): Feedback {
     val starts = taps.map { (it - taps.first()) / total * expected.last().at }
     val mine = starts.mapIndexed { i, at -> Held(at, (starts.getOrNull(i + 1) ?: (at + expected.last().beats)) - at) }
     return Feedback(
-        false, tr("Non ancora", "Not yet"), text, tapsScore(taps), bar.play(answer), tr("I tuoi tocchi", "Your taps"), tr("Con il clic", "With the click"),
+        false, tr("Non ancora", "Not yet"), text, tapsScore(taps), play(answer), tr("I tuoi tocchi", "Your taps"), tr("Con il clic", "With the click"),
         mineStrip = Strip(answer.beats, mine), rightStrip = Strip(answer.beats, expected),
     )
 }

@@ -14,8 +14,11 @@ import app.recha.music.Harmony
 import app.recha.music.HeldBar
 import app.recha.music.Interval
 import app.recha.music.MIXED_RHYTHMS
+import app.recha.music.Meter
+import app.recha.music.MeterBar
 import app.recha.music.Mode
 import app.recha.music.Rhythm
+import app.recha.music.SixEighthsTune
 import app.recha.music.SplitBar
 import app.recha.music.Tune
 import app.recha.music.Voice
@@ -51,6 +54,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private var lastRhythm: Rhythm? = null
     private val lengthBags = mutableMapOf<Int, Bag<Int>>()
     private val groupBags = mutableMapOf<List<Cell>, Bag<Cell>>()
+    private val meters = Bag(random) { Meter.entries }
     private var lastCells: List<Cell>? = null
     private var lastStart: Int? = null
     private val blues = BluesFactory(random)
@@ -90,6 +94,11 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.LENGTH -> length(level, forced as? Int)
             Exercise.RESTS -> rests(level, sequence?.filterIsInstance<Cell>())
             Exercise.SPLIT, Exercise.GROUPS -> group(exercise, level, forced as? Cell)
+            Exercise.COMPOUND -> (if (option() == Option.THREE_FOUR) Meter.THREE_FOUR else Meter.SIX_EIGHT).let { meter ->
+                CompoundQuestion(SixEighthsTune.random(random, meter, nextTonic(2), chorded = level == 1, varied = level == 3), meter)
+            }
+            Exercise.BUILD_METERS -> meter(level, sequence?.filterIsInstance<Cell>()).let { (bar, cells) -> BuildMetersQuestion(bar, cells) }
+            Exercise.TAP_METERS -> meter(level, sequence?.filterIsInstance<Cell>(), Meter::tapped).let { (bar, cells) -> TapMetersQuestion(bar, cells) }
             Exercise.OFFBEAT -> offbeat(level, option())
             Exercise.SYNCOPATIONS -> syncopation(level, sequence?.filterIsInstance<Cell>())
             Exercise.BUILD_SYNCOPATION -> BuildSyncopationQuestion(
@@ -352,6 +361,16 @@ class QuestionFactory(private val random: Random = Random.Default) {
     /** Mai la battuta appena sentita, tranne quando si ripropone un errore. */
     private fun nextCells(bars: List<List<Cell>>, answer: List<Cell>?) =
         (answer?.takeIf { it in bars } ?: bars.filter { it != lastCells }.random(random)).also { lastCells = it }
+
+    /** Prima un tempo, poi l'altro, poi uno dei due dentro una melodia. */
+    private fun meter(level: Int, answer: List<Cell>?, rhythms: (Meter) -> List<List<Cell>> = Meter::rhythms): Pair<MeterBar, List<Cell>> {
+        val meter = when (level) {
+            1 -> Meter.THREE_FOUR
+            2 -> Meter.SIX_EIGHT
+            else -> Meter.entries.firstOrNull { answer != null && answer in it.rhythms } ?: meters.next()
+        }
+        return MeterBar.random(random, meter, nextTonic(2), melodic = level == 3) to nextCells(rhythms(meter), answer)
+    }
 
     /** Nella melodia ci sono anche crome, che cadono già in levare: bisogna seguire l'ultima nota. */
     private fun offbeat(level: Int, answer: Option): OffbeatQuestion {

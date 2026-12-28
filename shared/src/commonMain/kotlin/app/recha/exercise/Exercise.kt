@@ -11,9 +11,12 @@ import app.recha.music.Held
 import app.recha.music.HeldBar
 import app.recha.music.Instrument
 import app.recha.music.Interval
+import app.recha.music.Meter
+import app.recha.music.MeterBar
 import app.recha.music.Mode
 import app.recha.music.Rhythm
 import app.recha.music.Score
+import app.recha.music.SixEighthsTune
 import app.recha.music.SoundEvent
 import app.recha.music.SplitBar
 import app.recha.music.Tune
@@ -43,7 +46,7 @@ import kotlin.math.abs
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
- * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi.
+ * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -314,6 +317,18 @@ enum class Exercise(
         16, "Componi la sincope" en "Build the syncopation",
         listOf("Con il clic" en "With the click", "Senza clic" en "Without the click", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
     ),
+    COMPOUND(
+        17, "3/4 o 6/8?" en "3/4 or 6/8?",
+        listOf("Con basso e accordi" en "With bass and chords", "Solo il basso" en "Just the bass", "Con ritmi vari" en "With varied rhythms"), track = Track.RHYTHM,
+    ),
+    BUILD_METERS(
+        17, "Componi in 3/4 e in 6/8" en "Build in 3/4 and 6/8",
+        listOf("In 3/4" en "In 3/4", "In 6/8" en "In 6/8", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
+    ),
+    TAP_METERS(
+        17, "Batti in 3/4 e in 6/8" en "Tap in 3/4 and 6/8",
+        listOf("In 3/4" en "In 3/4", "In 6/8" en "In 6/8", "Dentro una melodia" en "Inside a melody"), track = Track.RHYTHM,
+    ),
     ;
 
     val title get() = words.text
@@ -398,10 +413,13 @@ enum class Exercise(
             OFFBEAT -> SYNCOPATIONS
             SYNCOPATIONS -> BUILD_SYNCOPATION
             BUILD_SYNCOPATION -> SYNCOPATIONS
+            COMPOUND -> BUILD_METERS
+            BUILD_METERS -> COMPOUND
+            TAP_METERS -> BUILD_METERS
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
-    val tapping get() = this == TAP || this == TAP_RHYTHM || this == TAP_GROUPS
+    val tapping get() = this == TAP || this == TAP_RHYTHM || this == TAP_GROUPS || this == TAP_METERS
 
     /** Dopo il percorso può farsi più lungo o più fine dell'ultimo gradino richiesto. */
     val goesBeyond
@@ -412,7 +430,7 @@ enum class Exercise(
     val modal get() = stage in 12..13
 
     /** A ogni gradino arrivano intervalli, modi o figure nuove: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -463,6 +481,7 @@ enum class Option(private val words: Words) {
     BLUE("C’è" en "It’s there"), NOT_BLUE("Non c’è" en "Not there"),
     HALF_STEP("Mezzo tono" en "Half step"), WHOLE_STEP("Un tono" en "Whole step"),
     THREE("In 3" en "In 3"), FOUR("In 4" en "In 4"),
+    THREE_FOUR("3/4" en "3/4"), SIX_EIGHT("6/8" en "6/8"),
     ON_CLICK("Sul battito" en "On the beat"), OFF_CLICK("In levare" en "Off the beat"),
     ;
 
@@ -492,6 +511,7 @@ enum class Option(private val words: Words) {
             Exercise.PENTATONIC, Exercise.BLUES_SCALES -> listOf(MINOR, MAJOR)
             Exercise.BENDING -> listOf(HALF_STEP, WHOLE_STEP)
             Exercise.METER -> listOf(THREE, FOUR)
+            Exercise.COMPOUND -> listOf(THREE_FOUR, SIX_EIGHT)
             Exercise.OFFBEAT -> listOf(ON_CLICK, OFF_CLICK)
             else -> null
         }
@@ -760,6 +780,23 @@ data class BuildSyncopationQuestion(val bar: SplitBar, override val answer: List
     override fun tile(tile: Any) = bar.single(tile as Cell)
 }
 
+/** Un ritmo in 3/4 o in 6/8. */
+data class BuildMetersQuestion(val bar: MeterBar, override val answer: List<Cell>) : CellsQuestion {
+    override val exercise get() = Exercise.BUILD_METERS
+    override val tiles get() = bar.meter.tiles
+    override val sound get() = bar.question(answer)
+    override fun play(cells: List<Cell>) = bar.play(cells)
+    override fun tile(tile: Any) = bar.single(tile as Cell)
+}
+
+/** 3/4 o 6/8, con le crome sempre alla stessa velocità: cambia solo come le raggruppa il basso. */
+data class CompoundQuestion(val tune: SixEighthsTune, val meter: Meter) : OptionQuestion {
+    override val exercise get() = Exercise.COMPOUND
+    override val answer get() = if (meter == Meter.THREE_FOUR) Option.THREE_FOUR else Option.SIX_EIGHT
+    override val sound get() = tune.play(meter)
+    override val aidedSound get() = tune.play(meter, strongBass = true).with(tune.strokes(meter))
+}
+
 /** Note brevi insieme al clic, oppure a metà tra un clic e l'altro. Con [before] si chiede solo dell'ultima, dopo tre battiti di altre figure. */
 data class OffbeatQuestion(val bar: SplitBar, val before: List<Cell>, override val answer: Option) : OptionQuestion {
     override val exercise get() = Exercise.OFFBEAT
@@ -801,6 +838,13 @@ data class GroupQuestion(override val exercise: Exercise, val bar: SplitBar, val
 /** Una battuta con semicrome o terzine da ripetere toccando lo schermo. */
 data class TapGroupsQuestion(val bar: SplitBar, override val answer: List<Cell>) : RepeatQuestion {
     override val exercise get() = Exercise.TAP_GROUPS
+    override val beat get() = bar.beat
+    override val sound get() = bar.question(answer)
+}
+
+/** Un ritmo in 3/4 o in 6/8 da ripetere toccando lo schermo. */
+data class TapMetersQuestion(val bar: MeterBar, override val answer: List<Cell>) : RepeatQuestion {
+    override val exercise get() = Exercise.TAP_METERS
     override val beat get() = bar.beat
     override val sound get() = bar.question(answer)
 }
