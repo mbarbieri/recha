@@ -4,6 +4,32 @@ globalThis.ponte = (() => {
     // Il sito personale sta sullo stesso dominio: le chiavi dell'app si distinguono dal prefisso.
     const PREFIX = "recha.";
 
+    // Chi arriva da matteo.barbieri.xyz porta con sé i progressi nell'indirizzo, dopo il «#»: quella parte non viene mai inviata in rete.
+    // La pagina che li manda è in vecchio-indirizzo/. Gli stessi progressi non si propongono due volte.
+    const ARRIVAL = "#progressi=";
+    const SETTLED = "recha-passaggio";
+    const arrival = receive();
+
+    function receive() {
+        if (!location.hash.startsWith(ARRIVAL)) return null;
+        const code = location.hash.slice(ARRIVAL.length);
+        history.replaceState(null, "", location.pathname + location.search);
+        let text;
+        try { text = decodeURIComponent(code); } catch { return null; }
+        const print = String([...text].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) | 0, text.length));
+        if (localStorage.getItem(SETTLED) === print) return null;
+        // Le scelte del dispositivo, che nel file dei progressi non ci sono, valgono solo se qui non se ne sono già fatte.
+        const choice = (key, valid) => {
+            const value = text.match(new RegExp(`^${key}=(.*)$`, "m"))?.[1];
+            if (!valid.includes(value) || localStorage.getItem(PREFIX + key) !== null) return false;
+            localStorage.setItem(PREFIX + key, value);
+            return true;
+        };
+        choice("lingua", ["PHONE", "ITALIAN", "ENGLISH"]);
+        if (choice("statistiche", ["false"])) localStorage.setItem("umami.disabled", "1");
+        return { text, print };
+    }
+
     let context = null;
     let current = null;
     let microphone = null;
@@ -178,6 +204,9 @@ globalThis.ponte = (() => {
 
         saveFile,
         openFile,
+
+        arrived: () => arrival?.text ?? null,
+        settled: () => { if (arrival) localStorage.setItem(SETTLED, arrival.print); },
 
         keys: () => Object.keys(localStorage).filter((key) => key.startsWith(PREFIX)).map((key) => key.slice(PREFIX.length)).join("\n"),
         read: (key) => localStorage.getItem(PREFIX + key),

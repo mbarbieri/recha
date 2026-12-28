@@ -51,8 +51,8 @@ fun ImportDialogs(model: AppViewModel) {
         ConfirmDialog(
             tr("Sostituire i progressi?", "Replace your progress?"),
             tr(
-                "Nel file: ${describe(backup.summary)}.\n\nQui, ora: ${describe(model.summary())}. Quelli di ora vengono cancellati e non si può annullare.",
-                "In the file: ${describe(backup.summary)}.\n\nHere, now: ${describe(model.summary())}. What’s here now will be deleted, and this can’t be undone.",
+                (if (model.moving) "Al vecchio indirizzo" else "Nel file") + ": ${describe(backup.summary)}.\n\nQui, ora: ${describe(model.summary())}. Quelli di ora vengono cancellati e non si può annullare.",
+                (if (model.moving) "At the old address" else "In the file") + ": ${describe(backup.summary)}.\n\nHere, now: ${describe(model.summary())}. What’s here now will be deleted, and this can’t be undone.",
             ),
             tr("Sostituisci", "Replace"), Palette.blue, model::closeImport,
         ) { model.import(backup) }
@@ -60,10 +60,18 @@ fun ImportDialogs(model: AppViewModel) {
     if (model.refused) {
         ModalDialog(
             onDismiss = model::closeImport,
-            title = { Text(tr("Il file non si può importare", "This file can’t be imported"), style = display(24.sp)) },
+            title = {
+                Text(
+                    if (model.moving) tr("I progressi non sono arrivati", "Your progress didn’t arrive") else tr("Il file non si può importare", "This file can’t be imported"),
+                    style = display(24.sp),
+                )
+            },
             text = {
                 Text(
-                    tr(
+                    if (model.moving) tr(
+                        "Quelli del vecchio indirizzo sono ancora lì, intatti, ma qui non si leggono. Qui non è cambiato niente.",
+                        "Your progress is still safe at the old address, but it can’t be read here. Nothing has changed here.",
+                    ) else tr(
                         "Non è un file di progressi di Recha, è incompleto oppure viene da una versione più recente dell’app. Qui non è cambiato niente.",
                         "It isn’t a Recha progress file, it’s incomplete, or it comes from a newer version of the app. Nothing has changed here.",
                     ),

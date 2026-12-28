@@ -375,6 +375,18 @@ class AppViewModel(
         if (screen is HomeScreen) openSettings()
     }
 
+    /** I progressi vengono dal vecchio indirizzo e non da un file. */
+    var moving by mutableStateOf(false)
+        private set
+    private var settled = {}
+
+    /** Come [onFileRead], per i progressi portati dal vecchio indirizzo. [done] quando sono stati presi o rifiutati. */
+    fun onArrived(text: String, done: () -> Unit) {
+        moving = true
+        settled = done
+        onFileRead(text)
+    }
+
     /** Se non c'è niente da sostituire si importa subito. */
     fun onFileRead(text: String?) {
         val backup = text?.let(Backup::parse)
@@ -385,13 +397,16 @@ class AppViewModel(
     fun closeImport() {
         found = null
         refused = false
+        moving = false
+        settled()
+        settled = {}
     }
 
     /** I progressi importati si vedono subito nella loro pagina. */
     fun import(backup: Backup) {
-        closeImport()
         progress.restore(backup)
         progress.startRating()
+        closeImport()
         show(Tab.PROGRESS)
     }
 

@@ -1,6 +1,6 @@
 # Recha
 
-**[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
+**[Try a question and download the app](https://recha.stratodev.org/en/)** ([in italiano](https://recha.stratodev.org/)) · **[Open the web version](https://recha.stratodev.org/app/)**
 
 An app for training your relative ear, for Android and for the web (iPhone included). Version 0.29 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 

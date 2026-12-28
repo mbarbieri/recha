@@ -140,6 +140,32 @@ class ProgressFilesTest {
         assertEquals(before, progress.summary())
     }
 
+    @Test fun arrivareDalVecchioIndirizzo() {
+        practise()
+        val before = progress.summary()
+        val text = progress.backup().text
+        progress.reset()
+        var settled = 0
+        start()
+        // Senza progressi si prendono subito.
+        compose.runOnUiThread { model.onArrived(text) { settled++ } }
+        compose.waitForIdle()
+        assertEquals(before, progress.summary())
+        assertEquals(1, settled)
+        // Se qui ce ne sono già si chiede, e si può rifiutare.
+        compose.runOnUiThread { model.onArrived("Recha 1\ngiorni=2027-01-01\nfine\n") { settled++ } }
+        waitFor("Al vecchio indirizzo: 1 giorno")
+        assertEquals(1, settled)
+        tap("Annulla")
+        assertEquals(before, progress.summary())
+        assertEquals(2, settled)
+        compose.runOnUiThread { model.onArrived("Recha 1\ngiorni=ieri\nfine\n") { settled++ } }
+        waitFor("I progressi non sono arrivati")
+        tap("Chiudi")
+        assertEquals(before, progress.summary())
+        assertEquals(3, settled)
+    }
+
     @Test fun importareChiedeConferma() {
         practise()
         chosen!!.writeText("Recha 1\ngiorni=2027-01-01,2027-01-02\nincontrato_SAME=true\nfine\n")
