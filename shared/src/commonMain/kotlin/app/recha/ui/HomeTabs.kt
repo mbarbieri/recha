@@ -156,6 +156,9 @@ private val Exercise.icon
         Exercise.LOOP -> Icons.loop
         Exercise.LOOP_START -> Icons.target
         Exercise.WRITE_LOOP -> Icons.write
+        Exercise.THIRD_CHORD -> Icons.chord
+        Exercise.FLAT_SEVEN_CHORD -> Icons.home
+        Exercise.MISSING_CHORD -> Icons.gap
     }
 
 @Composable
@@ -262,7 +265,7 @@ private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
     ExtraPath(screen, guitar.on, guitar.available, 6, GUITAR_STAGES, onChoose)
 }
 
-private val LOOP_STAGES get() = listOf(18 to tr("I giri più comuni", "The most common loops"))
+private val LOOP_STAGES get() = listOf(18 to tr("I giri più comuni", "The most common loops"), 19 to tr("Gli accordi iii e ♭VII", "The iii and ♭VII chords"))
 
 /** Il percorso facoltativo dei giri di accordi delle canzoni, con le stesse regole. */
 @Composable

@@ -52,6 +52,7 @@ class AdvancedQuestionTest {
             Harmony.TONIC to setOf(0, 4, 7), Harmony.SUPERTONIC to setOf(2, 5, 9), Harmony.SUBDOMINANT to setOf(5, 9, 0),
             Harmony.DOMINANT to setOf(7, 11, 2), Harmony.SUBMEDIANT to setOf(9, 0, 4), Harmony.MINOR_TONIC to setOf(0, 3, 7),
             Harmony.MINOR_SUBDOMINANT to setOf(5, 8, 0), Harmony.MINOR_SUBMEDIANT to setOf(8, 0, 3), Harmony.MINOR_SUBTONIC to setOf(10, 2, 5),
+            Harmony.MEDIANT to setOf(4, 7, 11), Harmony.SUBTONIC to setOf(10, 2, 5), Harmony.MINOR_MEDIANT to setOf(3, 7, 10),
         )
         assertEquals(Harmony.entries.toSet(), expected.keys)
         for (harmony in Harmony.entries) for (tonic in QuestionFactory.CHORD_TONICS) {

@@ -42,7 +42,9 @@ import app.recha.exercise.LengthQuestion
 import app.recha.exercise.LickQuestion
 import app.recha.exercise.LoopQuestion
 import app.recha.exercise.LoopStartQuestion
+import app.recha.exercise.MissingChordQuestion
 import app.recha.exercise.MissingQuestion
+import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
 import app.recha.exercise.OptionQuestion
@@ -63,8 +65,8 @@ import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
 import app.recha.exercise.Track
 import app.recha.exercise.TranscribeQuestion
-import app.recha.exercise.WriteLoopQuestion
 import app.recha.exercise.TwelveBarQuestion
+import app.recha.exercise.WriteLoopQuestion
 import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Ask
@@ -175,6 +177,8 @@ class AppTest {
         is LoopQuestion -> question.choices.first { it != question.answer }
         is LoopStartQuestion -> question.choices.first { it != question.answer }
         is WriteLoopQuestion -> question.answer.dropLast(1) + Harmony.MAJOR_KEY.first { it != question.answer.last() }
+        is NewChordQuestion -> question.choices.first { it != question.answer }
+        is MissingChordQuestion -> question.choices.first { it != question.answer }
         is BluesChordQuestion -> question.choices.first { it != question.answer }
         is TwelveBarQuestion -> question.answer % (if (question.rows) 3 else 12) + 1
         is FindNoteQuestion -> (question.marked ?: question.board.positions(BluesNote.entries)).first { question.board.note(it) != question.answer }
@@ -431,6 +435,9 @@ class AppTest {
         compose.onNodeWithText("Tappa 1: i giri più comuni").performScrollTo()
         compose.onNodeWithText("Scrivi il giro").performScrollTo()
         shot("giri_percorso")
+        compose.onNodeWithText("Tappa 2: gli accordi iii e ♭VII").performScrollTo()
+        compose.onNodeWithText("V o ♭VII?").performScrollTo()
+        shot("giri_percorso_2")
         compose.onNodeWithContentDescription("Impostazioni").performClick()
         compose.onNodeWithText("Giri di accordi nelle lezioni").performScrollTo().assertIsNotEnabled()
         for (exercise in Exercise.loops) for (level in 1..3) {

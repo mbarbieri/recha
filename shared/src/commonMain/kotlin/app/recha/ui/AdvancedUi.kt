@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -102,15 +101,12 @@ internal fun ChromaticContent(asking: Asking, question: ChromaticQuestion, playi
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (question.choices.size > 3) 8.dp else 12.dp)) {
         question.choices.forEach { chromatic ->
             val corner = RoundedCornerShape(22.dp)
-            val halves = Brush.horizontalGradient(
-                0f to chromatic.lower.color, 0.5f to chromatic.lower.color, 0.5f to chromatic.upper.color, 1f to chromatic.upper.color,
-            )
             Box(
                 Modifier
                     .weight(1f)
                     .height(92.dp)
                     .clip(corner)
-                    .background(halves)
+                    .background(chromatic.halves)
                     .border(4.dp, optionBorder(chromatic, asking, Color.Transparent), corner)
                     .selectable(chromatic == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(chromatic) },
                 contentAlignment = Alignment.Center,

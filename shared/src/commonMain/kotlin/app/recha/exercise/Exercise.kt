@@ -47,7 +47,7 @@ import kotlin.math.abs
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
  * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
- * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni.
+ * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -342,6 +342,18 @@ enum class Exercise(
         18, "Scrivi il giro" en "Write the loop",
         listOf("Un accordo per battuta" en "One chord per bar", "Due accordi in una battuta" en "Two chords in one bar", "Otto battute" en "Eight bars"), track = Track.LOOPS,
     ),
+    THIRD_CHORD(
+        19, "I, iii o vi?" en "I, iii or vi?",
+        listOf("I o iii" en "I or iii", "I, iii o vi" en "I, iii or vi", "Anche il I con il 3 al basso" en "Also the I with the 3 in the bass"), track = Track.LOOPS,
+    ),
+    FLAT_SEVEN_CHORD(
+        19, "V o ♭VII?" en "V or ♭VII?",
+        listOf("V o ♭VII" en "V or ♭VII", "IV, V o ♭VII" en "IV, V or ♭VII", "Dentro un giro" en "Inside a loop"), track = Track.LOOPS,
+    ),
+    MISSING_CHORD(
+        19, "Quale accordo manca?" en "Which chord is missing?",
+        listOf("Con il iii" en "With the iii", "Con il ♭VII" en "With the ♭VII", "In minore, con il III" en "In minor, with the III"), track = Track.LOOPS,
+    ),
     ;
 
     val title get() = words.text
@@ -432,6 +444,9 @@ enum class Exercise(
             LOOP -> LOOP_START
             LOOP_START -> LOOP
             WRITE_LOOP -> LOOP
+            THIRD_CHORD -> MISSING_CHORD
+            FLAT_SEVEN_CHORD -> MISSING_CHORD
+            MISSING_CHORD -> FLAT_SEVEN_CHORD
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -445,8 +460,8 @@ enum class Exercise(
     /** Un esercizio sui modi, sopra la nota di fondo. */
     val modal get() = stage in 12..13
 
-    /** A ogni gradino arrivano intervalli, modi o figure nuove: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS
+    /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage == 19
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */

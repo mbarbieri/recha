@@ -22,7 +22,7 @@ private const val LOOP_SECONDS = 1.35
 /** Una battuta dei giri da scrivere. */
 private const val BAR_SECONDS = 1.6
 
-private fun Loop.play(tonic: Int, strummed: Boolean, strongBass: Boolean = false): Score {
+internal fun Loop.play(tonic: Int, strummed: Boolean, strongBass: Boolean = false): Score {
     val voicings = map(Voicing::close)
     if (!strummed) return chords(voicings, tonic, LOOP_SECONDS, strongBass)
     return voicings.mapIndexed { i, chord -> chord.strummed(tonic, LOOP_SECONDS, i, strongBass) }.reduce { a, b -> a.then(b, 0.0) }
@@ -124,11 +124,11 @@ private val NTH get() = listOf(tr("primo", "first"), tr("secondo", "second"), tr
 /** «Il terzo accordo», «L’ottavo accordo» */
 private fun nthChord(i: Int) = tr(if (i == 7) "L’ottavo accordo" else "Il ${NTH[i]} accordo", "The ${NTH[i]} chord")
 
-private val MINE get() = tr("Il tuo", "Yours")
-private val THE_RIGHT_ONE get() = tr("Giusto", "Right")
+internal val MINE get() = tr("Il tuo", "Yours")
+internal val THE_RIGHT_ONE get() = tr("Giusto", "Right")
 
 /** Il nome del giro, se ne ha uno. */
-private fun Loop.named() = listOfNotNull(tr("Il giro è $label.", "The loop is $label."), Loops.NAMES[this]?.text).joinToString(" ")
+internal fun Loop.named() = listOfNotNull(tr("Il giro è $label.", "The loop is $label."), Loops.NAMES[this]?.text).joinToString(" ")
 
 internal fun LoopQuestion.checkLoop(given: Loop): Feedback {
     if (given == answer) return Feedback(true, RIGHT, answer.named(), song = Loops.SONGS[answer])

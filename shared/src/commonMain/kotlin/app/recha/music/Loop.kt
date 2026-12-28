@@ -16,7 +16,11 @@ fun Loop.from(start: Int): Loop = drop(start) + take(start)
 data class LoopSong(val title: String, val artist: String)
 
 object Loops {
-    fun of(text: String): Loop = text.split(" ").map { label -> Harmony.MAJOR_KEY.first { it.label == label } }
+    private val MAJOR = Harmony.MAJOR_KEY + Harmony.MEDIANT + Harmony.SUBTONIC
+    private val MINOR = Harmony.MINOR_KEY + Harmony.MINOR_MEDIANT
+
+    fun of(text: String, mode: Mode = Mode.MAJOR): Loop =
+        text.split(" ").map { label -> (if (mode == Mode.MAJOR) MAJOR else MINOR).first { it.label == label } }
     private fun all(vararg loops: String) = loops.map(::of)
 
     /** I giri più comuni con gli accordi del livello 7. */
@@ -45,11 +49,42 @@ object Loops {
         of("V vi IV I") to LoopSong("Wannabe", "Spice Girls"),
         of("I vi IV V") to LoopSong("Stand by Me", "Ben E. King"),
         of("I vi ii V") to LoopSong("Il cielo in una stanza", "Gino Paoli"),
+        of("I iii IV I") to LoopSong("Puff, the Magic Dragon", "Peter, Paul and Mary"),
+        of("I ♭VII IV I") to LoopSong("Hey Jude", "The Beatles"),
+        of("i VII VI V", Mode.MINOR) to LoopSong("Hit the Road Jack", "Ray Charles"),
     )
 
     /** I giri che hanno un nome. */
     val NAMES: Map<Loop, Words> = (("È il famoso «giro di do»." en "It’s the famous “’50s progression”.")).let { name ->
         mapOf(of("I vi IV V") to name, of("I vi ii V") to name)
+    }
+}
+
+/** I giri a cui manca un accordo, [with] e [without] l'accordo nuovo [chord]. */
+class CompleteLoops private constructor(val chord: Harmony, val mode: Mode, with: List<String>, without: List<String>) {
+    val with = with.map { Loops.of(it, mode) }
+    val without = without.map { Loops.of(it, mode) }
+
+    companion object {
+        private val KNOWN = listOf(
+            "I V vi IV", "I vi IV V", "I vi ii V", "I IV vi V", "I ii IV V", "I V ii IV", "I V IV V", "vi IV I V", "I IV ii V", "I ii vi IV",
+        )
+        val THIRD = CompleteLoops(
+            Harmony.MEDIANT, Mode.MAJOR,
+            listOf("I iii IV I", "I iii IV V", "I iii vi IV", "I iii vi V", "I iii ii V", "I V iii IV", "I vi iii IV", "I IV iii vi", "vi iii IV V", "I V vi iii"), KNOWN,
+        )
+        val FLAT_SEVEN = CompleteLoops(
+            Harmony.SUBTONIC, Mode.MAJOR,
+            listOf("I ♭VII IV I", "I V ♭VII IV", "I ♭VII IV V", "I IV ♭VII IV", "I IV ♭VII I", "I vi ♭VII IV", "I ♭VII vi IV", "I V IV ♭VII", "I ♭VII I V", "vi ♭VII I V"), KNOWN,
+        )
+        val MINOR_THIRD = CompleteLoops(
+            Harmony.MINOR_MEDIANT, Mode.MINOR,
+            listOf("i VI III VII", "i III VII iv", "i VII III VI", "i III VI V", "i III iv V", "i iv III VII", "i VI VII III", "i III VI VII", "i V III VI"),
+            listOf("i VII VI V", "i VI VII i", "i iv V i", "i VI iv V", "i iv VII i", "i VII iv V", "i V VI iv", "i iv VI V", "i iv VI VII"),
+        )
+
+        fun of(level: Int) = when (level) { 1 -> THIRD; 2 -> FLAT_SEVEN; else -> MINOR_THIRD }
+        fun newChord(level: Int) = of(level).chord
     }
 }
 

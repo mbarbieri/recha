@@ -105,8 +105,10 @@ import app.recha.exercise.LoopStartQuestion
 import app.recha.exercise.MelodyQuestion
 import app.recha.exercise.MemoryQuestion
 import app.recha.exercise.MeterQuestion
+import app.recha.exercise.MissingChordQuestion
 import app.recha.exercise.MissingQuestion
 import app.recha.exercise.ModeQuestion
+import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
 import app.recha.exercise.OffbeatQuestion
@@ -226,6 +228,8 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is LoopQuestion -> LoopContent(content, question, playing, model)
                         is LoopStartQuestion -> LoopStartContent(content, question, playing, model)
                         is WriteLoopQuestion -> WriteLoopContent(content, question, playing, model)
+                        is NewChordQuestion -> NewChordContent(content, question, playing, model)
+                        is MissingChordQuestion -> MissingChordContent(content, question, playing, model)
                         is ChromaticQuestion -> ChromaticContent(content, question, playing, model)
                         is NewKeyQuestion -> NewKeyContent(content, question, playing, model)
                         is ChangedBarQuestion -> ChangedBarContent(content, question, playing, model)
@@ -352,6 +356,10 @@ private val Examples.explanation
         Exercise.LOOP -> tr("Un giro è una fila di accordi che si ripete, spesso per tutta la canzone. Questi li hai già sentiti molte volte.", "A loop is a series of chords that repeats, often for a whole song. You’ve heard these many times.")
         Exercise.LOOP_START -> tr("Lo stesso giro può partire da accordi diversi: l’ordine resta uguale, ma cambia l’effetto. Senti quando arriva il I, l’accordo di riposo.", "The same loop can start from different chords: the order stays the same, but the effect changes. Listen for when the I, the chord of rest, arrives.")
         Exercise.WRITE_LOOP -> tr("Ora scrivi tu il giro, un accordo alla volta. Il basso dice quasi sempre qual è.", "Now you write the loop, one chord at a time. The bass almost always tells you which one it is.")
+        Exercise.THIRD_CHORD -> if (items.size > 3) tr("Il I può avere il 3 al basso, come il iii. Li distingue una nota sola: l’1 nel I, il 7 nel iii.", "The I can have the 3 in the bass, like the iii. Only one note sets them apart: the 1 in the I, the 7 in the iii.")
+        else tr("Il I e il iii si somigliano: hanno in comune il 3 e il 5. Il I ha anche l’1, il iii ha il 7.", "The I and the iii sound alike: they share the 3 and the 5. The I also has the 1, the iii has the 7.")
+        Exercise.FLAT_SEVEN_CHORD -> tr("Il V e il ♭VII riportano tutti e due al I. Nel V il 7 sale all’1 di mezzo tono; nel ♭VII il ♭7 sale di un tono, più morbido.", "The V and the ♭VII both lead back to the I. In the V, the 7 rises to the 1 by a half step; in the ♭VII, the ♭7 rises by a whole step, more softly.")
+        Exercise.MISSING_CHORD -> tr("Nelle domande manca un accordo del giro: segui il basso per trovarlo.", "In the questions one chord of the loop is missing: follow the bass to find it.")
         Exercise.OUTSIDE -> tr("La musica vera a volte tocca note che non stanno nella scala. Dopo la nota senti tutta la scala: c’era o no?", "Real music sometimes touches notes that aren’t in the scale. After the note you’ll hear the whole scale: was it there or not?")
         Exercise.CHROMATIC -> tr("Tra due gradi a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta.", "Between two degrees there’s sometimes an extra note. ♭ means a half step lower than the number, ♯ a half step higher.")
         Exercise.KEY_CHANGE -> tr("A metà strada la musica può cambiare tonalità: la nota di casa, la tonica, diventa un’altra. Alla fine senti la tonica dell’inizio e poi quella d’arrivo.", "Halfway through, the music may find a new home. At the end you’ll hear the home it started from, then the one it reached.")
@@ -426,6 +434,7 @@ private fun ExamplesContent(examples: Examples, playing: Playing?, model: AppVie
             val lit = playing?.cue == i
             val cell = examples.cells.getOrNull(i)
             if (cell != null) return@forEachIndexed CellCard(cell, lit) { model.playExample(i) }
+            examples.chords.getOrNull(i)?.let { return@forEachIndexed ChordCard(it, name, lit) { model.playExample(i) } }
             SecondaryButton(
                 name, { model.playExample(i) }, Modifier.fillMaxWidth().heightIn(min = 64.dp), Icons.sound,
                 edge = if (lit) Palette.ink else Palette.line,
@@ -1510,28 +1519,28 @@ private fun ChordContent(asking: Asking, question: ChordQuestion, playing: Playi
     HarmonyChoices(question.choices, asking, model)
 }
 
-/** Gli accordi come risposte: un tocco basta. Quando sono cinque resta solo il numero romano. */
+/** Gli accordi come risposte: un tocco basta. Quando sono più di tre, o senza [bass], resta solo il numero romano. */
 @Composable
-internal fun HarmonyChoices(choices: List<Harmony>, asking: Asking, model: AppViewModel) {
+internal fun HarmonyChoices(choices: List<Harmony>, asking: Asking, model: AppViewModel, bass: Boolean = choices.size <= 3) {
     val many = choices.size > 3
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (many) 8.dp else 12.dp)) {
         choices.forEach { harmony ->
             val corner = RoundedCornerShape(22.dp)
-            val color = harmony.root.color
+            val edge = optionBorder(harmony, asking, Color.Transparent)
             Column(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 104.dp)
                     .clip(corner)
-                    .background(color)
-                    .border(4.dp, optionBorder(harmony, asking, color), corner)
+                    .background(harmony.fill)
+                    .border(4.dp, edge, corner)
                     .selectable(harmony == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(harmony) }
                     .padding(if (many) 2.dp else 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(harmony.label, style = display(if (many) 28.sp else 36.sp), maxLines = 1)
-                if (!many) Text(tr("basso ${names.short(harmony.root)}", "bass ${names.short(harmony.root)}"), style = body(14.sp, weight = FontWeight.SemiBold), maxLines = 1)
+                if (bass) Text(tr("basso ${harmony.rootLabel}", "bass ${harmony.rootLabel}"), style = body(14.sp, weight = FontWeight.SemiBold), maxLines = 1)
             }
         }
     }
