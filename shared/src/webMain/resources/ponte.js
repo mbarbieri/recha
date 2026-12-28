@@ -154,6 +154,34 @@ globalThis.ponte = (() => {
         afterClick(() => input.click());
     }
 
+    // Umami legge da sé questa chiave a ogni invio: vale anche per le pagine del sito, che sono sullo stesso dominio.
+    const STATISTICS_OFF = "umami.disabled";
+    // Le prove e le copie dell'app altrove non si contano.
+    const counted = ["recha.stratodev.org", "matteo.barbieri.xyz"].includes(location.hostname);
+    let statistics = false;
+    let started = false;
+    // Gli eventi che aspettano lo script. Null se non si può caricare: senza rete o con un blocco non si conta niente.
+    let waiting = [];
+
+    function loadStatistics() {
+        if (started || !statistics || !counted) return;
+        started = true;
+        const script = document.createElement("script");
+        script.src = "https://cloud.umami.is/script.js";
+        script.dataset.websiteId = "2a7e3ef3-5537-4365-923f-dcd58716f8ae";
+        // Solo ciò che si invia da qui: nessun ascolto dei tocchi.
+        script.dataset.autoTrack = "false";
+        script.dataset.excludeSearch = "true";
+        script.onload = () => {
+            const events = waiting;
+            waiting = null;
+            globalThis.umami?.track();
+            for (const event of events) globalThis.umami?.track(...event);
+        };
+        script.onerror = () => { waiting = null; };
+        document.head.append(script);
+    }
+
     return {
         loadSample: (path, done) => { load(path).then(done, () => done(null)); },
         play(samples) {
@@ -213,6 +241,19 @@ globalThis.ponte = (() => {
         write: (key, value) => localStorage.setItem(PREFIX + key, value),
         remove: (key) => localStorage.removeItem(PREFIX + key),
 
+        setStatistics(on) {
+            statistics = on;
+            if (on) localStorage.removeItem(STATISTICS_OFF); else localStorage.setItem(STATISTICS_OFF, "1");
+            if (!on && waiting) waiting = [];
+            // All'avvio si aspetta che l'app sia pronta: prima viene lei.
+            if (!document.getElementById("attesa")) loadStatistics();
+        },
+        sendStatistic(name, kind, track, stage) {
+            if (!statistics || !counted) return;
+            const event = [name, { tipo: kind, ...(track && { percorso: track }), ...(stage && { livello: stage }) }];
+            if (waiting) waiting.push(event); else globalThis.umami?.track(...event);
+        },
+
         languages: () => navigator.languages.join(","),
         setLanguage: (code) => { document.documentElement.lang = code; },
         uptimeMillis: () => performance.now(),
@@ -229,6 +270,7 @@ globalThis.ponte = (() => {
             document.getElementById("attesa")?.remove();
             // Chiede al browser di non cancellare i progressi quando lo spazio scarseggia.
             navigator.storage?.persist?.().catch(() => {});
+            loadStatistics();
         },
     };
 })();

@@ -12,6 +12,7 @@ import app.recha.audio.WebPlayer
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Progress
 import app.recha.lesson.WebFiles
+import app.recha.lesson.WebStatistics
 import app.recha.lesson.WebStore
 import app.recha.resources.Res
 import app.recha.resources.figtree_400
@@ -29,7 +30,7 @@ import org.jetbrains.compose.resources.preloadFont
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
 fun main() {
-    val model = AppViewModel(Progress(WebStore()), microphone = WebMicrophone()) { scope -> WebPlayer(scope) }
+    val model = AppViewModel(Progress(WebStore()), microphone = WebMicrophone(), statistics = WebStatistics()) { scope -> WebPlayer(scope) }
     val files = WebFiles(model)
     Bridge.arrived()?.let { model.onArrived(it, Bridge::settled) }
     Bridge.onVisible(model::onVisible)
