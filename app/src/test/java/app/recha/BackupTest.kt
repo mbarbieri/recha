@@ -14,6 +14,7 @@ import app.recha.text.LanguageChoice
 import app.recha.text.plusDays
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -60,6 +61,7 @@ class BackupTest {
         leftHanded = true
         lastTrack = Track.RHYTHM
         languageChoice = LanguageChoice.ENGLISH
+        statistics = false
     }
 
     private fun Progress.all() = listOf(
@@ -71,7 +73,7 @@ class BackupTest {
         // Se qui manca una chiave, va aggiunta a Backup.
         val text = progress.backup().text
         val exported = text.lines().filter { '=' in it }.map { it.substringBefore('=') }.toSet()
-        assertEquals(android.keys() - Progress.LANGUAGE, exported)
+        assertEquals(android.keys() - Progress.DEVICE, exported)
 
         val other = Progress(web) { day }
         other.restore(Backup.parse(text)!!)
@@ -98,7 +100,8 @@ class BackupTest {
         assertEquals(listOf(Exercise.SAME), progress.skills().filter { it.introduced }.map { it.exercise })
         progress.reset()
         assertTrue(progress.isNew())
-        assertEquals(setOf(Progress.LANGUAGE), android.keys())
+        assertEquals(Progress.DEVICE, android.keys())
+        assertFalse(progress.statistics)
         assertEquals(LanguageChoice.ENGLISH, progress.languageChoice)
     }
 
