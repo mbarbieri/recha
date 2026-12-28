@@ -46,6 +46,7 @@ button { border: 0; color: var(--ink); font-family: var(--display); font-weight:
   background: var(--blue); box-shadow: 0 5px 0 var(--blue-dark); color: #fff; font: 600 20px/1.2 var(--display); text-align: center; text-decoration: none; }
 .button:hover { filter: brightness(1.07); }
 .button:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--blue-dark); }
+.buttons { display: flex; flex-wrap: wrap; gap: 16px; }
 
 /* Testata */
 .header { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; color: #fff; }
@@ -99,7 +100,7 @@ button { border: 0; color: var(--ink); font-family: var(--display); font-weight:
 .lesson .row { gap: 56px 72px; }
 .lesson .text { flex: 1 1 380px; min-width: 0; }
 .lesson .text p { max-width: 520px; margin-top: 18px; font-size: 19px; color: var(--muted); }
-.lesson .button { margin-top: 32px; }
+.lesson .buttons { margin-top: 32px; }
 .phones { flex: 1 1 340px; display: flex; align-items: flex-start; justify-content: center; gap: 20px; }
 .phone { width: min(46%, 250px); padding: 9px; border-radius: 38px; background: var(--ink); }
 .phone:last-child { margin-top: 56px; }
@@ -126,7 +127,7 @@ button { border: 0; color: var(--ink); font-family: var(--display); font-weight:
 .download { padding: clamp(48px, 6vw, 80px) 0; background: var(--one); }
 .download h2 { font-size: clamp(34px, 4.8vw, 58px); }
 .download .text { flex: 1 1 420px; }
-.download p { margin-top: 14px; font-size: 19px; }
+.download p { max-width: 560px; margin-top: 14px; font-size: 19px; }
 .download .button { background: var(--ink); box-shadow: 0 5px 0 #8a5800; }
 
 .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-top: 28px; padding-bottom: 36px; font-size: 15px; color: #c3cee4; }
