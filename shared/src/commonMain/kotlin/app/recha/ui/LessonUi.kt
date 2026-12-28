@@ -73,6 +73,7 @@ import app.recha.exercise.BendingQuestion
 import app.recha.exercise.BlueNoteQuestion
 import app.recha.exercise.BluesChordQuestion
 import app.recha.exercise.BluesScaleQuestion
+import app.recha.exercise.BuildMetersQuestion
 import app.recha.exercise.CellsQuestion
 import app.recha.exercise.ChangedBarQuestion
 import app.recha.exercise.ChangedQuestion
@@ -82,6 +83,7 @@ import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
 import app.recha.exercise.CompleteQuestion
 import app.recha.exercise.ComposeQuestion
+import app.recha.exercise.CompoundQuestion
 import app.recha.exercise.DirectionQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.Feedback
@@ -125,6 +127,7 @@ import app.recha.exercise.StepQuestion
 import app.recha.exercise.Strip
 import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
+import app.recha.exercise.TapMetersQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
@@ -139,7 +142,6 @@ import app.recha.lesson.Examples
 import app.recha.lesson.Guided
 import app.recha.lesson.GuidedBoard
 import app.recha.lesson.LessonScreen
-import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
 import app.recha.music.Cell
 import app.recha.music.Degree
@@ -147,6 +149,7 @@ import app.recha.music.DegreeNames
 import app.recha.music.Figure
 import app.recha.music.Harmony
 import app.recha.music.Interval
+import app.recha.music.Meter
 import app.recha.music.Mode
 import app.recha.music.beats
 import app.recha.text.Language
@@ -378,6 +381,13 @@ private val Examples.explanation
             Cell.SIXTEENTHS_EIGHTH -> tr("Le stesse note possono stare in un altro ordine: qui le più veloci vengono prima.", "The same notes can come in another order: here the fastest ones come first.")
             else -> tr("Un battito può mescolare note lunghe e corte. Senti dove stanno le più veloci.", "A beat can mix longer and shorter notes. Listen for where the fastest ones are.")
         }
+        Exercise.COMPOUND -> tr("Una battuta ha sei crome in tutti e due i tempi. In 3/4 vanno a due a due, in 6/8 a tre a tre: conta i colpi del basso.", "A bar has six eighth notes in both. In 3/4 they go two by two, in 6/8 three by three: count the bass strokes.")
+        Exercise.BUILD_METERS -> when {
+            cells.isNotEmpty() -> tr("In 6/8 ogni battuta ha due battiti, e ogni battito tre crome.", "In 6/8 each bar has two beats, and each beat three eighth notes.")
+            items.first().first == "In 3/4" -> tr("Ora il ritmo sta dentro una melodia, in un tempo o nell’altro.", "Now the rhythm sits inside a melody, in one meter or the other.")
+            else -> tr("In 3/4 la battuta ha tre battiti, e il primo clic è più forte.", "In 3/4 the bar has three beats, and the first click is louder.")
+        }
+        Exercise.TAP_METERS -> tr("Una battuta di clic, poi il ritmo da ripetere. In 6/8 senti anche le crome, più piano.", "One bar of clicks, then the rhythm to repeat. In 6/8 you’ll hear the eighth notes too, more softly.")
         Exercise.OFFBEAT -> tr("Una nota sul battito cade insieme al clic. Una nota in levare arriva a metà strada, tra un clic e l’altro.", "A note on the beat comes together with the click. A note off the beat comes halfway, between one click and the next.")
         Exercise.SYNCOPATIONS -> when (cells.lastOrNull()) {
             Cell.SYNCOPATION -> tr("Quando una nota parte in levare e continua sul battito, il ritmo sembra spostarsi in avanti.", "When a note starts off the beat and carries over the next one, the rhythm seems to shift forward.")
@@ -462,6 +472,7 @@ private val Exercise.wording
         Exercise.BLUES_SCALES -> Wording(tr("La scala blues è minore o maggiore?", "Is the blues scale minor or major?"), tr("Accordo e frase", "Chord and phrase"))
         Exercise.BENDING -> Wording(tr("Di quanto sale la nota tirata?", "How far up does the bent note go?"), tr("Ascolta il bending", "Hear the bend"))
         Exercise.METER -> Wording(tr("In quanto si conta questa musica?", "What do you count this music in?"), tr("Ascolta la musica", "Hear the music"))
+        Exercise.COMPOUND -> Wording(tr("La musica è in 3/4 o in 6/8?", "Is the music in 3/4 or 6/8?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.OFFBEAT -> Wording(tr("Le note sono sul battito o in levare?", "Are the notes on or off the beat?"), tr("Ascolta le note", "Hear the notes"))
         else -> Wording(title, tr("Ascolta", "Listen"))
     }
@@ -496,6 +507,8 @@ private val Option.icon
         Option.WHOLE_STEP -> Icons.bend
         Option.THREE -> Icons.three
         Option.FOUR -> Icons.four
+        Option.THREE_FOUR -> Icons.threeFour
+        Option.SIX_EIGHT -> Icons.sixEight
         Option.ON_CLICK -> Icons.onClick
         Option.OFF_CLICK -> Icons.offClick
     }
@@ -558,6 +571,13 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
         } else if (playing?.clip == Clip.MINE || playing?.clip == Clip.RIGHT) {
             val right = question.tune.count
             BeatRow(if (playing.clip == Clip.MINE) 7 - right else right, Modifier.padding(top = 18.dp), numbered = true) { it == playing.cue }
+        }
+        is CompoundQuestion -> if (!answered) {
+            AidText(tr("Il basso è più forte e la luce lo segue: due o tre colpi prima che si ricominci?", "The bass is louder and the light follows it: two or three strokes before it starts over?"))
+            Pulse(playing, 64.dp, Modifier.padding(top = 14.dp))
+        } else if (playing?.clip == Clip.MINE || playing?.clip == Clip.RIGHT) {
+            val shown = if (playing.clip == Clip.RIGHT) question.meter else Meter.entries.first { it != question.meter }
+            BeatRow(shown.beats, Modifier.padding(top = 18.dp), numbered = true) { it == playing.cue }
         }
         is OffbeatQuestion -> if (!answered) {
             AidText(tr("La luce si accende a ogni clic: la nota arriva insieme alla luce o dopo?", "The light comes on at every click: does the note come with the light or after it?"))
@@ -694,7 +714,10 @@ private fun TapRhythmContent(asking: Asking, question: RepeatQuestion, playing: 
     val taps = (asking.selection as? List<*>)?.size ?: 0
     val listening = playing != null && playing.cue != Bar.OVER
     val answered = asking.feedback != null
-    Title(tr("Ascolta il ritmo, poi ripetilo", "Listen to the rhythm, then repeat it"))
+    Title(
+        if (question is TapMetersQuestion) question.bar.meter.label.let { tr("Ascolta e ripeti il ritmo in $it", "Listen and repeat the rhythm in $it") }
+        else tr("Ascolta il ritmo, poi ripetilo", "Listen to the rhythm, then repeat it"),
+    )
     Listen(tr("Riascolta il ritmo", "Hear the rhythm again"), playing, model)
     if (asking.aidVisible || answered) {
         val beat = playing?.takeIf { it.clip != Clip.MINE }?.cue
@@ -702,6 +725,7 @@ private fun TapRhythmContent(asking: Asking, question: RepeatQuestion, playing: 
             when (question) {
                 is TapRhythmQuestion -> RhythmDrawing(question.answer, beat)
                 is TapGroupsQuestion -> CellRow(question.answer, beat)
+                is TapMetersQuestion -> CellRow(question.answer, beat, bar = question.bar.meter.beats)
             }
         }
     }
@@ -718,7 +742,11 @@ private fun TapRhythmContent(asking: Asking, question: RepeatQuestion, playing: 
             )
         }
     }
-    if (!answered) TapHint(tr("Quattro clic, poi il ritmo. Quando finisce, batti ogni nota che hai sentito.", "Four clicks, then the rhythm. When it ends, tap every note you heard."), model)
+    if (!answered) TapHint(
+        (if (question is TapMetersQuestion) tr("Una battuta di clic, poi il ritmo.", "One bar of clicks, then the rhythm.") else tr("Quattro clic, poi il ritmo.", "Four clicks, then the rhythm.")) +
+            tr(" Quando finisce, batti ogni nota che hai sentito.", " When it ends, tap every note you heard."),
+        model,
+    )
 }
 
 @Composable
@@ -859,11 +887,17 @@ private fun LengthContent(asking: Asking, question: LengthQuestion, playing: Pla
     }
 }
 
+/** Tra una battuta e l'altra. */
+@Composable
+private fun BarLine(height: Dp = 88.dp) = Box(Modifier.width(3.dp).height(height).background(Palette.lineStrong))
+
 @Composable
 private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playing?, model: AppViewModel) {
     val placed = (asking.selection as? List<*>).orEmpty().filterIsInstance<Cell>()
     val answered = asking.feedback != null
-    Title(tr("Componi il ritmo che senti", "Build the rhythm you hear"))
+    val total = question.answer.beats
+    val meter = (question as? BuildMetersQuestion)?.bar?.meter
+    Title(if (meter == null) tr("Componi il ritmo che senti", "Build the rhythm you hear") else tr("Componi il ritmo in ${meter.label}", "Build the rhythm in ${meter.label}"))
     Listen(tr("Ascolta il ritmo", "Hear the rhythm"), playing, model)
     val comparing = answered && playing?.clip == Clip.RIGHT
     val shown = if (comparing) question.answer else placed
@@ -873,6 +907,7 @@ private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playi
         var start = 0
         shown.forEachIndexed { i, cell ->
             val from = start
+            if (meter != null && from == meter.beats) BarLine()
             start += cell.beats
             val lit = beat != null && beat in from until start
             val border = when {
@@ -887,7 +922,8 @@ private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playi
                     .padding(8.dp, 14.dp),
             ) { CellDrawing(cell, Modifier.fillMaxSize()) }
         }
-        for (i in start until BEATS_PER_BAR) {
+        for (i in start until total) {
+            if (meter != null && i == meter.beats) BarLine()
             Box(
                 Modifier.weight(1f).height(88.dp).clip(corner).background(if (beat == i) Palette.yellow else Color.White)
                     .border(3.dp, if (beat == i) Palette.yellowDark else Palette.lineStrong, corner)
@@ -900,7 +936,7 @@ private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playi
         question.tiles.groupBy { it.beats }.values.forEach { row ->
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { cell ->
-                    val fits = placed.beats + cell.beats <= BEATS_PER_BAR || answered
+                    val fits = placed.beats + cell.beats <= total || answered
                     Column(
                         Modifier.weight(1f).fillMaxHeight().alpha(if (fits) 1f else 0.4f).clip(corner).raised(Color.White, Palette.lineStrong, 22.dp, 5.dp)
                             .clickable(enabled = fits, role = Role.Button) { model.addTile(cell) }
@@ -916,20 +952,25 @@ private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playi
     }
     if (!answered) {
         Text(
-            tr("Riempi quattro battiti. Tocca la battuta per togliere l’ultima tessera.", "Fill four beats. Tap the bar to remove the last tile."),
+            when (meter) {
+                null -> tr("Riempi quattro battiti.", "Fill four beats.")
+                Meter.THREE_FOUR -> tr("Riempi una battuta di tre battiti.", "Fill one bar of three beats.")
+                Meter.SIX_EIGHT -> tr("Riempi due battute di due battiti.", "Fill two bars of two beats.")
+            } + tr(" Tocca il ritmo per togliere l’ultima tessera.", " Tap the rhythm to remove the last tile."),
             style = body(15.sp, Palette.muted), textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
     }
 }
 
-/** Una battuta, con le figure larghe quanto durano e accesa quella che suona nel battito [active]. */
+/** Una battuta, con le figure larghe quanto durano e accesa quella che suona nel battito [active]. Dopo [bar] battiti comincia un’altra battuta. */
 @Composable
-private fun CellRow(cells: List<Cell>, active: Int?, modifier: Modifier = Modifier) {
+private fun CellRow(cells: List<Cell>, active: Int?, modifier: Modifier = Modifier, bar: Int = cells.beats) {
     Row(modifier.semantics { contentDescription = cells.joinToString(", ") { it.inSentence } }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         var start = 0
         cells.forEach { cell ->
             val lit = active != null && active in start until start + cell.beats
+            if (start == bar) BarLine(60.dp)
             start += cell.beats
             Box(
                 Modifier.weight(cell.beats.toFloat()).height(60.dp).clip(RoundedCornerShape(14.dp)).background(if (lit) Palette.yellow else Color.Transparent).padding(4.dp, 9.dp),

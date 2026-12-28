@@ -89,6 +89,8 @@ object Icons {
     val notes = outline("M4 17.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M14 15.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M8.6 17.5V7l10-2v10.5")
     val three = outline("M6 5v14", "M12 11v8", "M18 11v8")
     val four = outline("M4.5 5v14", "M9.5 11v8", "M14.5 11v8", "M19.5 11v8")
+    val threeFour = outline("M3.5 5v14", "M7 13v6", "M10.5 5v14", "M14 13v6", "M17.5 5v14", "M21 13v6")
+    val sixEight = outline("M3.5 5v14", "M7 13v6", "M10.5 13v6", "M14 5v14", "M17.5 13v6", "M21 13v6")
     val onClick = outline("M5 19v-4", "M12 19v-4", "M19 19v-4", "M5 8h.1", "M12 8h.1", "M19 8h.1", width = 3.2f)
     val offClick = outline("M5 19v-4", "M12 19v-4", "M19 19v-4", "M8.5 8h.1", "M15.5 8h.1", width = 3.2f)
     val syncopation = outline("M4 8h3.5", "M10.5 8h6", "M19.5 8h1", "M4 18v-3", "M12 18v-3", "M20 18v-3", width = 3f)
@@ -366,6 +368,9 @@ private fun cellPath(cell: Cell): Pair<Float, String> {
         Cell.WHOLE -> 54f to head(27.0, hollow = true, y = 50.0, rx = 24.0, ry = 16.0)
         Cell.DOTTED -> 144f to note(17.0) + dot(17.0) + note(101.0) + flag(101.0)
         Cell.SYNCOPATION -> 174f to note(17.0) + flag(17.0) + note(79.0) + note(131.0) + flag(131.0)
+        Cell.DOTTED_QUARTER -> 54f to note(17.0) + dot(17.0)
+        Cell.QUARTER_EIGHTH -> 122f to note(17.0) + note(79.0) + flag(79.0)
+        Cell.THREE_EIGHTHS -> 126f to beamed(0.0, 46.0, 92.0)
         // Due coppie di crome; l'arco sotto le teste unisce la seconda e la terza.
         Cell.TIED -> 194f to listOf(17.0, 67.0, 127.0, 177.0).joinToString("") { head(it, false, y = 74.0) + box(it + 9, 0.0, 6.5, 72.0) } +
             box(26.0, 0.0, 56.5, 13.0) + box(136.0, 0.0, 56.5, 13.0) + "M67 89Q97 111 127 89Q97 103 67 89Z"

@@ -78,6 +78,21 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
         "L’arco unisce due note: si suona solo la prima, che dura quanto tutte e due." en "The curved line joins two notes: you only play the first, and it lasts as long as both.",
         "La nota legata continua sul clic del terzo battito: lì non ne comincia un’altra." en "The tied note keeps sounding through the click of the third beat: no new note starts there.",
     ),
+    DOTTED_QUARTER(
+        1, listOf(Held(0.0, 1.0)), "Semiminima puntata" en "Dotted quarter", "una semiminima puntata" en "a dotted quarter",
+        "In 6/8 riempie tutto il battito: dura tre crome." en "In 6/8 it fills the whole beat: it lasts three eighth notes.",
+        "La semiminima puntata riempie da sola tutto il battito." en "The dotted quarter fills the whole beat on its own.",
+    ),
+    QUARTER_EIGHTH(
+        1, listOf(Held(0.0, 2 / 3.0), Held(2 / 3.0, 1 / 3.0)), "Semiminima e croma" en "Quarter and eighth", "una semiminima e una croma" en "a quarter and an eighth note",
+        "Una nota lunga e una corta: la prima dura il doppio." en "A long note and a short one: the first lasts twice as long.",
+        "La semiminima dura il doppio della croma, che porta al battito dopo." en "The quarter lasts twice as long as the eighth, which leads to the next beat.",
+    ),
+    THREE_EIGHTHS(
+        1, List(3) { Held(it / 3.0, 1 / 3.0) }, "Tre crome" en "Three eighth notes", "tre crome" en "three eighth notes",
+        "In 6/8 il battito si divide in tre: qui c’è una nota per ogni parte." en "In 6/8 the beat splits into three: here there’s one note for each part.",
+        "Le tre crome dividono il battito in tre note uguali." en "Three eighth notes split the beat into three equal notes.",
+    ),
     ;
 
     val label get() = words.text
@@ -149,9 +164,9 @@ enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words,
             }
         }
 
-        /** Tutte le battute fatte di figure da un battito, senza pause. */
+        /** Tutte le battute in 4/4 fatte di figure da un battito, senza pause. */
         val ONE_BEAT_BARS: List<List<Cell>> by lazy {
-            val ones = entries.filter { it.beats == 1 && it != REST }
+            val ones = entries.filter { it.beats == 1 && it != REST && it !in Meter.SIX_EIGHT.tiles }
             ones.flatMap { a -> ones.flatMap { b -> ones.flatMap { c -> ones.map { d -> listOf(a, b, c, d) } } } }
         }
 

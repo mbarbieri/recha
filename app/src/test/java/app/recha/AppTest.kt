@@ -21,6 +21,7 @@ import app.recha.audio.Clip
 import app.recha.audio.Player
 import app.recha.audio.Playing
 import app.recha.exercise.BluesChordQuestion
+import app.recha.exercise.BuildMetersQuestion
 import app.recha.exercise.BuildSyncopationQuestion
 import app.recha.exercise.ChangedBarQuestion
 import app.recha.exercise.ChangedQuestion
@@ -54,6 +55,7 @@ import app.recha.exercise.ShapeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
+import app.recha.exercise.TapMetersQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TapRhythmQuestion
 import app.recha.exercise.TileQuestion
@@ -174,6 +176,7 @@ class AppTest {
         is LengthQuestion -> question.choices.first { it != question.answer }
         is SyncopationQuestion -> question.choices.first { it != question.answer }
         is BuildSyncopationQuestion -> Cell.SYNCOPATED.first { it != question.answer }
+        is BuildMetersQuestion -> question.bar.meter.rhythms.last { it != question.answer }
         is RestsQuestion -> Cell.bars(question.tiles.size - 2).first { it != question.answer }
     }
 
@@ -191,6 +194,7 @@ class AppTest {
     private fun taps(question: RepeatQuestion) = when (question) {
         is TapRhythmQuestion -> question.answer.onsets()
         is TapGroupsQuestion -> question.answer.held().map { it.at }
+        is TapMetersQuestion -> question.answer.held().map { it.at }
     }.map { (5000 + it * question.beat * 1000).toLong() }
 
     private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
@@ -375,6 +379,11 @@ class AppTest {
                 shot("ritmo_RESTS_${level}_a_meta")
                 model.removeTile()
             }
+            if (exercise == Exercise.BUILD_METERS) {
+                question<BuildMetersQuestion>().answer.dropLast(1).forEach { model.addTile(it) }
+                shot("ritmo_BUILD_METERS_${level}_a_meta")
+                question<BuildMetersQuestion>().answer.dropLast(1).forEach { _ -> model.removeTile() }
+            }
             if (exercise == Exercise.BUILD_SYNCOPATION) {
                 model.addTile(Cell.QUARTER)
                 model.addTile(Cell.SYNCOPATION)
@@ -430,7 +439,7 @@ class AppTest {
     @Config(qualifiers = "en-w360dp-h640dp-xhdpi", fontScale = 1.3f)
     fun ritmoSuSchermoPiccolo() {
         compose.setContent { RechaTheme { RechaApp(model) } }
-        for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS, Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION)) {
+        for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS, Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION, Exercise.COMPOUND, Exercise.BUILD_METERS, Exercise.TAP_METERS)) {
             model.startPractice(exercise, 3)
             shot("piccolo_ritmo_${exercise.name}_ascolto")
             model.next()

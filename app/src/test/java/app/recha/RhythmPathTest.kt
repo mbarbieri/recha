@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import app.recha.audio.SAMPLE_RATE
 import app.recha.audio.loadSamples
+import app.recha.exercise.BuildMetersQuestion
 import app.recha.exercise.BuildSyncopationQuestion
+import app.recha.exercise.CompoundQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.GroupQuestion
 import app.recha.exercise.LengthQuestion
@@ -18,6 +20,7 @@ import app.recha.exercise.RestsQuestion
 import app.recha.exercise.Strip
 import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
+import app.recha.exercise.TapMetersQuestion
 import app.recha.exercise.Track
 import app.recha.exercise.check
 import app.recha.lesson.AndroidStore
@@ -31,6 +34,8 @@ import app.recha.music.Cell
 import app.recha.music.Held
 import app.recha.music.HeldBar
 import app.recha.music.Instrument
+import app.recha.music.Meter
+import app.recha.music.MeterBar
 import app.recha.music.SplitBar
 import app.recha.music.beats
 import app.recha.music.held
@@ -51,7 +56,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Il percorso ritmo: note lunghe e pause, le figure dentro il battito, le sincopi. */
+/** Il percorso ritmo: note lunghe e pause, le figure dentro il battito, le sincopi, 3/4 e 6/8. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RhythmPathTest {
@@ -312,6 +317,74 @@ class RhythmPathTest {
             assertTrue(q.sound.events.filter { it.gain > 0 && it.instrument == Instrument.PIANO }.all { it.midi in RANGE.first - 1..RANGE.last })
             for (other in Cell.SYNCOPATED) assertEquals(other == q.answer, q.check(other).correct)
         }
+    }
+
+    @Test fun `tre quarti e sei ottavi hanno le stesse crome`() = each<CompoundQuestion>(Exercise.COMPOUND) { level, q ->
+        // Quattro battute da sei crome, qualunque sia il tempo.
+        assertTrue(q.tune.melody.size == 4 && q.tune.melody.all { bar -> bar.sumOf { it.first } == 6 })
+        val gains = if (level == 3) listOf(0.4f, 0.4f * 0.8f) else listOf(0.8f, 0.8f * 0.8f)
+        val bass = q.sound.events.filter { it.gain in gains }.map { (it.start / q.tune.eighth).roundToInt() }.sorted()
+        val stroke = if (q.answer == Option.THREE_FOUR) 2 else 3
+        assertEquals(List(24 / stroke) { it * stroke }, bass)
+        assertTrue(q.sound.events.all { it.cue == null })
+        assertEquals(24 / stroke, q.aidedSound.events.count { it.cue != null })
+        if (level < 3) {
+            // La melodia da sola non dice il tempo: sono crome tutte uguali.
+            assertTrue(q.tune.melody.dropLast(1).flatten().all { it.first == 1 })
+        }
+        q.options.forEach { assertEquals(it == q.answer, q.check(it).correct) }
+    }
+
+    @Test fun `i ritmi riempiono le loro battute`() {
+        val asked = mutableMapOf<Int, MutableSet<Meter>>()
+        each<BuildMetersQuestion>(Exercise.BUILD_METERS) { level, q ->
+            val meter = q.bar.meter.also { asked.getOrPut(level) { mutableSetOf() } += it }
+            assertEquals(meter.total, q.answer.beats)
+            assertTrue(q.answer.toSet().size > 1 && q.answer.all { it in q.tiles })
+            val clicks = q.sound.events.filter { it.instrument == Instrument.CLICK }.map { it.start }
+            val first = q.sound.events.filter { it.instrument == Instrument.PIANO && it.gain > 0 }.minOf { it.start }
+            // Una battuta di clic dà il tempo: tre battiti, oppure sei crome.
+            assertEquals(if (meter == Meter.THREE_FOUR) 3 else 6, clicks.count { it < first - 1e-6 })
+            assertEquals(6 * q.bar.eighth, first, 1e-6)
+            assertTrue(q.sound.events.filter { it.gain > 0 && it.instrument == Instrument.PIANO }.all { it.midi in RANGE.first - 1..RANGE.last })
+            for (other in meter.rhythms) {
+                val feedback = q.check(other)
+                assertEquals(other == q.answer, feedback.correct)
+                if (!feedback.correct) assertEquals(Strip(meter.total, q.answer.held()), feedback.rightStrip)
+            }
+            assertEquals(q.answer, factory.question(Exercise.BUILD_METERS, level, q.answer).answer)
+        }
+        assertEquals(mapOf(1 to setOf(Meter.THREE_FOUR), 2 to setOf(Meter.SIX_EIGHT), 3 to Meter.entries.toSet()), asked)
+        for (meter in Meter.entries) assertEquals(meter.rhythms.size, meter.rhythms.map { it.held() }.toSet().size)
+        val q = BuildMetersQuestion(MeterBar(Meter.SIX_EIGHT, 0.33, List(12) { 60 }), listOf(Cell.DOTTED_QUARTER, Cell.THREE_EIGHTHS, Cell.DOTTED_QUARTER, Cell.DOTTED_QUARTER))
+        assertEquals(
+            "Nel secondo battito c’erano tre crome, non una semiminima e una croma. Le tre crome dividono il battito in tre note uguali.",
+            q.check(listOf(Cell.DOTTED_QUARTER, Cell.QUARTER_EIGHTH, Cell.DOTTED_QUARTER, Cell.DOTTED_QUARTER)).text,
+        )
+    }
+
+    @Test fun `i tocchi in tre quarti e in sei ottavi`() {
+        val random = java.util.Random(4)
+        for (meter in Meter.entries) {
+            val bars = meter.tapped
+            assertTrue("$meter: ${bars.size}", bars.size >= 8)
+            fun question(bar: List<Cell>) = TapMetersQuestion(MeterBar(meter, 0.33, List(12) { 60 }), bar)
+            for (bar in bars) for (speed in listOf(0.7, 1.0, 1.4)) assertTrue("$bar", question(bar).check(taps(bar, random, 0.0, speed)).correct)
+            fun share(tapped: (List<Cell>) -> List<Long>) = List(1000) { bars[random.nextInt(bars.size)] }.count { question(it).check(tapped(it)).correct } / 1000.0
+            val good = share { taps(it, random, 25.0) }
+            val wrong = share { bar ->
+                val near = meter.confusable.filter { other -> other.held().size == bar.held().size && other != bar && other.beats == bar.beats }
+                taps(near[random.nextInt(near.size)], random, 25.0)
+            }
+            println("Batti in ${meter.label}: ${bars.size} ritmi, giusti accettati $good, sbagliati accettati $wrong")
+            assertTrue("$meter: $good", good > 0.93)
+            assertTrue("$meter: $wrong", wrong < 0.03)
+        }
+        // Dividere a metà il battito che va in tre è lo sbaglio più comune.
+        val bar = listOf(Cell.QUARTER_EIGHTH, Cell.DOTTED_QUARTER, Cell.QUARTER_EIGHTH, Cell.DOTTED_QUARTER)
+        val even = listOf(0.0, 0.5, 1.0, 2.0, 2.5, 3.0).map { (it * 1000).toLong() }
+        val feedback = TapMetersQuestion(MeterBar(Meter.SIX_EIGHT, 0.33, List(12) { 60 }), bar).check(even)
+        assertEquals("Il numero di note è giusto, ma non la loro distanza. La semiminima dura il doppio della croma, che porta al battito dopo.", feedback.text)
     }
 
     private fun plan(vararg extra: Track, last: Track = Track.MAIN, seed: Int = 1) =
