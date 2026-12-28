@@ -349,14 +349,43 @@ class AppViewModel(
         openSettings()
     }
 
-    fun hasProgress() = !progress.isEmpty()
-
     fun summary() = progress.summary()
 
     fun backup() = progress.backup()
 
+    /** Vero se il file è stato salvato, falso se non si è riusciti, null se non si è ancora esportato. */
+    var exported by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** Il file scelto, finché non si conferma di sostituire i progressi. */
+    var found by mutableStateOf<Backup?>(null)
+        private set
+
+    /** Il file scelto non va bene. */
+    var refused by mutableStateOf(false)
+        private set
+
+    /** Se l'app era stata chiusa durante la scelta si torna nelle Impostazioni, dove si legge com'è andata. */
+    fun onExported(saved: Boolean) {
+        exported = saved
+        if (screen is HomeScreen) openSettings()
+    }
+
+    /** Se non c'è niente da sostituire si importa subito. */
+    fun onFileRead(text: String?) {
+        val backup = text?.let(Backup::parse)
+        refused = backup == null
+        if (backup != null) if (progress.isEmpty()) import(backup) else found = backup
+    }
+
+    fun closeImport() {
+        found = null
+        refused = false
+    }
+
     /** I progressi importati si vedono subito nella loro pagina. */
     fun import(backup: Backup) {
+        closeImport()
         progress.restore(backup)
         progress.startRating()
         show(Tab.PROGRESS)
@@ -496,6 +525,7 @@ class AppViewModel(
     }
 
     fun goHome() {
+        exported = null
         pending?.cancel()
         stopSinging()
         player.stop()

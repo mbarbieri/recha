@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.recha.audio.AndroidMicrophone
 import app.recha.audio.AndroidPlayer
+import app.recha.lesson.AndroidFiles
 import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Progress
@@ -26,11 +27,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    internal lateinit var files: AndroidFiles
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         volumeControlStream = AudioManager.STREAM_MUSIC
-        setContent { RechaTheme { RechaApp(model) } }
+        files = AndroidFiles(this, model)
+        setContent { RechaTheme { RechaApp(model, files) } }
     }
 
     override fun onStart() {

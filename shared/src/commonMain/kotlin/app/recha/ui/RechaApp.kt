@@ -43,6 +43,7 @@ import app.recha.resources.fennec
 import app.recha.resources.fennec_felice
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.EndScreen
+import app.recha.lesson.Files
 import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonScreen
 import app.recha.lesson.RatingScreen
@@ -53,21 +54,21 @@ import app.recha.text.tr
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
-fun RechaApp(model: AppViewModel) {
+fun RechaApp(model: AppViewModel, files: Files = Files.none) {
     when (val screen = model.screen) {
-        WelcomeScreen -> Welcome(model)
+        WelcomeScreen -> Welcome(model, files)
         is HomeScreen -> Home(screen, model)
-        is SettingsScreen -> Settings(screen, model)
+        is SettingsScreen -> Settings(screen, model, files)
         is RatingScreen -> RatingDetail(screen, model)
         is LessonScreen -> Lesson(screen, model)
         is EndScreen -> End(screen, model)
     }
+    ImportDialogs(model)
 }
 
 @Composable
-private fun Welcome(model: AppViewModel) {
+private fun Welcome(model: AppViewModel, files: Files) {
     val hint = installHint()
-    val import = rememberProgressImport(model)
     ScreenLayout(
         bottom = {
             Column(
@@ -80,7 +81,7 @@ private fun Welcome(model: AppViewModel) {
                     tr("Il test ha 12 domande per livello e ti fa saltare ciò che sai già.", "The test has 12 questions per level and lets you skip what you already know."),
                     style = body(14.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(import, Modifier.fillMaxWidth()) {
+                TextButton(files::import, Modifier.fillMaxWidth()) {
                     Text(tr("Importa i miei progressi", "Import my progress"), style = body(15.sp, Palette.blue, FontWeight.SemiBold), textAlign = TextAlign.Center)
                 }
             }
