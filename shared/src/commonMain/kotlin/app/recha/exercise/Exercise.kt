@@ -32,7 +32,7 @@ import kotlin.math.abs
  * I progressi sono salvati con il nome della costante: non va cambiato.
  *
  * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli, 6 = Accordi, 7 = Minore e colori,
- * 8 = Musica reale.
+ * 8 = Musica vera.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
@@ -62,7 +62,7 @@ enum class Exercise(
     ),
     ON_BEAT(
         1, "A tempo o no?" en "On the beat or not?",
-        listOf("Molto sfasato" en "Far off", "Meno sfasato" en "Less far off", "Poco sfasato" en "Slightly off"),
+        listOf("Molto fuori tempo" en "Far off", "Abbastanza fuori tempo" en "Less far off", "Appena fuori tempo" en "Slightly off"),
     ),
     TAP(
         1, "Batti il tempo" en "Tap the beat",
@@ -72,14 +72,14 @@ enum class Exercise(
         2, "È tornata a casa?" en "Did it come home?",
         listOf("Sospesa sul 7" en "Hanging on 7", "Sospesa sul 4" en "Hanging on 4", "Sospesa sul 2" en "Hanging on 2"),
     ),
-    FIND_HOME(2, "Trova casa" en "Find home", listOf("Finisce a casa" en "Ends at home", "Passa da casa" en "Passes through home")),
+    FIND_HOME(2, "Trova la nota di casa" en "Find home", listOf("Finisce a casa" en "Ends at home", "Passa da casa" en "Passes through home")),
     HOME_OR_NOT(
-        2, "Casa o no?" en "Home or not?",
-        listOf("Contro 7 e 4" en "Against 7 and 4", "Contro il 2" en "Against 2", "Contro 3 e 5" en "Against 3 and 5", "In due ottave" en "Over two octaves"),
+        2, "È la nota di casa?" en "Home or not?",
+        listOf("1, 4 o 7" en "Against 7 and 4", "1 o 2" en "Against 2", "1, 3 o 5" en "Against 3 and 5", "In due ottave" en "Over two octaves"),
     ),
     NUMBER(2, "Che numero è?" en "Which number is it?", listOf("1 o 5" en "1 or 5", "1, 3 o 5" en "1, 3 or 5", "In due ottave" en "Over two octaves")),
     REBUILD(2, "Ricostruisci" en "Rebuild it", listOf("Due note" en "Two notes", "Tre note" en "Three notes", "Quattro note" en "Four notes")),
-    SING(2, "Canta casa" en "Sing home", listOf("Con la nota data" en "With the note given", "Senza la nota" en "Without the note"), optional = true),
+    SING(2, "Canta la nota di casa" en "Sing home", listOf("Con la nota da imitare" en "With the note given", "Senza aiuto" en "Without the note"), optional = true),
     STEP(3, "Passo o salto?" en "Step or leap?", listOf("Salto ampio" en "Wide leap", "Salto medio" en "Medium leap", "Salto piccolo" en "Small leap")),
     DEGREES(
         3, "Da 1 a 5" en "From 1 to 5",
@@ -126,11 +126,11 @@ enum class Exercise(
     INTERVALS_DOWN(5, "Intervalli in discesa" en "Intervals going down", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
     INTERVALS_IN_KEY(
         5, "Intervalli nella scala" en "Intervals in the scale",
-        listOf("Partendo da casa" en "Starting from home", "Da ogni gradino" en "From any degree", "In salita e in discesa" en "Going up and down"),
+        listOf("Partendo dall’1" en "Starting from home", "Da ogni grado" en "From any degree", "In salita e in discesa" en "Going up and down"),
     ),
     FIND_INTERVAL(
         5, "Trova l’intervallo" en "Find the interval",
-        listOf("Ampiezze lontane" en "Very different sizes", "Ampiezze vicine" en "Similar sizes", "Mezzo tono di differenza" en "A half step apart"),
+        listOf("Molto diversi" en "Very different sizes", "Poco diversi" en "Similar sizes", "Mezzo tono di differenza" en "A half step apart"),
     ),
     INTERVALS_TOGETHER(
         5, "Due note insieme" en "Two notes together", INTERVAL_LEVELS.dropLast(1) + listOf("Intervalli ampi (facoltativo)" en "Wide intervals (optional)", "Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 3,
@@ -140,16 +140,16 @@ enum class Exercise(
         listOf("Una nota alla volta" en "One note at a time", "Tutte insieme" en "All together", "Con il basso" en "With the bass"),
     ),
     TOP_VOICE(
-        6, "Segui la voce alta" en "Follow the top voice",
+        6, "Segui la voce acuta" en "Follow the top voice",
         listOf("Salti ampi" en "Wide leaps", "Passi piccoli" en "Small steps", "Il basso va al contrario" en "The bass moves the other way"),
     ),
     BASS_VOICE(
         6, "Segui il basso" en "Follow the bass",
-        listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "La voce alta va al contrario" en "The top voice moves the other way"),
+        listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "La voce acuta va al contrario" en "The top voice moves the other way"),
     ),
     CHORDS(
         6, "Quale accordo è?" en "Which chord is it?",
-        listOf("I o V" en "I or V", "I, IV o V" en "I, IV or V", "Posizioni diverse" en "Different positions"),
+        listOf("I o V" en "I or V", "I, IV o V" en "I, IV or V", "Note sopra il basso in ordine diverso" en "Different positions"),
     ),
     BASS_LINE(
         6, "Scrivi il basso" en "Write the bass line",
@@ -157,7 +157,7 @@ enum class Exercise(
     ),
     PROGRESSION(
         6, "Ricostruisci il giro" en "Rebuild the progression",
-        listOf("Tre accordi" en "Three chords", "Quattro accordi" en "Four chords", "Posizioni diverse" en "Different positions"),
+        listOf("Tre accordi" en "Three chords", "Quattro accordi" en "Four chords", "Note sopra il basso in ordine diverso" en "Different positions"),
     ),
     MODE(
         7, "Che colore ha?" en "What color is it?",
@@ -166,7 +166,7 @@ enum class Exercise(
     MINOR_DEGREES(7, "I gradi in minore" en "Minor scale degrees", listOf("1, 3 o 5" en "1, 3 or 5", "5, 6 o 7" en "5, 6 or 7", "Da 1 a 7" en "From 1 to 7")),
     CHORD_TYPES(
         7, "Che tipo di accordo è?" en "What type of chord is it?",
-        listOf("Maggiore, minore, settima" en "Major, minor, seventh", "Tre settime" en "Three seventh chords", "Tutti e cinque" en "All five"),
+        listOf("Maggiore, minore, settima" en "Major, minor, seventh", "Tre accordi di settima" en "Three seventh chords", "Tutti e cinque" en "All five"),
     ),
     INVERSIONS(
         7, "Chi sta al basso?" en "What’s in the bass?",
@@ -186,11 +186,11 @@ enum class Exercise(
         listOf("♭3, ♯4 o ♭7" en "♭3, ♯4 or ♭7", "Tutti e cinque" en "All five", "Dentro una melodia" en "Inside a melody"),
     ),
     KEY_CHANGE(
-        8, "Cambia casa?" en "Does home change?",
-        listOf("Casa lontana" en "Home far away", "Casa vicina" en "Home nearby", "Solo la melodia" en "Melody only"),
+        8, "Cambia tonalità?" en "Does home change?",
+        listOf("Tonalità lontana" en "Home far away", "Tonalità vicina" en "Home nearby", "Solo la melodia" en "Melody only"),
     ),
     NEW_KEY(
-        8, "Dove va casa?" en "Where does home go?",
+        8, "Dove va la tonalità?" en "Where does home go?",
         listOf("Sul 4 o sul 5" en "To 4 or 5", "Sul 4, sul 5 o sul 6" en "To 4, 5 or 6", "Dal 2 al 6" en "From 2 to 6"),
     ),
     CHANGED_BAR(
@@ -211,7 +211,7 @@ enum class Exercise(
     ),
     TWELVE_BARS(
         9, "A che punto sei?" en "Where are you?",
-        listOf("Quale riga" en "Which row", "Partenza segnata" en "Start marked", "Dall’inizio" en "From the top"), track = Track.GUITAR,
+        listOf("Quale riga" en "Which row", "Con il punto di partenza" en "Start marked", "Dall’inizio" en "From the top"), track = Track.GUITAR,
     ),
     FIND_NOTE(
         10, "Trova la nota" en "Find the note",
@@ -226,7 +226,7 @@ enum class Exercise(
         listOf("La scala in fila" en "The scale in order", "Frase di sei note" en "Six-note phrase", "Frase di quattro note" en "Four-note phrase"), track = Track.GUITAR,
     ),
     BENDING(
-        10, "Quanto sale il bending?" en "How far does the bend go?",
+        10, "Di quanto sale la nota?" en "How far does the bend go?",
         listOf("Si sente l’arrivo" en "You hear the target", "Solo il bending" en "Just the bend", "Dentro un lick" en "Inside a lick"), track = Track.GUITAR,
     ),
     LICK(
@@ -367,7 +367,7 @@ enum class Exercise(
 
         /** Gli esercizi del percorso chitarra, che ci entrano solo se lo si accende. */
         val guitar = entries.filter { it.track == Track.GUITAR }
-        val stages get() = listOf(tr("Suoni", "Sounds"), tr("Casa", "Home"), tr("Primi gradi", "First degrees"), tr("Scala maggiore", "Major scale"), tr("Intervalli", "Intervals"), tr("Accordi", "Chords"), tr("Minore e colori", "Minor and color"), tr("Musica reale", "Real music"))
+        val stages get() = listOf(tr("Suoni", "Sounds"), tr("La nota di casa", "Home"), tr("Primi gradi", "First degrees"), tr("Scala maggiore", "Major scale"), tr("Intervalli", "Intervals"), tr("Accordi", "Chords"), tr("Minore e colori", "Minor and color"), tr("Musica vera", "Real music"))
     }
 }
 
@@ -395,14 +395,14 @@ enum class Option(private val words: Words) {
     SAME_MELODY("Uguali" en "Same"), DIFFERENT_MELODY("Diverse" en "Different"),
     ON_TIME("A tempo" en "On the beat"), OFF_TIME("Fuori tempo" en "Off the beat"),
     RESOLVED("A casa" en "At home"), SUSPENDED("Sospesa" en "Hanging"),
-    HOME("Casa" en "Home"), NOT_HOME("Non casa" en "Not home"),
+    HOME("Nota di casa" en "Home"), NOT_HOME("Altra nota" en "Not home"),
     STEP("Passo" en "Step"), LEAP("Salto" en "Leap"),
     FIRST("Il primo" en "The first"), SECOND("Il secondo" en "The second"),
     MAJOR("Maggiore" en "Major"), MINOR("Minore" en "Minor"),
     STILL("Resta" en "Stays"),
-    ROOT("Base" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"),
+    ROOT("Fondamentale" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"),
     INSIDE("Nella scala" en "In the scale"), OUTSIDE("Fuori" en "Outside"),
-    SAME_KEY("Stessa casa" en "Same home"), NEW_KEY("Casa nuova" en "New home"),
+    SAME_KEY("Stessa tonalità" en "Same home"), NEW_KEY("Tonalità nuova" en "New home"),
     SEVENTH("Settima" en "Seventh"),
     BLUE("C’è" en "It’s there"), NOT_BLUE("Non c’è" en "Not there"),
     HALF_STEP("Mezzo tono" en "Half step"), WHOLE_STEP("Un tono" en "Whole step"),

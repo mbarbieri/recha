@@ -84,9 +84,9 @@ fun chords(voicings: List<Voicing>, tonic: Int, seconds: Double, strongBass: Boo
 enum class ChordType(private val words: Words, val notes: List<Int>, private val about: Words) {
     MAJOR("Maggiore" en "Major", listOf(0, 4, 7), "ha tre note ed è stabile e luminoso" en "has three notes and is stable and bright"),
     MINOR("Minore" en "Minor", listOf(0, 3, 7), "ha tre note ed è stabile, ma più scuro" en "has three notes and is stable, but darker"),
-    SEVENTH("Settima" en "Seventh", listOf(0, 4, 7, 10), "è un maggiore con una nota in più, che lo rende teso" en "is a major chord with an extra note that makes it tense"),
-    MINOR_SEVENTH("Minore settima" en "Minor seventh", listOf(0, 3, 7, 10), "è un minore con una nota in più: resta scuro, ma morbido" en "is a minor chord with an extra note: still dark, but softer"),
-    MAJOR_SEVENTH("Settima maggiore" en "Major seventh", listOf(0, 4, 7, 11), "è un maggiore con una nota a mezzo tono dalla base: luminoso e sospeso" en "is a major chord with a note a half step below the root: bright and floating");
+    SEVENTH("Settima" en "Seventh", listOf(0, 4, 7, 10), "è maggiore, con una nota in più che lo rende teso" en "is a major chord with an extra note that makes it tense"),
+    MINOR_SEVENTH("Minore settima" en "Minor seventh", listOf(0, 3, 7, 10), "è minore, con una nota in più: resta scuro, ma morbido" en "is a minor chord with an extra note: still dark, but softer"),
+    MAJOR_SEVENTH("Settima maggiore" en "Major seventh", listOf(0, 4, 7, 11), "è maggiore, con una nota a mezzo tono dalla fondamentale: luminoso e sospeso" en "is a major chord with a note a half step below the root: bright and floating");
 
     val label get() = words.text
     val description get() = about.text

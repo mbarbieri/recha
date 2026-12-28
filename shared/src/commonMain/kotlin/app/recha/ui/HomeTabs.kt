@@ -364,10 +364,10 @@ private fun Node(skill: Skill, focus: Boolean) {
 private fun NodeLabel(skill: Skill, screen: HomeScreen, focus: Boolean, align: TextAlign, modifier: Modifier) {
     val exercise = skill.exercise
     val status = when {
-        skill.acquired -> if (exercise.optional || skill.due!! > screen.today) tr("Acquisita", "Acquired") else tr("Da ripassare", "Due for review")
+        skill.acquired -> if (exercise.optional || skill.due!! > screen.today) tr("Imparata", "Acquired") else tr("Da ripassare", "Due for review")
         focus -> if (skill.introduced) tr("Oggi: ${exercise.levels[skill.level - 1].midSentence()}", "Today: ${exercise.levels[skill.level - 1].midSentence()}") else tr("Oggi, per la prima volta", "Today, for the first time")
         exercise.optional -> tr("Facoltativo", "Optional")
-        skill.introduced -> tr("Gradino ${skill.level} di ${exercise.levels.size}", "Stage ${skill.level} of ${exercise.levels.size}")
+        skill.introduced -> tr("Difficoltà ${skill.level} di ${exercise.levels.size}", "Stage ${skill.level} of ${exercise.levels.size}")
         else -> tr("Dopo", "Later")
     }
     Column(modifier) {
@@ -393,9 +393,9 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
     }
     val text = when {
         refused -> tr("Senza il microfono l’app non può sentirti. Puoi consentirlo dalle impostazioni del telefono, oppure lasciar perdere: questo esercizio è facoltativo.", "Without the microphone the app can’t hear you. You can allow it in your phone’s settings, or just leave it: this exercise is optional.")
-        exercise == Exercise.SING -> tr("Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale gradino parti?", "Five questions. This needs the microphone: your voice stays on the phone and isn’t recorded. Which stage do you want to start from?")
-        exercise == Exercise.TAP -> tr("Cinque domande. Da quale gradino parti?", "Five questions. Which stage do you want to start from?")
-        else -> tr("Dieci domande. Da quale gradino parti?", "Ten questions. Which stage do you want to start from?")
+        exercise == Exercise.SING -> tr("Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale difficoltà parti?", "Five questions. This needs the microphone: your voice stays on the phone and isn’t recorded. Which stage do you want to start from?")
+        exercise == Exercise.TAP -> tr("Cinque domande. Da quale difficoltà parti?", "Five questions. Which stage do you want to start from?")
+        else -> tr("Dieci domande. Da quale difficoltà parti?", "Ten questions. Which stage do you want to start from?")
     }
     ModalDialog(
         onDismiss = onDismiss,
@@ -573,7 +573,7 @@ fun ProgressTab(screen: HomeScreen) {
         } else {
             known.forEach { SkillRow(it, screen.today) }
             Text(
-                tr("All’ultimo gradino, con 17 risposte giuste su 20 in almeno due giorni, un’abilità è acquisita. Poi torna solo nei ripassi.", "At the last stage, with 17 correct answers out of 20 over at least two days, a skill is acquired. After that it only comes back in reviews."),
+                tr("Alla difficoltà massima, con 17 risposte giuste su 20 in almeno due giorni, un’abilità è imparata. Poi torna solo nei ripassi.", "At the last stage, with 17 correct answers out of 20 over at least two days, a skill is acquired. After that it only comes back in reviews."),
                 style = body(14.sp, Palette.muted),
             )
         }
@@ -625,7 +625,7 @@ private fun ThemeRow(theme: Theme, progress: ThemeProgress) {
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(theme.label, style = body(16.sp, weight = FontWeight.Bold), modifier = Modifier.weight(1f))
-            Text(tr("gradino ${progress.step} di ${Ladder.STEPS.size}", "stage ${progress.step} of ${Ladder.STEPS.size}"), style = body(14.sp, weight = FontWeight.SemiBold))
+            Text(tr("difficoltà ${progress.step} di ${Ladder.STEPS.size}", "stage ${progress.step} of ${Ladder.STEPS.size}"), style = body(14.sp, weight = FontWeight.SemiBold))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (step in 1..Ladder.STEPS.size) {
@@ -653,7 +653,7 @@ private fun SkillRow(skill: Skill, today: LocalDate) {
         }
         else -> tr("in corso", "in progress")
     }
-    val amount = if (skill.fromTest) tr("dal test", "from the test") else if (atLast) tr("${skill.mastery} su 20", "${skill.mastery} out of 20") else tr("gradino ${skill.level} di ${exercise.required}", "stage ${skill.level} of ${exercise.required}")
+    val amount = if (skill.fromTest) tr("dal test", "from the test") else if (atLast) tr("${skill.mastery} su 20", "${skill.mastery} out of 20") else tr("difficoltà ${skill.level} di ${exercise.required}", "stage ${skill.level} of ${exercise.required}")
     val fraction = if (skill.fromTest) 1f else if (atLast) skill.mastery / 20f else (skill.level - 1f) / exercise.required
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

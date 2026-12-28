@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -260,19 +262,19 @@ private fun GuidedContent(guided: Guided, playing: Playing?, model: AppViewModel
     Title(if (guided.degrees == Degree.entries) tr("Ascolta tutta la scala", "Listen to the whole ") + (if (guided.mode == Mode.MINOR) tr(" minore", "minor ") else "") else tr("Ascolta ${list.joined()}", "Listen to ${list.joined()}"), 30)
     val one = names.withArticle(Degree.ONE).replaceFirstChar { it.uppercase() }
     fun name(degree: Degree) = names.withArticle(degree)
-    val explanation = tr("$one è casa, la nota di riposo. ", "$one is home, the note of rest. ") + when {
+    val explanation = tr("$one è la nota di casa, quella di riposo. ", "$one is home, the note of rest. ") + when {
         guided.mode == Mode.MINOR && Degree.THREE !in guided.degrees -> tr("In minore anche ${name(Degree.SIX)} e ${name(Degree.SEVEN)} sono mezzo tono più bassi.", "In minor, ${name(Degree.SIX)} and ${name(Degree.SEVEN)} are a half step lower too.")
         guided.mode == Mode.MINOR && guided.degrees.size == 3 -> tr("In minore i numeri non cambiano, ma ${name(Degree.THREE)} è mezzo tono più basso: è lui a rendere scura la scala.", "In minor the numbers don’t change, but ${name(Degree.THREE)} is a half step lower: that’s what makes the scale dark.")
-        guided.degrees == Degree.entries -> tr("La scala sale di un passo alla volta e dopo ${name(Degree.SEVEN)} ritrova casa, più in alto.", "The scale goes up one step at a time and after ${name(Degree.SEVEN)} it finds home again, higher up.")
-        Degree.SEVEN in guided.degrees -> tr("La novità è ${name(Degree.SEVEN)}: sta appena sotto la casa più alta e tende a salirci.", "What’s new is ${name(Degree.SEVEN)}: it sits just below the higher home and tends to rise to it.")
+        guided.degrees == Degree.entries -> tr("La scala sale di un passo alla volta e dopo ${name(Degree.SEVEN)} ritrova ${name(Degree.ONE)}, più in alto.", "The scale goes up one step at a time and after ${name(Degree.SEVEN)} it finds home again, higher up.")
+        Degree.SEVEN in guided.degrees -> tr("La novità è ${name(Degree.SEVEN)}: sta appena sotto ${name(Degree.ONE)} più in alto e tende a salirci.", "What’s new is ${name(Degree.SEVEN)}: it sits just below the higher home and tends to rise to it.")
         Degree.SIX in guided.degrees -> tr("La novità è ${name(Degree.SIX)}: sta un passo sopra ${name(Degree.FIVE)} e tende a tornarci.", "What’s new is ${name(Degree.SIX)}: it sits one step above ${name(Degree.FIVE)} and tends to fall back to it.")
         guided.degrees == Degree.FIRST_FIVE -> tr("Tra un numero e il successivo c’è sempre un passo.", "Between one number and the next there’s always one step.")
         Degree.FOUR in guided.degrees -> tr("La novità è ${name(Degree.FOUR)}: sta appena sopra ${name(Degree.THREE)} e tende a scendere lì.", "What’s new is ${name(Degree.FOUR)}: it sits just above ${name(Degree.THREE)} and tends to fall to it.")
-        Degree.TWO in guided.degrees -> tr("La novità è ${name(Degree.TWO)}: sta un passo sopra casa e tende a tornarci.", "What’s new is ${name(Degree.TWO)}: it sits one step above home and tends to fall back to it.")
-        Degree.THREE in guided.degrees -> tr("${name(Degree.THREE).replaceFirstChar { it.uppercase() }} sta a metà strada tra casa e ${name(Degree.FIVE)}.", "${name(Degree.THREE).replaceFirstChar { it.uppercase() }} sits halfway between home and ${name(Degree.FIVE)}.")
+        Degree.TWO in guided.degrees -> tr("La novità è ${name(Degree.TWO)}: sta un passo sopra ${name(Degree.ONE)} e tende a tornarci.", "What’s new is ${name(Degree.TWO)}: it sits one step above home and tends to fall back to it.")
+        Degree.THREE in guided.degrees -> tr("${name(Degree.THREE).replaceFirstChar { it.uppercase() }} sta a metà strada tra ${name(Degree.ONE)} e ${name(Degree.FIVE)}.", "${name(Degree.THREE).replaceFirstChar { it.uppercase() }} sits halfway between home and ${name(Degree.FIVE)}.")
         else -> tr("${name(Degree.FIVE).replaceFirstChar { it.uppercase() }} sta quattro passi più in alto.", "${name(Degree.FIVE).replaceFirstChar { it.uppercase() }} sits four steps higher.")
     }
-    Text(tr("$explanation Tocca i gradini colorati: qui non devi rispondere.", "$explanation Tap the colored steps: you don’t have to answer here."), style = body(17.sp, Palette.muted))
+    Text(tr("$explanation Tocca i numeri colorati: qui non devi rispondere.", "$explanation Tap the colored steps: you don’t have to answer here."), style = body(17.sp, Palette.muted))
     Stairs(guided.degrees, playing?.cue, 270.dp, Modifier.padding(vertical = 24.dp), model::playStep)
     Listen(tr("Riascolta", "Listen again"), playing, model)
     SecondaryButton(tr("Sentili in un’altra tonalità", "Hear them in another key"), model::changeKey, Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -287,9 +289,9 @@ private val Examples.explanation
         Exercise.MELODY -> tr("Senti due brevi melodie. Sono identiche, oppure cambia una nota.", "You’ll hear two short melodies. They’re identical, or one note changes.")
         Exercise.ON_BEAT -> tr("Un clic accompagna la musica. A tempo cade insieme alla pulsazione, fuori tempo arriva prima o dopo.", "A click goes along with the music. On the beat it lands together with the pulse, off the beat it comes before or after.")
         Exercise.TAP -> tr("La pulsazione è il battito regolare che fa muovere il piede. Nel primo esempio la segna il clic.", "The pulse is the regular beat that makes your foot move. In the first example the click marks it.")
-        Exercise.RESOLVED -> tr("Casa è la nota su cui la melodia si riposa. Se si ferma altrove resta sospesa, come una frase a metà.", "Home is the note where the melody rests. If it stops anywhere else it’s left hanging, like half a sentence.")
-        Exercise.FIND_HOME -> tr("Ogni melodia ha una nota di riposo, la sua casa. Ascolta la melodia, poi la nota.", "Every melody has a note of rest, its home. Listen to the melody, then the note.")
-        Exercise.HOME_OR_NOT -> tr("Gli accordi fanno sentire dov’è casa. L’ultima nota può essere casa, oppure volerci arrivare.", "The chords let you hear where home is. The last note can be home, or want to get there.")
+        Exercise.RESOLVED -> tr("La nota di casa, o tonica, è quella su cui la melodia si riposa. Se si ferma altrove resta sospesa, come una frase a metà.", "Home is the note where the melody rests. If it stops anywhere else it’s left hanging, like half a sentence.")
+        Exercise.FIND_HOME -> tr("Ogni melodia ha una nota di riposo, la sua nota di casa. Ascolta la melodia, poi la nota.", "Every melody has a note of rest, its home. Listen to the melody, then the note.")
+        Exercise.HOME_OR_NOT -> tr("Gli accordi fanno sentire qual è la nota di casa. L’ultima nota può essere quella, oppure volerci arrivare.", "The chords let you hear where home is. The last note can be home, or want to get there.")
         Exercise.SING -> tr("Prima ascolta dove si riposa una melodia. Poi sentirai melodie sospese e canterai tu la nota di casa.", "First listen to where a melody rests. Then you’ll hear melodies left hanging and sing the home note yourself.")
         // Hanno il loro ascolto guidato, con i gradini della scala.
         Exercise.NUMBER, Exercise.REBUILD, Exercise.DEGREES, Exercise.DEGREE_MELODY,
@@ -300,26 +302,26 @@ private val Examples.explanation
         Exercise.WIDER -> tr("Un intervallo è la distanza tra due note. Più le note sono lontane, più l’intervallo è ampio.", "An interval is the distance between two notes. The farther apart the notes, the wider the interval.")
         Exercise.INTERVALS_UP -> tr("Ogni intervallo ha un nome. Una canzone che contiene quel salto aiuta a ricordarlo.", "Every interval has a name. A song that contains that leap helps you remember it.")
         Exercise.INTERVALS_DOWN -> tr("Gli stessi intervalli, ma dalla nota alta a quella bassa. In discesa cambiano anche le canzoni.", "The same intervals, but from the high note to the low one. Going down, the songs change too.")
-        Exercise.INTERVALS_IN_KEY -> tr("Il nome dice quanti gradini si contano, compresi i due estremi: dall’1 al 5 è una quinta.", "The name tells you how many degrees you count, including both ends: from 1 to 5 is a fifth.")
+        Exercise.INTERVALS_IN_KEY -> tr("Il nome dice quanti gradi si contano, compresi i due estremi: dall’1 al 5 è una quinta.", "The name tells you how many degrees you count, including both ends: from 1 to 5 is a fifth.")
         Exercise.FIND_INTERVAL -> tr("Senti tre coppie che partono dalla stessa nota. Una sola contiene l’intervallo che cerchi: ripassa come suonano.", "You’ll hear three pairs that start from the same note. Only one contains the interval you’re looking for: refresh how they sound.")
         Exercise.INTERVALS_TOGETHER -> tr("Le due note suonano insieme. Dopo ogni coppia le senti anche una alla volta.", "The two notes play together. After each pair you’ll also hear them one at a time.")
-        Exercise.CHORD_QUALITY -> tr("Un accordo sono più note insieme. Il maggiore suona più luminoso, il minore più scuro: cambia solo la nota in mezzo.", "A chord is several notes together. Major sounds brighter, minor darker: only the middle note changes.")
+        Exercise.CHORD_QUALITY -> tr("Un accordo è formato da più note suonate insieme. Quello maggiore ha un suono più luminoso, quello minore più scuro: cambia solo la nota in mezzo.", "A chord is several notes together. Major sounds brighter, minor darker: only the middle note changes.")
         Exercise.TOP_VOICE -> tr("Quando un accordo segue l’altro, la nota più alta disegna una melodia. Dopo gli accordi la senti da sola.", "When one chord follows another, the highest notes draw a melody. After the chords you’ll hear it on its own.")
         Exercise.BASS_VOICE -> tr("Il basso è la nota più grave, quella che regge l’accordo. Dopo gli accordi lo senti da solo.", "The bass is the lowest note, the one that holds up the chord. After the chords you’ll hear it on its own.")
         Exercise.CHORDS -> tr("Ogni accordo prende il numero dal grado su cui sta il basso, scritto in cifre romane. Il I è riposo, il V vuole tornarci", "Each chord takes its number from the degree the bass is on, written in Roman numerals. The I is rest, the V wants to go back to it") +
             if (items.size > 2) tr(", il IV se ne allontana.", ", the IV moves away from it.") else "."
-        Exercise.MODE -> tr("Una tonalità può essere maggiore, più luminosa, o minore, più scura. La casa resta la stessa: cambia soprattutto il 3.", "A key can be major, brighter, or minor, darker. Home stays the same: what changes most is the 3.")
+        Exercise.MODE -> tr("Una tonalità può essere maggiore, più luminosa, o minore, più scura. La tonica, cioè la nota di casa, resta la stessa: cambia soprattutto il 3.", "A key can be major, brighter, or minor, darker. Home stays the same: what changes most is the 3.")
         Exercise.MINOR_DEGREES -> ""
         Exercise.CHORD_TYPES -> tr("A un accordo si può aggiungere una quarta nota, la settima, che ne cambia il colore. Senti le note una alla volta e poi insieme.", "You can add a fourth note to a chord, the seventh, which changes its color. You’ll hear the notes one at a time and then together.")
-        Exercise.INVERSIONS -> tr("Al basso non c’è sempre la base, la nota che dà il nome all’accordo. Se c’è la terza o la quinta, è un rivolto.", "The bass isn’t always the root, the note that names the chord. If it’s the third or the fifth, it’s an inversion.")
+        Exercise.INVERSIONS -> tr("Al basso non c’è sempre la fondamentale, la nota che dà il nome all’accordo. Se c’è la terza o la quinta, è un rivolto.", "The bass isn’t always the root, the note that names the chord. If it’s the third or the fifth, it’s an inversion.")
         Exercise.COLOR_CHORDS -> tr("Le cifre minuscole indicano accordi minori. ", "Lowercase numerals mean minor chords. ") +
-            (if (items.size > 3) tr("Il ii prepara il V, il vi somiglia a casa.", "The ii leads to the V, the vi resembles home.") else if (items.first().first.startsWith("ii")) tr("Il ii somiglia al IV e di solito prepara il V.", "The ii resembles the IV and usually leads to the V.") else tr("Il vi somiglia al I, ma è più scuro.", "The vi resembles the I, but it’s darker."))
+            (if (items.size > 3) tr("Il ii prepara il V, il vi somiglia al I.", "The ii leads to the V, the vi resembles home.") else if (items.first().first.startsWith("ii")) tr("Il ii somiglia al IV e di solito prepara il V.", "The ii resembles the IV and usually leads to the V.") else tr("Il vi somiglia al I, ma è più scuro.", "The vi resembles the I, but it’s darker."))
         Exercise.COMPLETE -> tr("Questi giri si trovano in moltissime canzoni. Nelle domande manca un accordo: segui il basso per trovarlo.", "You’ll find these progressions in countless songs. In the questions one chord is missing: follow the bass to find it.") +
-            if (items.first().first.startsWith("i–")) tr(" In minore casa è i, e VI e VII sono maggiori.", " In minor, home is i, and VI and VII are major.") else ""
+            if (items.first().first.startsWith("i–")) tr(" In minore l’accordo di casa è i, e VI e VII sono maggiori.", " In minor, home is i, and VI and VII are major.") else ""
         Exercise.OUTSIDE -> tr("La musica vera a volte tocca note che non stanno nella scala. Dopo la nota senti tutta la scala: c’era o no?", "Real music sometimes touches notes that aren’t in the scale. After the note you’ll hear the whole scale: was it there or not?")
-        Exercise.CHROMATIC -> tr("Tra due gradini a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta.", "Between two degrees there’s sometimes an extra note. ♭ means a half step lower than the number, ♯ a half step higher.")
-        Exercise.KEY_CHANGE -> tr("A metà strada la musica può trovare una casa nuova. Alla fine senti la casa dell’inizio e poi quella d’arrivo.", "Halfway through, the music may find a new home. At the end you’ll hear the home it started from, then the one it reached.")
-        Exercise.NEW_KEY -> tr("Quando casa si sposta, la nota nuova era già un gradino della scala. Dopo la musica sali dalla casa vecchia fino alla nuova.", "When home moves, the new note was already a degree of the scale. After the music you’ll climb from the old home to the new one.")
+        Exercise.CHROMATIC -> tr("Tra due gradi a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta.", "Between two degrees there’s sometimes an extra note. ♭ means a half step lower than the number, ♯ a half step higher.")
+        Exercise.KEY_CHANGE -> tr("A metà strada la musica può cambiare tonalità: la nota di casa, la tonica, diventa un’altra. Alla fine senti la tonica dell’inizio e poi quella d’arrivo.", "Halfway through, the music may find a new home. At the end you’ll hear the home it started from, then the one it reached.")
+        Exercise.NEW_KEY -> tr("Quando cambia la tonalità, la nuova tonica era già un grado della scala. Dopo la musica sali dalla vecchia tonica fino alla nuova.", "When home moves, the new note was already a degree of the scale. After the music you’ll climb from the old home to the new one.")
         Exercise.CHANGED_BAR -> tr("Una frase è divisa in battute da quattro battiti. La seconda volta cambia una nota: conta in quale battuta.", "A phrase is divided into bars of four beats. The second time one note changes: count which bar it’s in.")
         Exercise.TRANSCRIBE -> tr("Ora scrivi melodie celebri con i numeri. Il ritmo non conta e un numero vale in ogni ottava.", "Now you’ll write famous melodies in numbers. The rhythm doesn’t matter, and a number counts in any octave.")
         Exercise.BLUES_SEVENTH -> tr("Nel blues quasi tutti gli accordi sono di settima: a 1, 3 e 5 si aggiunge il ♭7, che li rende più ruvidi.", "In the blues almost every chord is a seventh chord: the ♭7 is added to 1, 3 and 5 and makes them rougher.")
@@ -331,14 +333,14 @@ private val Examples.explanation
         Exercise.PENTATONIC -> tr("Due scale di cinque note, sopra lo stesso accordo. La differenza più chiara è la terza: bassa nella minore, alta nella maggiore.", "Two five-note scales over the same chord. The clearest difference is the third: low in minor, high in major.")
         Exercise.BLUES_SCALES -> tr("Il ♭3 c’è in tutte e due. Nella maggiore ha accanto il 3 e il suono è più dolce, nella minore il 3 non c’è mai.", "Both have the ♭3. In major the 3 sits next to it and the sound is sweeter, in minor the 3 is never there.")
         Exercise.BENDING -> tr("Tirando la corda la nota sale. Dal 4, mezzo tono arriva al ♭5 e un tono al 5.", "Bending the string raises the note. From the 4, a half step reaches the ♭5 and a whole step the 5.")
-        Exercise.MODE_COLOR -> tr("Sotto suona sempre la stessa nota di fondo, che è casa. Cambia una nota sola, e con lei il colore di tutta la scala.", "The same drone always plays underneath, and it’s home. Just one note changes, and with it the color of the whole scale.")
+        Exercise.MODE_COLOR -> tr("Sotto suona sempre la stessa nota di fondo, che è l’1. Cambia una nota sola, e con lei il colore di tutta la scala.", "The same drone always plays underneath, and it’s home. Just one note changes, and with it the color of the whole scale.")
         Exercise.MODES -> tr("Un modo è una scala con un colore suo, sopra la nota di fondo. ", "A mode is a scale with its own color, over the drone. ") +
             if (items.size > 2) tr("Maggiore e misolidio hanno la terza alta, dorico e minore bassa.", "Major and Mixolydian have a high third, Dorian and minor a low one.") else tr("Dorico e misolidio differiscono solo per la terza: bassa nel dorico, alta nel misolidio.", "Dorian and Mixolydian differ only in the third: low in Dorian, high in Mixolydian.")
-        Exercise.MORE_COLORS -> tr("Altre note che cambiano il colore di una scala. Senti quanto sono vicine a casa o al 5.", "More notes that change the color of a scale. Listen to how close they are to home or to the 5.")
+        Exercise.MORE_COLORS -> tr("Altre note che cambiano il colore di una scala. Senti quanto sono vicine all’1 o al 5.", "More notes that change the color of a scale. Listen to how close they are to home or to the 5.")
         Exercise.ALL_MODES -> tr("Il lidio è il più luminoso, il frigio uno dei più scuri.", "Lydian is the brightest, Phrygian one of the darkest.") + (if (items.size > 4) tr(" Il locrio non trova riposo: gli manca il 5.", " Locrian never comes to rest: it has no 5.") else "") + tr(" Cerca la nota che li distingue.", " Look for the note that tells them apart.")
         Exercise.BASS_LINE -> tr("Se segui il basso, sai già quali accordi stai sentendo. Prima senti gli accordi, poi solo la nota più grave.", "If you follow the bass, you already know which chords you’re hearing. First you’ll hear the chords, then just the lowest note.")
         Exercise.PROGRESSION -> tr("Un giro è una fila di accordi. Questi tre reggono moltissime canzoni: segui il basso per riconoscerli.", "A progression is a series of chords. These three hold up countless songs: follow the bass to recognize them.")
-        Exercise.STEP -> tr("Un passo porta al gradino accanto della scala. Un salto ne scavalca almeno uno.", "A step goes to the next degree of the scale. A leap skips over at least one.")
+        Exercise.STEP -> tr("Un passo porta al grado accanto della scala. Un salto ne scavalca almeno uno.", "A step goes to the next degree of the scale. A leap skips over at least one.")
         Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM ->
             tr("Quattro clic danno il tempo, poi arrivano le note. Una semiminima dura un battito; due crome si dividono un battito.", "Four clicks set the tempo, then the notes come. A quarter note lasts one beat; two eighth notes share a beat.")
     }
@@ -379,22 +381,22 @@ private val Exercise.wording
         Exercise.MELODY -> Wording(tr("Le due melodie sono uguali?", "Are the two melodies the same?"), tr("Ascolta le due melodie", "Hear the two melodies"))
         Exercise.ON_BEAT -> Wording(tr("Il clic va a tempo?", "Is the click on the beat?"), tr("Musica e clic", "Music and click"))
         Exercise.RESOLVED -> Wording(tr("La melodia è tornata a casa?", "Did the melody come home?"), tr("Ascolta la melodia", "Hear the melody"))
-        Exercise.HOME_OR_NOT -> Wording(tr("L’ultima nota è casa?", "Is the last note home?"), tr("Tonalità e nota", "Key and note"))
+        Exercise.HOME_OR_NOT -> Wording(tr("L’ultima nota è quella di casa?", "Is the last note home?"), tr("Tonalità e nota", "Key and note"))
         Exercise.STEP -> Wording(tr("Tra le due note c’è un passo o un salto?", "Is it a step or a leap between the two notes?"), tr("Tonalità e due note", "Key and two notes"))
         Exercise.PULL -> Wording(tr("L’ultima nota vuole salire o scendere?", "Does the last note want to go up or down?"), tr("Tonalità e nota", "Key and note"))
         Exercise.WIDER -> Wording(tr("Quale intervallo è più ampio?", "Which interval is wider?"), tr("Ascolta i due intervalli", "Hear the two intervals"))
         Exercise.CHORD_QUALITY -> Wording(tr("L’accordo è maggiore o minore?", "Is the chord major or minor?"), tr("Ascolta l’accordo", "Hear the chord"))
-        Exercise.TOP_VOICE -> Wording(tr("La voce più alta sale, resta o scende?", "Does the top voice go up, stay or go down?"), tr("Ascolta i due accordi", "Hear the two chords"))
+        Exercise.TOP_VOICE -> Wording(tr("La voce più acuta sale, resta o scende?", "Does the top voice go up, stay or go down?"), tr("Ascolta i due accordi", "Hear the two chords"))
         Exercise.BASS_VOICE -> Wording(tr("Il basso sale, resta o scende?", "Does the bass go up, stay or go down?"), tr("Ascolta i due accordi", "Hear the two chords"))
         Exercise.MODE -> Wording(tr("La tonalità è maggiore o minore?", "Is the key major or minor?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.INVERSIONS -> Wording(tr("Quale nota dell’accordo sta al basso?", "Which note of the chord is in the bass?"), tr("Ascolta l’accordo", "Hear the chord"))
         Exercise.OUTSIDE -> Wording(tr("C’è una nota fuori dalla scala?", "Is there a note outside the scale?"), tr("Tonalità e note", "Key and notes"))
-        Exercise.KEY_CHANGE -> Wording(tr("Alla fine la casa è la stessa?", "Is home the same at the end?"), tr("Ascolta la musica", "Hear the music"))
+        Exercise.KEY_CHANGE -> Wording(tr("Alla fine la tonalità è la stessa?", "Is home the same at the end?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.BLUES_SEVENTH -> Wording(tr("L’accordo è maggiore o di settima?", "Is the chord major or a seventh?"), tr("Ascolta l’accordo", "Hear the chord"))
         Exercise.BLUE_NOTE -> Wording(tr("Nella frase c’è la blue note?", "Is the blue note in the phrase?"), tr("Accordo e frase", "Chord and phrase"))
         Exercise.PENTATONIC -> Wording(tr("La pentatonica è minore o maggiore?", "Is the pentatonic minor or major?"), tr("Accordo e frase", "Chord and phrase"))
         Exercise.BLUES_SCALES -> Wording(tr("La scala blues è minore o maggiore?", "Is the blues scale minor or major?"), tr("Accordo e frase", "Chord and phrase"))
-        Exercise.BENDING -> Wording(tr("Quanto sale la nota tirata?", "How far up does the bent note go?"), tr("Ascolta il bending", "Hear the bend"))
+        Exercise.BENDING -> Wording(tr("Di quanto sale la nota tirata?", "How far up does the bent note go?"), tr("Ascolta il bending", "Hear the bend"))
         else -> Wording(title, tr("Ascolta", "Listen"))
     }
 
@@ -428,6 +430,9 @@ private val Option.icon
         Option.WHOLE_STEP -> Icons.bend
     }
 
+/** Con tre risposte, oltre queste lettere il pulsante è più largo degli altri. */
+private const val LONG_LABEL = 9
+
 @Composable
 private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Playing?, model: AppViewModel) {
     val wording = question.exercise.wording
@@ -440,7 +445,7 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
             val corner = RoundedCornerShape(22.dp)
             Column(
                 Modifier
-                    .weight(1f)
+                    .weight(if (question.options.size > 2 && option.label.length > LONG_LABEL) 1.5f else 1f)
                     .heightIn(min = 112.dp)
                     .clip(corner)
                     .background(if (option == asking.selection) Color(0xFFE3EAFD) else Color.White)
@@ -451,7 +456,12 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {
                 Icon(option.icon, null, Modifier.size(32.dp), tint = Palette.blue)
-                Text(option.label, style = display(if (question.options.size > 2) 19.sp else 21.sp), textAlign = TextAlign.Center)
+                if (question.options.size > 2) {
+                    // Una parola sola in poco spazio: se non ci sta si rimpicciolisce, invece di spezzarsi.
+                    BasicText(option.label, style = display(19.sp), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(10.sp, 19.sp, 1.sp))
+                } else {
+                    Text(option.label, style = display(21.sp), textAlign = TextAlign.Center)
+                }
             }
         }
     }
@@ -481,16 +491,16 @@ private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Play
             else AidText(tr("Dopo l’accordo senti solo la prima nota e la terza: più lontane è maggiore, più vicine è minore.", "After the chord you’ll hear just the root and the third: farther apart is major, closer is minor."))
         is VoiceQuestion -> NoteDrawing(question.notes, answered, playing)
         is ModeQuestion -> if (!answered) AidText(tr("Dopo la musica senti l’1 e il 3: più lontani è maggiore, più vicini è minore.", "After the music you’ll hear the 1 and the 3: farther apart is major, closer is minor."))
-        is InversionQuestion -> if (!answered) AidText(tr("Dopo senti lo stesso accordo con la base al basso: il basso è rimasto lì, o è sceso?", "Then you’ll hear the same chord with the root in the bass: did the bass stay there, or go down?"))
+        is InversionQuestion -> if (!answered) AidText(tr("Dopo senti lo stesso accordo con la fondamentale al basso: il basso è rimasto lì, o è sceso?", "Then you’ll hear the same chord with the root in the bass: did the bass stay there, or go down?"))
         is OutsideQuestion ->
             if (answered) { if (question.notes.size > 1) NoteDrawing(question.notes, true, playing) } else AidText(tr("Dopo la nota senti tutta la scala: la ritrovi?", "After the note you’ll hear the whole scale: can you find it there?"))
-        is KeyChangeQuestion -> if (!answered) AidText(tr("Dopo la musica senti la casa dell’inizio e poi quella della fine: sono la stessa nota?", "After the music you’ll hear the home from the start, then the one from the end: are they the same note?"))
+        is KeyChangeQuestion -> if (!answered) AidText(tr("Dopo la musica senti la tonica dell’inizio e poi quella della fine: sono la stessa nota?", "After the music you’ll hear the home from the start, then the one from the end: are they the same note?"))
         is SeventhQuestion -> if (!answered) AidText(tr("Dopo l’accordo senti l’1 e il ♭7: il ♭7 c’era già?", "After the chord you’ll hear the 1 and the ♭7: was the ♭7 already there?"))
         is BlueNoteQuestion -> if (!answered) AidText(tr("Dopo senti la frase senza blue note: è uguale a prima?", "Then you’ll hear the phrase without the blue note: is it the same as before?"))
         is PentatonicQuestion -> if (!answered) AidText(tr("Dopo la frase senti solo l’1 e la terza: più vicini è minore, più lontani è maggiore.", "After the phrase you’ll hear just the 1 and the third: closer is minor, farther apart is major."))
         is BluesScaleQuestion -> if (!answered) AidText(tr("Dopo la frase senti il ♭3 da solo: se sale al 3 è maggiore, se scende all’1 è minore.", "After the phrase you’ll hear the ♭3 on its own: if it rises to the 3 it’s major, if it falls to the 1 it’s minor."))
         is BendingQuestion -> if (!answered) AidText(tr("Dopo senti la nota di partenza e quella d’arrivo.", "Then you’ll hear the starting note and the one it reaches."))
-        is HomeOrNotQuestion -> if (!answered) AidText(tr("Dopo la nota senti la strada fino a casa. Se era già casa, si ripete soltanto.", "After the note you’ll hear the way home. If it was already home, it just repeats."))
+        is HomeOrNotQuestion -> if (!answered) AidText(tr("Dopo la nota senti la strada fino a casa. Se era già la nota di casa, si ripete soltanto.", "After the note you’ll hear the way home. If it was already home, it just repeats."))
     }
 }
 
@@ -718,7 +728,7 @@ private fun ComposeContent(asking: Asking, question: ComposeQuestion, playing: P
 
 @Composable
 private fun FindHomeContent(asking: Asking, question: FindHomeQuestion, playing: Playing?, model: AppViewModel) {
-    Title(tr("Quale nota è casa?", "Which note is home?"))
+    Title(tr("Qual è la nota di casa?", "Which note is home?"))
     Listen(tr("Melodia e tre note", "Melody and three notes"), playing, model)
     Text(
         if (asking.aidVisible && asking.feedback == null) tr("In sottofondo senti sempre la nota di casa: quale delle tre è la stessa?", "The home note plays in the background all along: which of the three is the same?")
@@ -762,8 +772,8 @@ private fun SingContent(asking: Asking, playing: Playing?, model: AppViewModel) 
     Listen(tr("Ascolta la melodia", "Hear the melody"), playing, model)
     Text(
         when {
-            asking.feedback != null -> tr("La linea gialla è casa, quella blu è la tua voce.", "The yellow line is home, the blue one is your voice.")
-            voice.listening -> tr("Ora tocca a te: canta casa e tieni la nota, nell’ottava che preferisci.", "Now it’s your turn: sing home and hold the note, in whichever octave you like.")
+            asking.feedback != null -> tr("La linea gialla è la nota di casa, quella blu è la tua voce.", "The yellow line is home, the blue one is your voice.")
+            voice.listening -> tr("Ora tocca a te: canta la nota di casa e tienila, nell’ottava che preferisci.", "Now it’s your turn: sing home and hold the note, in whichever octave you like.")
             else -> tr("La melodia resta sospesa. Quando finisce, canta la nota su cui si riposerebbe.", "The melody is left hanging. When it ends, sing the note it would rest on.")
         },
         style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
@@ -771,7 +781,7 @@ private fun SingContent(asking: Asking, playing: Playing?, model: AppViewModel) 
     Box(
         Modifier.padding(top = 14.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)
             .border(3.dp, if (voice.listening && asking.feedback == null) Palette.blue else Palette.line, RoundedCornerShape(22.dp))
-            .semantics { contentDescription = tr("Altezza della voce rispetto a casa", "Height of your voice compared to home") }
+            .semantics { contentDescription = tr("Altezza della voce rispetto alla nota di casa", "Height of your voice compared to home") }
             .drawBehind {
                 fun y(semitones: Double) = (size.height / 2 - semitones / 7 * size.height / 2).toFloat()
                 // La fascia chiara è la tolleranza di mezzo semitono.
@@ -1122,7 +1132,7 @@ private fun ChordContent(asking: Asking, question: ChordQuestion, playing: Playi
     Listen(tr("Tonalità e accordo", "Key and chord"), playing, model)
     if (asking.aidVisible || answered) {
         Stairs(question.choices.map { it.root }, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
-        if (!answered) AidText(tr("Dopo l’accordo senti il suo basso da solo: su quale gradino sta?", "After the chord you’ll hear its bass on its own: which degree is it on?"))
+        if (!answered) AidText(tr("Dopo l’accordo senti il suo basso da solo: su quale grado sta?", "After the chord you’ll hear its bass on its own: which degree is it on?"))
     }
     HarmonyChoices(question.choices, asking, model)
 }

@@ -19,7 +19,7 @@ enum class Theme(val words: Words) {
     CHORDS("Accordi" en "Chords"),
     BASS("Basso" en "Bass"),
     MODE("Maggiore e minore" en "Major and minor"),
-    KEY("Casa e tonalità" en "Home and key"),
+    KEY("Tonica e tonalità" en "Home and key"),
     RHYTHM("Ritmo" en "Rhythm"),
     ;
 
@@ -136,7 +136,7 @@ class SessionPlan(
         const val QUESTIONS = 12
         private const val REVIEWS = 4
         private const val THEMED = 4
-        val REAL = "Musica reale" en "Real music"
+        val REAL = "Musica vera" en "Real music"
 
         /** Un frammento da trascrivere e un giro di accordi, ogni giorno. */
         val REAL_MUSIC = listOf(Exercise.TRANSCRIBE, Exercise.COMPLETE)

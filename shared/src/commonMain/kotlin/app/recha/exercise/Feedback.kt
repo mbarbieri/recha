@@ -102,13 +102,13 @@ private fun SameQuestion.checkSame(given: Any): Feedback {
     return if (first == second) {
         val other = if (first + distance in RANGE) first + distance else first - distance
         Feedback(
-            false, tr("Erano uguali", "They were the same"), tr("Le due note sono identiche: tra loro non c’è nessuno scalino.", "The two notes are identical: there’s no gap at all between them."),
+            false, tr("Erano uguali", "They were the same"), tr("Le due note sono identiche: tra loro non c’è nessuna differenza.", "The two notes are identical: there’s no gap at all between them."),
             melody(listOf(first, other), 1.0, listOf(null, null)), real, tr("Due diverse", "Two different ones"), tr("Le due note", "The two notes"),
         )
     } else {
         val little = if (distance <= 2) tr("un po’ ", "a little ") else ""
         Feedback(
-            false, tr("Erano diverse", "They were different"), tr("La seconda è $little$higher. Ascolta lo scalino.", "The second is $little$higher. Listen for the gap."),
+            false, tr("Erano diverse", "They were different"), tr("La seconda è $little$higher. Ascolta la differenza.", "The second is $little$higher. Listen for the gap."),
             melody(listOf(first, first), 1.0, listOf(null, null)), real, tr("Due uguali", "Two the same"), tr("Le due note", "The two notes"),
         )
     }
@@ -197,7 +197,7 @@ private fun TapQuestion.checkTaps(taps: List<Long>): Feedback {
 
 private fun ResolvedQuestion.checkResolved(given: Any): Feedback {
     val home = answer == Option.RESOLVED
-    if (given == answer) return Feedback(true, RIGHT, if (home) tr("L’ultima nota è casa.", "The last note is home.") else tr("Manca ancora un passo per arrivare a casa.", "It’s still one move away from home."))
+    if (given == answer) return Feedback(true, RIGHT, if (home) tr("L’ultima nota è quella di casa.", "The last note is home.") else tr("Manca ancora un passo per arrivare a casa.", "It’s still one move away from home."))
     val ending = steps.takeLast(3)
     return if (home) {
         val before = if (suspendedOn == 3) 2 else 0
@@ -221,7 +221,7 @@ private fun FindHomeQuestion.checkFindHome(given: Int): Feedback {
         Score(score.events.mapIndexed { i, e -> e.copy(cue = if (i == 0) given else if (i == score.events.lastIndex) answer else null) })
     }
     return Feedback(
-        false, tr("Casa era la ${ORDINALS[answer]}", "Home was the ${ORDINALS[answer]} one"), tr("La nota che hai scelto vuole ancora muoversi. Senti dove si ferma.", "The note you chose still wants to move. Listen to where it settles."),
+        false, tr("La nota di casa era la ${ORDINALS[answer]}", "Home was the ${ORDINALS[answer]} one"), tr("La nota che hai scelto vuole ancora muoversi. Senti dove si ferma.", "The note you chose still wants to move. Listen to where it settles."),
         choice(given), path, tr("La tua", "Yours"), tr("Fino a casa", "All the way home"),
     )
 }
@@ -229,25 +229,25 @@ private fun FindHomeQuestion.checkFindHome(given: Int): Feedback {
 private fun HomeOrNotQuestion.checkHome(given: Any): Feedback {
     val upper = step >= 6
     if (given == answer) {
-        val text = if (answer == Option.NOT_HOME) tr("Questa nota vuole ancora muoversi.", "This note still wants to move.") else if (upper) tr("È casa, un’ottava più in alto.", "It’s home, an octave higher.") else tr("Sei a casa.", "You’re home.")
+        val text = if (answer == Option.NOT_HOME) tr("Questa nota vuole ancora muoversi.", "This note still wants to move.") else if (upper) tr("È la nota di casa, un’ottava più in alto.", "It’s home, an octave higher.") else tr("Sei a casa.", "You’re home.")
         return Feedback(true, RIGHT, text)
     }
     return if (answer == Option.HOME) {
-        val octave = if (upper) tr(" Era casa un’ottava più in alto.", " It was home an octave higher.") else ""
-        Feedback(false, tr("Era casa", "It was home"), tr("Questa nota non doveva più muoversi.$octave", "This note didn’t need to move any more.$octave"), note, inKey, tr("La nota", "The note"), tr("Dopo gli accordi", "After the chords"))
+        val octave = if (upper) tr(" Era la nota di casa, un’ottava più in alto.", " It was home an octave higher.") else ""
+        Feedback(false, tr("Era la nota di casa", "It was home"), tr("Questa nota non doveva più muoversi.$octave", "This note didn’t need to move any more.$octave"), note, inKey, tr("La nota", "The note"), tr("Dopo gli accordi", "After the chords"))
     } else {
-        Feedback(false, tr("Non era casa", "It wasn’t home"), tr("Questa nota vuole ancora muoversi. Senti dove arriva.", "This note still wants to move. Listen to where it ends up."), note, walkHome, tr("La nota", "The note"), tr("Fino a casa", "All the way home"))
+        Feedback(false, tr("Non era la nota di casa", "It wasn’t home"), tr("Questa nota vuole ancora muoversi. Senti dove arriva.", "This note still wants to move. Listen to where it ends up."), note, walkHome, tr("La nota", "The note"), tr("Fino a casa", "All the way home"))
     }
 }
 
 private fun SingQuestion.checkSing(given: Double): Feedback {
     val distance = distance(given)
-    if (abs(distance) <= 0.5) return Feedback(true, RIGHT, tr("Hai cantato casa.", "You sang home."))
+    if (abs(distance) <= 0.5) return Feedback(true, RIGHT, tr("Hai cantato la nota di casa.", "You sang home."))
     val much = if (abs(distance) < 1.5) tr("un po’ ", "a little ") else ""
     val where = if (distance > 0) tr("alto", "high") else tr("basso", "low")
     return Feedback(
-        false, tr("Non era ancora casa", "Not home yet"), tr("Hai cantato ${much}più in $where.", "You sang ${much}too $where."),
-        melody(listOf(tonic + distance.roundToInt()), 1.2, listOf(null)), home, tr("La tua", "Yours"), tr("Casa", "Home"),
+        false, tr("Non era ancora la nota di casa", "Not home yet"), tr("Hai cantato ${much}più in $where.", "You sang ${much}too $where."),
+        melody(listOf(tonic + distance.roundToInt()), 1.2, listOf(null)), home, tr("La tua", "Yours"), tr("Nota di casa", "Home"),
     )
 }
 
@@ -307,10 +307,10 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
     if (given == answer) {
         val text = when (answer) {
             Degree.ONE -> tr("Sei a casa.", "You’re home.")
-            Degree.TWO -> tr("Un passo sopra casa.", "One step above home.")
-            Degree.THREE -> tr("Due passi sopra casa.", "Two steps above home.")
-            Degree.FOUR -> tr("Tre passi sopra casa.", "Three steps above home.")
-            Degree.FIVE -> tr("Quattro passi sopra casa.", "Four steps above home.")
+            Degree.TWO -> tr("Un passo sopra l’1.", "One step above home.")
+            Degree.THREE -> tr("Due passi sopra l’1.", "Two steps above home.")
+            Degree.FOUR -> tr("Tre passi sopra l’1.", "Three steps above home.")
+            Degree.FIVE -> tr("Quattro passi sopra l’1.", "Four steps above home.")
             Degree.SIX -> tr("Salendo di due passi sei a casa.", "Go up two steps and you’re home.")
             Degree.SEVEN -> tr("Salendo di un passo sei a casa.", "Go up one step and you’re home.")
         } + if (mode == Mode.MINOR && answer in LOWERED) tr(" In minore è mezzo tono più basso.", " In minor it’s a half step lower.") else ""
@@ -323,9 +323,9 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
             compareSteps(low, high)
         }
         answer == Degree.ONE ->
-            tr("Questa nota era già casa: non doveva più muoversi. ${names.from(given).cap()} ${stepsHome(given)}.", "This note was already home: it didn’t need to move any more. ${names.from(given).cap()} ${stepsHome(given)}.")
+            tr("Questa nota era già quella di casa: non doveva più muoversi. ${names.from(given).cap()} ${stepsHome(given)}.", "This note was already home: it didn’t need to move any more. ${names.from(given).cap()} ${stepsHome(given)}.")
         else ->
-            tr("Non era ancora casa. ${names.from(answer).cap()} ${stepsHome(answer)}.", "It wasn’t home yet. ${names.from(answer).cap()} ${stepsHome(answer)}.")
+            tr("Non era ancora la nota di casa. ${names.from(answer).cap()} ${stepsHome(answer)}.", "It wasn’t home yet. ${names.from(answer).cap()} ${stepsHome(answer)}.")
     }
     // Il 6 e il 7 si confrontano nell'ottava più vicina alla nota sentita, che può essere sotto casa.
     val homes = if (given.homeStep == 7) listOf(home - 12, home) else listOf(home)
@@ -354,15 +354,15 @@ private fun compareSequences(given: List<Degree>, answer: List<Degree>, mine: Sc
 
 private fun StepQuestion.checkStep(given: Any): Feedback {
     val between = abs(second - first) - 1
-    val skipped = if (between == 1) tr("c’è un gradino", "there’s one degree") else if (between == 2) tr("ci sono due gradini", "there are two degrees") else tr("ci sono tre gradini", "there are three degrees")
+    val skipped = if (between == 1) tr("c’è un grado", "there’s one degree") else if (between == 2) tr("ci sono due gradi", "there are two degrees") else tr("ci sono tre gradi", "there are three degrees")
     if (given == answer) {
-        return Feedback(true, RIGHT, if (between == 0) tr("Le due note sono su gradini vicini.", "The two notes are on neighboring degrees.") else tr("In mezzo $skipped.", "In between $skipped."))
+        return Feedback(true, RIGHT, if (between == 0) tr("Le due note sono su gradi vicini.", "The two notes are on neighboring degrees.") else tr("In mezzo $skipped.", "In between $skipped."))
     }
     fun pair(to: Int) = melody(listOf(note(first), note(to)), cues = listOf(null, null))
     val real = melody(listOf(note(first), note(second)))
     if (between == 0) {
         return Feedback(
-            false, tr("Era un passo", "It was a step"), tr("Le due note sono su gradini vicini: in mezzo non ce n’è nessun altro.", "The two notes are on neighboring degrees: there’s nothing in between."),
+            false, tr("Era un passo", "It was a step"), tr("Le due note sono su gradi vicini: in mezzo non ce n’è nessun altro.", "The two notes are on neighboring degrees: there’s nothing in between."),
             pair(first + leap), real, tr("Un salto", "A leap"), tr("Il passo", "The step"),
         )
     }
@@ -456,7 +456,7 @@ private fun MissingQuestion.checkMissing(given: Degree): Feedback {
     val text = tr("Tra ${names.withArticle(Degree.at(steps[i - 1]))} e ${names.withArticle(Degree.at(steps[i + 1]))} c’era un salto.", "Between ${names.withArticle(Degree.at(steps[i - 1]))} and ${names.withArticle(Degree.at(steps[i + 1]))} there was a leap.")
     if (given == answer) return Feedback(true, tr("Giusto, mancava ${names.withArticle(answer)}!", "Correct, ${names.withArticle(answer)} was missing!"), text)
     return Feedback(
-        false, tr("Mancava ${names.withArticle(answer)}", "${names.withArticle(answer).cap()} was missing"), tr("$text Senti dove la scala salta un gradino.", "$text Listen for where the scale skips a degree."),
+        false, tr("Mancava ${names.withArticle(answer)}", "${names.withArticle(answer).cap()} was missing"), tr("$text Senti dove la scala salta un grado.", "$text Listen for where the scale skips a degree."),
         without(given), without(answer), tr("Senza ${names.withArticle(given)}", "Without ${names.withArticle(given)}"), tr("Senza ${names.withArticle(answer)}", "Without ${names.withArticle(answer)}"),
     )
 }
@@ -474,7 +474,7 @@ private fun WiderQuestion.checkWider(given: Any): Feedback {
 
 /** «È la distanza dall’1 al 5.» In discesa i due gradi si scambiano. */
 private fun Interval.inScale(up: Boolean): String {
-    if (this == Interval.OCTAVE) return tr("È la distanza da una casa all’altra.", "It’s the distance from one home to the next.")
+    if (this == Interval.OCTAVE) return tr("È la distanza tra una nota di casa e la successiva.", "It’s the distance from one home to the next.")
     val high = if (to.step < from.step) tr(" in alto", " up high") else ""
     return if (up) tr("È la distanza ${names.from(from)} ${names.to(to)}$high.", "It’s the distance ${names.from(from)} ${names.to(to)}$high.") else tr("È la distanza ${names.from(to)}$high ${names.to(from)}.", "It’s the distance ${names.from(to)}$high ${names.to(from)}.")
 }
@@ -495,7 +495,7 @@ private val FAMILIES get() = listOf(tr("una seconda", "a second"), tr("una terza
 private fun KeyIntervalQuestion.checkInterval(given: Interval): Feedback {
     fun high(step: Int) = if (step == 7) tr(" in alto", " up high") else ""
     val number = abs(to - from) + 1
-    val count = tr("${names.from(Degree.at(from)).cap()}${high(from)} ${names.to(Degree.at(to))}${high(to)} si contano ${NUMBERS[number - 2]} gradini", "${names.from(Degree.at(from)).cap()}${high(from)} ${names.to(Degree.at(to))}${high(to)} you count ${NUMBERS[number - 2]} degrees")
+    val count = tr("${names.from(Degree.at(from)).cap()}${high(from)} ${names.to(Degree.at(to))}${high(to)} si contano ${NUMBERS[number - 2]} gradi", "${names.from(Degree.at(from)).cap()}${high(from)} ${names.to(Degree.at(to))}${high(to)} you count ${NUMBERS[number - 2]} degrees")
     if (given == answer) return Feedback(true, tr("Giusto, è ${answer.indefinite}!", "Correct, it’s ${answer.indefinite}!"), "$count.")
     // Se il numero è giusto resta da sentire se è maggiore o minore.
     val quality = if (given.number == number) tr(" È", " It’s") + " ${answer.compare(given)}." else ""
@@ -519,7 +519,7 @@ private fun FindIntervalQuestion.checkFindInterval(given: Int): Feedback {
 
 private fun ChordQualityQuestion.checkQuality(given: Any): Feedback {
     val third = if (answer == Option.MAJOR) Interval.MAJOR_THIRD else Interval.MINOR_THIRD
-    val text = tr("Sopra la nota di base c’è ${third.indefinite}.", "Above the root there’s ${third.indefinite}.")
+    val text = tr("Sopra la fondamentale, la nota che dà il nome all’accordo, c’è ${third.indefinite}.", "Above the root there’s ${third.indefinite}.")
     if (given == answer) return Feedback(true, tr("Giusto, è ${answer.label.midSentence()}!", "Correct, it’s ${answer.label.midSentence()}!"), text)
     val where = if (answer == Option.MAJOR) tr("più alta", "higher") else tr("più bassa", "lower")
     val other = if (answer == Option.MAJOR) Option.MINOR else Option.MAJOR
@@ -530,7 +530,7 @@ private fun ChordQualityQuestion.checkQuality(given: Any): Feedback {
 }
 
 private fun VoiceQuestion.checkVoice(given: Any): Feedback {
-    val (name, short) = if (voice == Voice.TOP) tr("La voce alta", "The top voice") to tr("Solo la voce alta", "Just the top voice") else tr("Il basso", "The bass") to tr("Solo il basso", "Just the bass")
+    val (name, short) = if (voice == Voice.TOP) tr("La voce acuta", "The top voice") to tr("Solo la voce acuta", "Just the top voice") else tr("Il basso", "The bass") to tr("Solo il basso", "Just the bass")
     val (first, second) = notes
     fun moves(from: Int, to: Int) = if (to > from) tr("sale", "goes up") else if (to < from) tr("scende", "goes down") else tr("resta fermo", "stays put")
     val text = if (first == second) {
@@ -542,8 +542,8 @@ private fun VoiceQuestion.checkVoice(given: Any): Feedback {
     // Chi sbaglia spesso ha seguito l'altra voce.
     val (a, b) = notes(if (voice == Voice.TOP) Voice.BASS else Voice.TOP)
     val followed = if (b > a) Option.UP else if (b < a) Option.DOWN else Option.STILL
-    val hint = if (given != followed) "" else if (voice == Voice.TOP) tr(" È il basso che ${moves(a, b)}.", " It’s the bass that ${moves(a, b)}.") else tr(" È la voce alta che ${if (a == b) "resta ferma" else moves(a, b)}.", " It’s the top voice that ${moves(a, b)}.")
-    return Feedback(false, tr("Era «${answer.label.midSentence()}»", "It was “${answer.label.midSentence()}”"), tr("$text$hint Ora ${if (voice == Voice.TOP) "senti solo la voce alta" else "senti solo il basso"}.", "$text$hint Now listen to ${if (voice == Voice.TOP) "just the top voice" else "just the bass"}."), sound, alone, tr("Gli accordi", "The chords"), short)
+    val hint = if (given != followed) "" else if (voice == Voice.TOP) tr(" È il basso che ${moves(a, b)}.", " It’s the bass that ${moves(a, b)}.") else tr(" È la voce acuta che ${if (a == b) "resta ferma" else moves(a, b)}.", " It’s the top voice that ${moves(a, b)}.")
+    return Feedback(false, tr("Era «${answer.label.midSentence()}»", "It was “${answer.label.midSentence()}”"), tr("$text$hint Ora ${if (voice == Voice.TOP) "senti solo la voce acuta" else "senti solo il basso"}.", "$text$hint Now listen to ${if (voice == Voice.TOP) "just the top voice" else "just the bass"}."), sound, alone, tr("Gli accordi", "The chords"), short)
 }
 
 /** Che effetto fa un accordo dentro la tonalità. */
@@ -553,9 +553,9 @@ private val Harmony.effect
         Harmony.SUBDOMINANT, Harmony.MINOR_SUBDOMINANT -> tr("si allontana da casa, senza fretta di tornarci", "moves away from home, in no hurry to return")
         Harmony.DOMINANT -> tr("è in tensione e vuole tornare a casa", "is tense and wants to go back home")
         Harmony.SUPERTONIC -> tr("è minore e di solito prepara il V", "is minor and usually leads to the V")
-        Harmony.SUBMEDIANT -> tr("è minore: somiglia a casa, ma più scuro", "is minor: it resembles home, but darker")
+        Harmony.SUBMEDIANT -> tr("è minore: somiglia al I, ma è più scuro", "is minor: it resembles home, but darker")
         Harmony.MINOR_SUBMEDIANT -> tr("è maggiore: porta luce in una tonalità minore", "is major: it brings light into a minor key")
-        Harmony.MINOR_SUBTONIC -> tr("è maggiore e sta un passo sotto casa, dove tende a salire", "is major and sits one step below home, where it tends to rise")
+        Harmony.MINOR_SUBTONIC -> tr("è maggiore e sta un passo sotto l’accordo di casa, verso cui tende a salire", "is major and sits one step below home, where it tends to rise")
     }
 
 private fun ChordQuestion.checkChord(given: Harmony): Feedback {
@@ -577,7 +577,7 @@ private fun ProgressionQuestion.checkProgression(given: List<Harmony>): Feedback
     } else {
         tr("Il ${BEATS[i]} accordo era ${answer[i].label}, non ${given[i].label}: il basso stava ${names.on(answer[i].root)}.", "The ${BEATS[i]} chord was ${answer[i].label}, not ${given[i].label}: the bass was ${names.on(answer[i].root)}.")
     }
-    val rest = if (wrong.size > 1) tr(" In tutto era $all.", " The whole thing was $all.") else tr(" Il resto è giusto.", " The rest is right.")
+    val rest = if (wrong.size > 1) tr(" Il giro era $all.", " The whole thing was $all.") else tr(" Il resto è giusto.", " The rest is right.")
     val mine = replaced(given)
     return Feedback(
         false, if (wrong.size == 1) tr("Quasi", "Almost") else tr("Riascolta la differenza", "Listen to the difference"), detail + rest,
@@ -587,7 +587,7 @@ private fun ProgressionQuestion.checkProgression(given: List<Harmony>): Feedback
 
 private fun ModeQuestion.checkMode(given: Option): Feedback {
     val minor = answer == Option.MINOR
-    val text = if (minor) tr("Il 3 è mezzo tono più basso che in maggiore: tutto suona più scuro.", "The 3 is a half step lower than in major: everything sounds darker.") else tr("Il 3 è mezzo tono più alto che in minore: tutto suona più luminoso.", "The 3 is a half step higher than in minor: everything sounds brighter.")
+    val text = if (minor) tr("Il 3 è mezzo tono più basso che in maggiore: tutto ha un suono più scuro.", "The 3 is a half step lower than in major: everything sounds darker.") else tr("Il 3 è mezzo tono più alto che in minore: tutto ha un suono più luminoso.", "The 3 is a half step higher than in minor: everything sounds brighter.")
     if (given == answer) return Feedback(true, tr("Giusto, è ${answer.label.midSentence()}!", "Correct, it’s ${answer.label.midSentence()}!"), text)
     return Feedback(
         false, tr("Era ${answer.label.midSentence()}", "It was ${answer.label.midSentence()}"), tr("$text Ascolta la stessa musica nei due modi.", "$text Listen to the same music both ways."),
@@ -609,7 +609,7 @@ private fun ChordTypeQuestion.checkType(given: ChordType): Feedback {
 
 private fun InversionQuestion.checkInversion(given: Option): Feedback {
     val text = when (answer) {
-        Option.ROOT -> tr("Al basso c’è la nota che dà il nome all’accordo: suona fermo e stabile.", "The bass has the note that names the chord: it sounds firm and stable.")
+        Option.ROOT -> tr("Al basso c’è la nota che dà il nome all’accordo: ha un suono fermo e stabile.", "The bass has the note that names the chord: it sounds firm and stable.")
         Option.THIRD -> tr("Al basso c’è la terza: l’accordo è più leggero e vuole muoversi.", "The bass has the third: the chord is lighter and wants to move.")
         else -> tr("Al basso c’è la quinta: l’accordo sembra restare in bilico.", "The bass has the fifth: the chord seems to hang in the balance.")
     }
@@ -642,12 +642,12 @@ private fun OutsideQuestion.checkOutside(given: Any): Feedback {
     val place = tr("tra ${names.withArticle(stranger.lower)} e ${names.withArticle(stranger.upper)}", "between ${names.withArticle(stranger.lower)} and ${names.withArticle(stranger.upper)}")
     val which = if (outside.size == 1) tr("Era", "It was") else tr("La ${ORDINALS[index]} nota era", "The ${ORDINALS[index]} note was")
     val outsideText = tr("$which ${stranger.withArticle}, che sta $place.", "$which ${stranger.withArticle}, which sits $place.")
-    if (given == answer) return Feedback(true, RIGHT, if (answer == Option.OUTSIDE) outsideText else tr("Ogni nota sta su un gradino della scala.", "Every note is on a degree of the scale."))
+    if (given == answer) return Feedback(true, RIGHT, if (answer == Option.OUTSIDE) outsideText else tr("Ogni nota sta su un grado della scala.", "Every note is on a degree of the scale."))
     return if (answer == Option.OUTSIDE) {
         Feedback(false, tr("Era fuori dalla scala", "It was outside the scale"), tr("$outsideText Ascolta come sarebbe nella scala.", "$outsideText Listen to how it would sound inside the scale."), play(Option.INSIDE), play(answer), tr("Nella scala", "In the scale"), tr("Fuori scala", "Outside the scale"))
     } else {
         Feedback(
-            false, tr("Era nella scala", "It was in the scale"), tr("Ogni nota sta su un gradino della scala. Ascolta come sarebbe con una nota fuori.", "Every note is on a degree of the scale. Listen to how it would sound with a note outside it."),
+            false, tr("Era nella scala", "It was in the scale"), tr("Ogni nota sta su un grado della scala. Ascolta come sarebbe con una nota fuori.", "Every note is on a degree of the scale. Listen to how it would sound with a note outside it."),
             play(Option.OUTSIDE), play(answer), tr("Fuori scala", "Outside the scale"), tr("Nella scala", "In the scale"),
         )
     }
@@ -657,7 +657,7 @@ private fun ChromaticQuestion.checkChromatic(given: Chromatic): Feedback {
     val text = tr("Sta tra ${names.withArticle(answer.lower)} e ${names.withArticle(answer.upper)}.", "It sits between ${names.withArticle(answer.lower)} and ${names.withArticle(answer.upper)}.")
     if (given == answer) return Feedback(true, tr("Giusto, è ${answer.withArticle}!", "Correct, it’s ${answer.withArticle}!"), text)
     return Feedback(
-        false, tr("Era ${answer.withArticle}", "It was ${answer.withArticle}"), tr("$text Ascolta i due gradini e la nota in mezzo.", "$text Listen to the two degrees and the note in between."),
+        false, tr("Era ${answer.withArticle}", "It was ${answer.withArticle}"), tr("$text Ascolta i due gradi e la nota in mezzo.", "$text Listen to the two degrees and the note in between."),
         between(given), between(answer), given.label, answer.label,
     )
 }
@@ -665,23 +665,23 @@ private fun ChromaticQuestion.checkChromatic(given: Chromatic): Feedback {
 private fun KeyChangeQuestion.checkKeyChange(given: Any): Feedback {
     val changed = answer == Option.NEW_KEY
     val text = if (changed) {
-        tr("La casa nuova sta ${Interval.of(path.shift).indefinite} più in ${if (path.shift > 0) "alto" else "basso"}.", "The new home is ${Interval.of(path.shift).indefinite} ${if (path.shift > 0) "higher" else "lower"}.")
+        tr("La nuova tonica sta ${Interval.of(path.shift).indefinite} più in ${if (path.shift > 0) "alto" else "basso"}.", "The new home is ${Interval.of(path.shift).indefinite} ${if (path.shift > 0) "higher" else "lower"}.")
     } else {
         tr("La musica si riposa sulla stessa nota da cui era partita.", "The music rests on the same note it started from.")
     }
     if (given == answer) return Feedback(true, RIGHT, text)
     return Feedback(
-        false, if (changed) tr("La casa era cambiata", "Home had changed") else tr("La casa era la stessa", "Home was the same"), tr("$text Confronta le due case.", "$text Compare the two homes."),
-        path.oldHome, path.newHome, tr("Casa all’inizio", "Home at the start"), tr("Casa alla fine", "Home at the end"),
+        false, if (changed) tr("La tonalità era cambiata", "Home had changed") else tr("La tonalità era la stessa", "Home was the same"), tr("$text Confronta le due toniche.", "$text Compare the two homes."),
+        path.oldHome, path.newHome, tr("Tonica all’inizio", "Home at the start"), tr("Tonica alla fine", "Home at the end"),
     )
 }
 
 private fun NewKeyQuestion.checkNewKey(given: Degree): Feedback {
     val color = if (path.mode == Mode.MINOR) tr(" e la tonalità è diventata minore", " and the key has turned minor") else ""
-    val text = tr("La casa nuova sta dove prima c’era ${names.withArticle(answer)}$color.", "The new home is where ${names.withArticle(answer)} used to be$color.")
-    if (given == answer) return Feedback(true, tr("Giusto, ${names.on(answer)}!", "Correct, ${names.on(answer)}!"), text)
+    val text = tr("La nuova tonica sta dove prima c’era ${names.withArticle(answer)}$color.", "The new home is where ${names.withArticle(answer)} used to be$color.")
+    if (given == answer) return Feedback(true, tr("Giusto, è ${names.withArticle(answer)}!", "Correct, ${names.on(answer)}!"), text)
     return Feedback(
-        false, tr("Era ${names.on(answer)}", "It was ${names.on(answer)}"), tr("$text Senti quanti passi ci sono dalla casa vecchia.", "$text Listen to how many steps there are from the old home."),
+        false, tr("Era ${names.withArticle(answer)}", "It was ${names.on(answer)}"), tr("$text Senti quanti passi ci sono dalla vecchia tonica.", "$text Listen to how many steps there are from the old home."),
         climb(given), climb(answer), tr("Fino ${names.to(given)}", "Up to ${names.withArticle(given)}"), tr("Fino ${names.to(answer)}", "Up to ${names.withArticle(answer)}"),
     )
 }

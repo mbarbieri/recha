@@ -74,14 +74,14 @@ internal fun FindNoteQuestion.checkFindNote(given: Position): Feedback {
             mode != null && answer in mode.signature -> mode.description
             mode != null -> tr("Senti come sta sopra la nota di fondo.", "Listen to how it sits above the drone.")
             answer == BluesNote.ONE -> tr("Sei a casa.", "You’re home.")
-            answer == BluesNote.TWO -> tr("Due tasti sopra casa: di solito è di passaggio.", "Two frets above home: it’s usually a passing note.")
+            answer == BluesNote.TWO -> tr("Due tasti sopra l’1: di solito è di passaggio.", "Two frets above home: it’s usually a passing note.")
             answer == BluesNote.FLAT_THREE && board.major -> tr("È la blue note di questa scala: vuole salire al 3.", "It’s the blue note of this scale: it wants to rise to the 3.")
             answer == BluesNote.THREE -> tr("Un tasto sopra il ♭3: è lui a rendere dolce la scala.", "One fret above the ♭3: this is what makes the scale sweet.")
             answer == BluesNote.SIX -> tr("Due tasti sopra il 5: anche lui ha un suono dolce.", "Two frets above the 5: it sounds sweet too.")
-            answer == BluesNote.FLAT_THREE -> tr("Tre tasti sopra casa: è lui a dare il colore al blues.", "Three frets above home: this is what gives the blues its color.")
+            answer == BluesNote.FLAT_THREE -> tr("Tre tasti sopra l’1: è lui a dare il colore al blues.", "Three frets above home: this is what gives the blues its color.")
             answer == BluesNote.FOUR -> tr("Due tasti sopra il ♭3.", "Two frets above the ♭3.")
-            answer == BluesNote.FIVE -> tr("È fermo, quasi quanto casa.", "It’s steady, almost as much as home.")
-            else -> tr("Due tasti sotto casa: tira verso l’1.", "Two frets below home: it pulls toward the 1.")
+            answer == BluesNote.FIVE -> tr("È fermo, quasi quanto l’1.", "It’s steady, almost as much as home.")
+            else -> tr("Due tasti sotto l’1: tira verso l’alto, per tornarci.", "Two frets below home: it pulls toward the 1.")
         }
         return Feedback(true, tr("Giusto, è ${answer.withArticle}!", "Correct, it’s ${answer.withArticle}!"), text)
     }
@@ -145,6 +145,6 @@ internal fun LickQuestion.checkLick(given: List<Position>): Feedback {
         tr("$which nota è ${note.withArticle}, non ${mine.withArticle}.", "$which note is ${note.withArticle}, not ${mine.withArticle}.")
     }
     val wrong = answer.indices.count { heard[it] != answer[it] }
-    val rest = if (i > 1) tr(" Le note prima sono giuste.", " The notes before it are right.") else if (wrong > 1) tr(" In tutto era $name.", " The whole thing was $name.") else tr(" Le altre sono giuste.", " The others are right.")
+    val rest = if (i > 1) tr(" Le note prima sono giuste.", " The notes before it are right.") else if (wrong > 1) tr(" La sequenza era $name.", " The whole thing was $name.") else tr(" Le altre sono giuste.", " The others are right.")
     return Feedback(false, if (wrong == 1) tr("Quasi", "Almost") else tr("Riascolta la differenza", "Listen to the difference"), detail + rest, play(given), play(positions), if (board.mode == null) tr("Il tuo", "Yours") else tr("La tua", "Yours"), if (board.mode == null) tr("Quello giusto", "The right one") else tr("Quella giusta", "The right one"))
 }
