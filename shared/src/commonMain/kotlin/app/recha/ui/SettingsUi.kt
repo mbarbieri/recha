@@ -108,6 +108,17 @@ fun Settings(screen: SettingsScreen, model: AppViewModel, files: Files) {
                     },
                     loops.on, loops.available, model::setLoops,
                 )
+                screen.statistics?.let { on ->
+                    Section(tr("Privacy", "Privacy"))
+                    SwitchCard(
+                        tr("Statistiche anonime", "Anonymous statistics"),
+                        tr(
+                            "Aiutano a capire quante persone usano Recha e quali lezioni fanno. Non contengono risposte, punteggi o progressi e non usano cookie. Le raccoglie Umami.",
+                            "They help show how many people use Recha and which lessons they take. They contain no answers, scores or progress and use no cookies. They’re collected by Umami.",
+                        ),
+                        on, true, model::setStatistics,
+                    )
+                }
                 Section(tr("I tuoi progressi", "Your progress"))
                 ProgressFiles(model, files)
             }

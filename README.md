@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.32 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.33 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
@@ -84,6 +84,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `app`: what depends on Android (audio output, microphone, saved progress) and the tests.
 - `shared/src/webMain`: the same for the browser. `resources/ponte.js` holds the parts written in JavaScript. Progress stays in the browser, on the device.
 - `shared/servizio.js`: the service worker that keeps the web version working offline. The build fills in the list of files.
+- `WebStatistics.kt` and `ponte.js`: anonymous usage statistics with Umami, sent only from the public addresses and never with answers, scores or progress. They can be turned off in Settings.
 - The web version ships twice: WebAssembly for recent browsers, JavaScript for older ones. `recha.js` picks one.
 
 - `text/Language.kt`: the two languages. Every text is written in the code in both, side by side: `tr("Giusto!", "Correct!")` for text shown right away, `"Casa" en "Home"` for text kept in memory.

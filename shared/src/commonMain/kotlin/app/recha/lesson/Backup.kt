@@ -9,7 +9,7 @@ data class Summary(val days: Int, val acquired: Int)
 
 /**
  * I progressi da portare su un altro dispositivo: un file di testo con un valore per riga, uguale su Android e sul web.
- * La lingua non c'è, perché è una scelta del dispositivo.
+ * Le scelte del dispositivo, come la lingua, non ci sono.
  */
 class Backup private constructor(private val values: Map<String, String>) {
     val text get() = (listOf(FIRST) + values.map { (key, value) -> "$key=$value" } + LAST).joinToString("\n", postfix = "\n")
@@ -18,7 +18,7 @@ class Backup private constructor(private val values: Map<String, String>) {
 
     /** Sostituisce tutti i progressi, in una volta sola. */
     fun restore(store: Store) = store.edit {
-        (store.keys() - Progress.LANGUAGE).forEach(::remove)
+        (store.keys() - Progress.DEVICE).forEach(::remove)
         values.forEach { (key, value) -> kind(key)!!.put(this, key, value) }
     }
 
@@ -58,7 +58,7 @@ class Backup private constructor(private val values: Map<String, String>) {
         private fun isBoolean(value: String) = value.toBooleanStrictOrNull() != null
         private fun all(value: String, valid: (String) -> Boolean) = value.isEmpty() || value.split(",").all(valid)
 
-        /** Ogni valore che [Progress] salva deve stare qui, altrimenti non passa sull'altro dispositivo. */
+        /** Ogni valore che [Progress] salva, tranne [Progress.DEVICE], deve stare qui, altrimenti non passa sull'altro dispositivo. */
         private val KINDS = listOf(
             Kind(Type.INT, Regex("(gradino|lezioni)_$EXERCISE"), ::isCount),
             Kind(Type.INT, Regex("intervallo_$EXERCISE")) { it.toIntOrNull() in Progress.INTERVALS.indices },
