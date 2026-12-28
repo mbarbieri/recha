@@ -97,7 +97,7 @@ internal fun ChromaticContent(asking: Asking, question: ChromaticQuestion, playi
     Listen(if (question.line.size == 1) tr("Tonalità e nota", "Key and note") else tr("Tonalità e melodia", "Key and melody"), playing, model)
     if (answered || asking.aidVisible) {
         Stairs(Degree.entries, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
-        if (!answered) AidText(tr("Dopo senti il gradino sotto, la nota e il gradino sopra.", "Then you’ll hear the degree below, the note and the degree above."))
+        if (!answered) AidText(tr("Dopo senti il grado sotto, la nota e il grado sopra.", "Then you’ll hear the degree below, the note and the degree above."))
     }
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (question.choices.size > 3) 8.dp else 12.dp)) {
         question.choices.forEach { chromatic ->
@@ -122,14 +122,14 @@ internal fun ChromaticContent(asking: Asking, question: ChromaticQuestion, playi
 @Composable
 internal fun NewKeyContent(asking: Asking, question: NewKeyQuestion, playing: Playing?, model: AppViewModel) {
     val answered = asking.feedback != null
-    Title(tr("Su quale grado è andata casa?", "Which degree did home move to?"))
+    Title(tr("Qual è la nuova tonica?", "Which degree did home move to?"))
     Listen(tr("Ascolta la musica", "Hear the music"), playing, model)
     Text(
-        tr("Conta dalla casa dell’inizio.", "Count from the home at the start."), style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
+        tr("Conta dalla tonica dell’inizio.", "Count from the home at the start."), style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
     if (answered || asking.aidVisible) {
         Stairs(Degree.entries, playing?.cue, 170.dp, Modifier.padding(top = 14.dp), onTap = model::playStep)
-        if (!answered) AidText(tr("Dopo la musica si sale dalla casa vecchia fino a quella nuova.", "After the music, it climbs from the old home to the new one."))
+        if (!answered) AidText(tr("Dopo la musica si sale dalla vecchia tonica fino alla nuova.", "After the music, it climbs from the old home to the new one."))
     }
     DegreeChoices(question.choices, asking, model, if (question.choices.size > 3) 8.dp else 12.dp)
 }

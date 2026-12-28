@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.18 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.19 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 

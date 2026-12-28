@@ -242,7 +242,7 @@ class AdvancedQuestionTest {
         seen.groupBy { it.substringBefore(":") }.forEach { (_, texts) -> texts.shuffled(Random(1)).take(5).forEach(::println) }
         val q = ChordTypeQuestion(60, ChordType.SEVENTH, QuestionFactory.chordTypes(2))
         assertEquals(
-            "L’accordo di settima è un maggiore con una nota in più, che lo rende teso. Cambia una nota sola.",
+            "L’accordo di settima è maggiore, con una nota in più che lo rende teso. Cambia una nota sola.",
             q.check(ChordType.MAJOR_SEVENTH).text,
         )
     }

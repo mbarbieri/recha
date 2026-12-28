@@ -3,17 +3,17 @@
   const TEXTS = {
     it: {
       listen: "Ascolta", again: "Riascolta", next: "Un’altra nota",
-      ask: ["Che numero è l’ultima nota?", "Confrontala con casa, l’1. Puoi riascoltare quanto vuoi."],
+      ask: ["Che numero è l’ultima nota?", "Confrontala con l’1, la nota di casa. Puoi riascoltare quanto vuoi."],
       right: (answer) => `Giusto, è ${answer}!`,
       wrong: (answer, given) => `Era ${answer}, non ${given}`,
       compare: "Riascolta la differenza.",
       names: ["l’1", "il 2", "il 3", "il 4", "il 5"],
       why: [
-        "È casa: la musica si ferma lì e non chiede altro.",
-        "Sta appena sopra casa e vorrebbe tornarci.",
+        "È la nota di casa: la musica si ferma lì e non chiede altro.",
+        "Sta appena sopra l’1 e vorrebbe tornarci.",
         "È stabile e luminoso: dice che siamo in maggiore.",
         "Resta sospeso, e tende a scendere sul 3.",
-        "È forte e aperto, la nota più stabile dopo casa.",
+        "È forte e aperto, la nota più stabile dopo l’1.",
       ],
       silent: ["Qui non riesco a suonare", "Il browser non ha caricato i suoni. Prova a ricaricare la pagina."],
     },

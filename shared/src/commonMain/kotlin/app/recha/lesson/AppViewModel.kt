@@ -521,7 +521,7 @@ class AppViewModel(
                 val steps = tonalMelody(Random.Default, 6, 0)
                 val tonic = factory.nextTonic(2)
                 val home = melody(listOf(tonic), 1.2)
-                Examples(exercise, listOf(tr("Una melodia", "A melody") to phrase(steps.map { tonic + scale(it) }), tr("La sua casa", "Its home") to home))
+                Examples(exercise, listOf(tr("Una melodia", "A melody") to phrase(steps.map { tonic + scale(it) }), tr("La sua nota di casa", "Its home") to home))
             }
         }
     }
@@ -584,7 +584,7 @@ class AppViewModel(
             }
             Exercise.NEW_KEY -> QuestionFactory.newKeys(level).map { degree ->
                 val question = factory.question(exercise, level, degree) as NewKeyQuestion
-                tr("Casa va ${names.on(degree)}", "Home moves ${names.to(degree)}") to question.aidedSound
+                tr("La nuova tonica è ${names.withArticle(degree)}", "Home moves ${names.to(degree)}") to question.aidedSound
             }
             Exercise.CHANGED_BAR ->
                 listOf(tr("Cambia la prima battuta", "The first bar changes"), tr("Cambia la seconda battuta", "The second bar changes")).mapIndexed { i, name -> name to factory.question(exercise, 1, i).sound }
@@ -1039,7 +1039,7 @@ class AppViewModel(
                     quoted(exercise.title) + ": " + when (change) {
                         LevelChange.UP -> tr("sali a $level", "up to $level")
                         LevelChange.DOWN -> tr("torni a $level", "back to $level")
-                        LevelChange.ACQUIRED -> tr("abilità acquisita", "skill acquired")
+                        LevelChange.ACQUIRED -> tr("abilità imparata", "skill acquired")
                     },
                 )
             }
@@ -1057,7 +1057,7 @@ class AppViewModel(
     private fun themeNotes() = laddersBefore.mapNotNull { (theme, before) ->
         val step = ladder(theme).step
         if (step == before.step) return@mapNotNull null
-        tr("«${theme.label}» ${if (step > before.step) "sale" else "scende"} di difficoltà: ${Ladder.STEPS[step - 1].midSentence()}", "“${theme.label}” gets ${if (step > before.step) "harder" else "easier"}: ${Ladder.STEPS[step - 1].midSentence()}")
+        tr("«${theme.label}» ${if (step > before.step) "diventa più difficile" else "diventa più facile"}: ${Ladder.STEPS[step - 1].midSentence()}", "“${theme.label}” gets ${if (step > before.step) "harder" else "easier"}: ${Ladder.STEPS[step - 1].midSentence()}")
     }
 
     private fun title(names: DegreeNames): String {

@@ -48,13 +48,13 @@ data class GuitarModeQuestion(
 private fun color(note: BluesNote) = when (note) {
     BluesNote.SIX -> tr("Il 6 sta un tono sopra il 5: è il colore del dorico.", "The 6 is a whole step above the 5: it’s the color of Dorian.")
     BluesNote.FLAT_SIX -> tr("Il ♭6 sta mezzo tono sopra il 5 e ci vuole scendere: è il colore della scala minore.", "The ♭6 is a half step above the 5 and wants to fall to it: it’s the color of the minor scale.")
-    BluesNote.SEVEN -> tr("Il 7 sta mezzo tono sotto casa e ci vuole salire: è il colore della scala maggiore.", "The 7 is a half step below home and wants to rise to it: it’s the color of the major scale.")
-    BluesNote.FLAT_SEVEN -> tr("Il ♭7 sta un tono sotto casa: è il colore del misolidio.", "The ♭7 is a whole step below home: it’s the color of Mixolydian.")
-    BluesNote.TWO -> tr("Il 2 sta un tono sopra casa: è quello della scala minore.", "The 2 is a whole step above home: it’s the one in the minor scale.")
-    BluesNote.FLAT_TWO -> tr("Il ♭2 sta mezzo tono sopra casa e la stringe da vicino: è il colore del frigio.", "The ♭2 is a half step above home and presses right up against it: it’s the color of Phrygian.")
+    BluesNote.SEVEN -> tr("Il 7 sta mezzo tono sotto l’1 e ci vuole salire: è il colore della scala maggiore.", "The 7 is a half step below home and wants to rise to it: it’s the color of the major scale.")
+    BluesNote.FLAT_SEVEN -> tr("Il ♭7 sta un tono sotto l’1: è il colore del misolidio.", "The ♭7 is a whole step below home: it’s the color of Mixolydian.")
+    BluesNote.TWO -> tr("Il 2 sta un tono sopra l’1: è quello della scala minore.", "The 2 is a whole step above home: it’s the one in the minor scale.")
+    BluesNote.FLAT_TWO -> tr("Il ♭2 sta mezzo tono sopra l’1 e lo stringe da vicino: è il colore del frigio.", "The ♭2 is a half step above home and presses right up against it: it’s the color of Phrygian.")
     BluesNote.FOUR -> tr("Il 4 sta un tono sotto il 5: è quello della scala maggiore.", "The 4 is a whole step below the 5: it’s the one in the major scale.")
     BluesNote.SHARP_FOUR -> tr("Il ♯4 sta mezzo tono sotto il 5 e resta sospeso: è il colore del lidio.", "The ♯4 is a half step below the 5 and stays floating: it’s the color of Lydian.")
-    BluesNote.FIVE -> tr("Il 5 è fermo, quasi quanto casa: il frigio ce l’ha, il locrio no.", "The 5 is steady, almost as much as home: Phrygian has it, Locrian doesn’t.")
+    BluesNote.FIVE -> tr("Il 5 è fermo, quasi quanto l’1: il frigio ce l’ha, il locrio no.", "The 5 is steady, almost as much as home: Phrygian has it, Locrian doesn’t.")
     BluesNote.FLAT_FIVE -> tr("Il ♭5 sta mezzo tono sopra il 4 e non trova riposo: è il colore del locrio.", "The ♭5 is a half step above the 4 and never comes to rest: it’s the color of Locrian.")
     else -> error("$note non distingue due modi")
 }

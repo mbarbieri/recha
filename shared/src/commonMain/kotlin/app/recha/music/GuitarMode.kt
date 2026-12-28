@@ -30,7 +30,7 @@ enum class GuitarMode(private val words: Words, val notes: List<BluesNote>, val 
     ),
     MAJOR(
         "Maggiore" en "Major", listOf(ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN), listOf(SEVEN, FOUR),
-        "La scala maggiore ha il 7, mezzo tono sotto casa, e il 4 normale." en "The major scale has the 7, a half step below home, and the natural 4.",
+        "La scala maggiore ha il 7, mezzo tono sotto l’1, e il 4 normale." en "The major scale has the 7, a half step below home, and the natural 4.",
     ),
     MIXOLYDIAN(
         "Misolidio" en "Mixolydian", listOf(ONE, TWO, THREE, FOUR, FIVE, SIX, FLAT_SEVEN), listOf(FLAT_SEVEN, THREE),
@@ -46,7 +46,7 @@ enum class GuitarMode(private val words: Words, val notes: List<BluesNote>, val 
     ),
     PHRYGIAN(
         "Frigio" en "Phrygian", listOf(ONE, FLAT_TWO, FLAT_THREE, FOUR, FIVE, FLAT_SIX, FLAT_SEVEN), listOf(FLAT_TWO, FIVE),
-        "Il frigio è una scala minore con il ♭2, mezzo tono sopra casa: è il suono del flamenco." en "Phrygian is a minor scale with a ♭2, a half step above home: it’s the sound of flamenco.",
+        "Il frigio è una scala minore con il ♭2, mezzo tono sopra l’1: è il suono del flamenco." en "Phrygian is a minor scale with a ♭2, a half step above home: it’s the sound of flamenco.",
     ),
     LOCRIAN(
         "Locrio" en "Locrian", listOf(ONE, FLAT_TWO, FLAT_THREE, FOUR, FLAT_FIVE, FLAT_SIX, FLAT_SEVEN), listOf(FLAT_FIVE),

@@ -376,7 +376,7 @@ class AppTest {
         val asking = asking()
         val question = asking.question as FindNoteQuestion
         val given = wrong(asking) as Position
-        compose.onNodeWithContentDescription("Corda ${listOf("mi sottile", "si", "sol", "re", "la", "mi grave")[given.string]}, tasto ${given.fret}, ${question.board.note(given).label}")
+        compose.onNodeWithContentDescription("Corda ${listOf("mi cantino", "si", "sol", "re", "la", "mi basso")[given.string]}, tasto ${given.fret}, ${question.board.note(given).label}")
             .performScrollTo().performClick()
         assertFalse(asking().feedback!!.correct)
         shot("tastiera_mancini_errore")
@@ -1045,7 +1045,7 @@ class AppTest {
         assertEquals(Theme.BASS, (model.screen as HomeScreen).daily!!.week.theme)
         compose.onNodeWithText("Sessione di oggi, 5 minuti").performClick()
         val phases = session("sessione", mistakes = setOf(3, 11))
-        assertEquals(List(4) { "Ripasso" } + List(4) { "Tema: basso" } + List(2) { "Domande miste" } + List(2) { "Musica reale" }, phases)
+        assertEquals(List(4) { "Ripasso" } + List(4) { "Tema: basso" } + List(2) { "Domande miste" } + List(2) { "Musica vera" }, phases)
         val end = model.screen as EndScreen
         assertEquals("Sessione finita", end.title)
         assertEquals(10 to 12, end.right to end.total)
@@ -1207,7 +1207,7 @@ class AppTest {
         compose.onNodeWithContentDescription("Back").performClick()
         english("percorso")
         compose.onNodeWithText("Same or different?").performClick()
-        english("gradini")
+        english("gradi")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Challenge").performClick()
         english("sfida")

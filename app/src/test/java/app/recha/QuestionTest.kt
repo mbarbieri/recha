@@ -523,7 +523,7 @@ class QuestionTest {
         seen.groupBy { it.substringBefore(":") }.forEach { (_, texts) -> texts.shuffled(Random(1)).take(7).forEach(::println) }
         val q = KeyIntervalQuestion(60, 1, 3, Interval.GROUPS[2])
         assertEquals(
-            "Dal 2 al 4 si contano tre gradini, compresi i due estremi: è una terza. È mezzo tono più stretta della terza maggiore.",
+            "Dal 2 al 4 si contano tre gradi, compresi i due estremi: è una terza. È mezzo tono più stretta della terza maggiore.",
             q.check(Interval.MAJOR_THIRD).text,
         )
     }

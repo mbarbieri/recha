@@ -65,7 +65,7 @@ internal val BluesNote.brush
 /** Come appare un punto della tastiera. */
 internal enum class Mark { NOTHING, DOT, NUMBER, START, RIGHT, WRONG }
 
-private val STRING_NAMES get() = listOf(tr("mi sottile", "high E"), tr("si", "B"), tr("sol", "G"), tr("re", "D"), tr("la", "A"), tr("mi grave", "low E"))
+private val STRING_NAMES get() = listOf(tr("mi cantino", "high E"), tr("si", "B"), tr("sol", "G"), tr("re", "D"), tr("la", "A"), tr("mi basso", "low E"))
 private val STRING_WIDTHS = listOf(1f, 1.5f, 2f, 2.5f, 3.5f, 4f)
 
 /**
@@ -142,7 +142,7 @@ internal fun GuidedBoardContent(guided: GuidedBoard, playing: Playing?, model: A
         mode != null -> tr("${mode.description} La nota di fondo è sempre l’1.", "${mode.description} The drone is always the 1.")
         guided.exercise == Exercise.MAJOR_LICK -> tr("In questi lick la blue note è il ♭3, che sale sempre al 3. Ne sentirai uno e lo ripeterai qui, una nota alla volta.", "In these licks the blue note is the ♭3, which always rises to the 3. You’ll hear one and repeat it here, one note at a time.")
         guided.exercise == Exercise.LICK -> tr("Un lick è una breve frase. Ne sentirai uno e lo ripeterai qui, una nota alla volta.", "A lick is a short phrase. You’ll hear one and repeat it here, one note at a time.")
-        else -> tr("Qui ci sono ${list.joined()}. L’1 è casa, e il disegno resta uguale anche quando la mano si sposta.", "Here are ${list.joined()}. The 1 is home, and the pattern stays the same even when your hand moves.")
+        else -> tr("Qui ci sono ${list.joined()}. L’1 è la nota di casa, e il disegno resta uguale anche quando la mano si sposta.", "Here are ${list.joined()}. The 1 is home, and the pattern stays the same even when your hand moves.")
     }
     Text(tr("$text Tocca i punti per sentirli: non devi rispondere.", "$text Tap the dots to hear them: you don’t have to answer."), style = body(17.sp, Palette.muted))
     val marked = guided.board.positions(guided.notes, guided.strings)
@@ -172,7 +172,7 @@ internal fun FindNoteContent(asking: Asking, question: FindNoteQuestion, playing
             else -> Mark.DOT
         }
     }
-    if (!answered && marked == null) Hint(tr("Vale in ogni ottava. Il numero 1 è casa.", "Any octave counts. Number 1 is home."))
+    if (!answered && marked == null) Hint(tr("Vale in ogni ottava. Il numero 1 è la nota di casa.", "Any octave counts. Number 1 is home."))
 }
 
 @Composable
