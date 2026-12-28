@@ -104,6 +104,8 @@ fun Question.check(given: Any): Feedback = when (this) {
     is CompleteQuestion -> checkComplete(given as Harmony)
     is LoopQuestion -> checkLoop((given as List<*>).filterIsInstance<Harmony>())
     is LoopStartQuestion -> checkStart(given as Harmony)
+    is NewChordQuestion -> checkNewChord(given as Harmony)
+    is MissingChordQuestion -> checkMissingChord(given as Harmony)
     is WriteLoopQuestion -> checkWritten((given as List<*>).filterIsInstance<Harmony>())
     is OutsideQuestion -> checkOutside(given)
     is ChromaticQuestion -> checkChromatic(given as Chromatic)
@@ -711,7 +713,7 @@ private fun VoiceQuestion.checkVoice(given: Any): Feedback {
 }
 
 /** Che effetto fa un accordo dentro la tonalità. */
-private val Harmony.effect
+internal val Harmony.effect
     get() = when (this) {
         Harmony.TONIC, Harmony.MINOR_TONIC -> tr("è casa, l’accordo di riposo", "is home, the chord of rest")
         Harmony.SUBDOMINANT, Harmony.MINOR_SUBDOMINANT -> tr("si allontana da casa, senza fretta di tornarci", "moves away from home, in no hurry to return")
@@ -720,6 +722,9 @@ private val Harmony.effect
         Harmony.SUBMEDIANT -> tr("è minore: somiglia al I, ma è più scuro", "is minor: it resembles home, but darker")
         Harmony.MINOR_SUBMEDIANT -> tr("è maggiore: porta luce in una tonalità minore", "is major: it brings light into a minor key")
         Harmony.MINOR_SUBTONIC -> tr("è maggiore e sta un passo sotto l’accordo di casa, verso cui tende a salire", "is major and sits one step below home, where it tends to rise")
+        Harmony.MEDIANT -> tr("è minore e sta tra il I e il V: ha due note in comune con ognuno", "is minor and sits between the I and the V: it shares two notes with each")
+        Harmony.SUBTONIC -> tr("è maggiore e sta un tono sotto il I: è comune nel rock", "is major and sits a whole step below the I: it’s common in rock")
+        Harmony.MINOR_MEDIANT -> tr("è maggiore: porta luce, come il VI", "is major: it brings light, like the VI")
     }
 
 private fun ChordQuestion.checkChord(given: Harmony): Feedback {

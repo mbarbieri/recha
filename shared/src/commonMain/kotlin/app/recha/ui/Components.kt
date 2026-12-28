@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recha.exercise.Strip
 import app.recha.music.Cell
+import app.recha.music.Chromatic
 import app.recha.music.Degree
 import app.recha.music.DegreeNames
 import app.recha.music.Figure
@@ -212,10 +213,10 @@ fun RowScope.DegreeLabel(degree: Degree, size: Int) {
 /**
  * I gradini della scala, alti quanto la nota. Si accende quello che sta suonando.
  * Sono cinque, oppure otto con la casa in cima quando serve il 6 o il 7.
- * Con [onTap] i gradini colorati si possono ascoltare.
+ * Con [onTap] i gradini colorati si possono ascoltare. Con [flatSeven] il 7 è abbassato, come nel ♭VII.
  */
 @Composable
-fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null) {
+fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null, flatSeven: Boolean = false) {
     val whole = degrees.any { it.homeStep == 7 }
     val last = if (whole) 7 else 4
     Row(
@@ -226,13 +227,15 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
         for (step in 0..last) {
             val degree = degrees.firstOrNull { it == Degree.at(step) }
             val shape = if (whole) RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp) else RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)
-            val label = degree?.let { tr("Ascolta ${DegreeNames.current.withArticle(it)}", "Listen to ${DegreeNames.current.withArticle(it)}") + if (step == 7) tr(" in alto", " up high") else "" }
+            val flat = Chromatic.FLAT_SEVEN.takeIf { flatSeven && degree == Degree.SEVEN }
+            val name = degree?.let { flat?.withArticle ?: DegreeNames.current.withArticle(it) }
+            val label = degree?.let { tr("Ascolta $name", "Listen to $name") + if (step == 7) tr(" in alto", " up high") else "" }
             Row(
                 Modifier
                     .weight(1f)
                     .height(height * (0.32f + 0.68f * step / last))
                     .clip(shape)
-                    .background(degree?.color ?: if (active == step) Palette.lineStrong else Palette.line)
+                    .background(flat?.halves ?: SolidColor(degree?.color ?: if (active == step) Palette.lineStrong else Palette.line))
                     .border(4.dp, if (active == step) Palette.ink else Color.Transparent, shape)
                     .then(
                         if (degree != null && onTap != null) {
@@ -249,7 +252,7 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
                 if (degree != null && whole) {
                     // I gradini sono stretti: la casa sta sotto il numero.
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(DegreeNames.current.short(degree), style = display(22.sp), maxLines = 1)
+                        Text(flat?.label ?: DegreeNames.current.short(degree), style = display(22.sp), maxLines = 1)
                         if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = Palette.ink)
                     }
                 } else if (degree != null) {

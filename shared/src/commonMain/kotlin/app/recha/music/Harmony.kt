@@ -19,7 +19,18 @@ enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val
     MINOR_TONIC("i", Degree.ONE, listOf(2, 4, 7), 4, Mode.MINOR),
     MINOR_SUBDOMINANT("iv", Degree.FOUR, listOf(3, 5, 7), 5, Mode.MINOR),
     MINOR_SUBMEDIANT("VI", Degree.SIX, listOf(5, 7), 5, Mode.MINOR),
-    MINOR_SUBTONIC("VII", Degree.SEVEN, listOf(6, 8), 6, Mode.MINOR);
+    MINOR_SUBTONIC("VII", Degree.SEVEN, listOf(6, 8), 6, Mode.MINOR),
+    MEDIANT("iii", Degree.THREE, listOf(4, 6), 4),
+
+    /** Sta in una tonalità maggiore ma ha le note del VII in minore: la sua fondamentale è il 7 abbassato. */
+    SUBTONIC("♭VII", Degree.SEVEN, listOf(6, 8), 6, Mode.MINOR),
+    MINOR_MEDIANT("III", Degree.THREE, listOf(4, 6), 4, Mode.MINOR);
+
+    /** La nota fuori dalla scala maggiore su cui sta l'accordo, se c'è. */
+    val chromaticRoot get() = Chromatic.FLAT_SEVEN.takeIf { this == SUBTONIC }
+
+    /** La fondamentale in numeri: «4», «♭7». */
+    val rootLabel get() = chromaticRoot?.label ?: DegreeNames.current.short(root)
 
     /** «l’accordo IV» */
     val withArticle get() = tr("l’accordo $label", "the $label chord")
@@ -39,16 +50,22 @@ enum class Voice { TOP, BASS }
 
 /**
  * Un accordo di pianoforte: il basso e tre voci vicine. [top] è il gradino della nota più alta e
- * [lowBass] porta il basso un'ottava sotto. Nei rivolti il basso non è la fondamentale: [inversion] 1 è la terza, 2 la quinta.
+ * [lowBass] porta il basso un'ottava sotto, [highBass] un'ottava sopra. Nei rivolti il basso non è la fondamentale: [inversion] 1 è la terza, 2 la quinta.
  */
-data class Voicing(val harmony: Harmony, val top: Int, val lowBass: Boolean = false, val inversion: Int = 0) {
+data class Voicing(val harmony: Harmony, val top: Int, val lowBass: Boolean = false, val inversion: Int = 0, val highBass: Boolean = false) {
     private val bassStep get() = harmony.root.step + 2 * inversion
 
     /** Il grado che si sente al basso. */
     val bassDegree get() = Degree.at(bassStep)
 
+    /** «il 5», «il ♭7» */
+    val bassName get() = harmony.chromaticRoot?.withArticle ?: DegreeNames.current.withArticle(bassDegree)
+
+    /** «sul 5», «sul ♭7» */
+    val onBass get() = harmony.chromaticRoot?.let { tr("sul ${it.label}", "on ${it.label}") } ?: DegreeNames.current.on(bassDegree)
+
     /** Il basso parte dalla casa un'ottava sotto [tonic]. */
-    fun bass(tonic: Int) = tonic - 12 + scale(bassStep, harmony.mode) - if (lowBass) 12 else 0
+    fun bass(tonic: Int) = tonic - 12 + scale(bassStep, harmony.mode) - (if (lowBass) 12 else 0) + if (highBass) 12 else 0
 
     /** Le tre voci sopra il basso, dalla più bassa. */
     fun upper(tonic: Int): List<Int> {

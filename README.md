@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.26 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.28 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
@@ -25,6 +25,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
   tell them apart from the bass, build and tap rhythms in both. The eighth notes always go at the same speed, only the grouping changes.
 - **Chord loops:** optional, turned on in Settings after level 7, with the same rules. The first part is about the most common loops, with the chords you already know (I, ii, IV, V, vi):
   tell which of three written loops you hear, find which chord a loop starts from, write a loop with chord tiles, up to eight bars. A cadence always comes first, to set the key. After a right answer you may get the title of a song that uses that loop.
+  The second part adds the iii and the ♭VII, and the III in minor: tell the iii from the I and the vi, tell the ♭VII from the V and the IV, find the missing chord in a loop.
 - **Settings:** from the gear at the top. Language, guitar in lessons, rhythm path in lessons, chord loops in lessons, left-handed fretboard, tapping the beat, your progress.
 - **Your progress is yours:** from Settings you can export it to a text file, import it on another device (from Android to the web version and back too) or reset everything. The language stays as it is on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
@@ -96,7 +97,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `music/Cell.kt`: note values of the rhythm path (their length counts too, unlike `Figure`), the bars to build and the music to count, the groups inside the beat and the syncopations.
 - `music/Meter.kt`: 3/4 and 6/8, with their rhythms and the music to tell them apart.
 - `exercise/TapJudge.kt`: decides whether the taps repeat a rhythm of the rhythm path.
-- `music/Loop.kt`, `exercise/LoopQuestions.kt` and `ui/LoopUi.kt`: the loops and the songs they come from, questions and screens of the chord loops path.
+- `music/Loop.kt`, `exercise/LoopQuestions.kt`, `exercise/NewChordQuestions.kt` and `ui/LoopUi.kt`: the loops and the songs they come from, questions and screens of the chord loops path.
 - `music/GuitarMode.kt`, `exercise/Mode*.kt` and `ui/ModeUi.kt`: the seven modes, the drone, questions and screens. The fretboard is the blues one with an extra fret, as for the major blues scale.
 - `ui/`: screens in Jetpack Compose.
 - `tools/prepara_campioni.py`: rebuilds the piano samples in `assets/piano`. `tools/prepara_strumenti.py` does the same for classical guitar, vibraphone and clarinet, `tools/prepara_chitarra.py` for the electric guitar. `tools/prepara_web.py` converts them all to FLAC, without loss, for the web. `tools/prepara_icone_web.js` draws the web icons.

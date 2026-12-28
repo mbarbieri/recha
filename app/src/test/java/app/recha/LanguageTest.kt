@@ -21,7 +21,9 @@ import app.recha.exercise.LengthQuestion
 import app.recha.exercise.LickQuestion
 import app.recha.exercise.LoopQuestion
 import app.recha.exercise.LoopStartQuestion
+import app.recha.exercise.MissingChordQuestion
 import app.recha.exercise.MissingQuestion
+import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
 import app.recha.exercise.OptionQuestion
@@ -115,6 +117,8 @@ class LanguageTest {
         is LoopQuestion -> q.choices
         is LoopStartQuestion -> q.choices
         is WriteLoopQuestion -> listOf(q.answer, q.answer.dropLast(1) + Harmony.SUPERTONIC, q.given + q.answer.drop(q.given.size).map { Harmony.SUBDOMINANT })
+        is NewChordQuestion -> q.choices
+        is MissingChordQuestion -> q.choices
         is BluesChordQuestion -> q.choices
         is TwelveBarQuestion -> (1..if (q.rows) 3 else 12).toList()
         is FindNoteQuestion -> q.marked ?: q.board.positions(BluesNote.entries)

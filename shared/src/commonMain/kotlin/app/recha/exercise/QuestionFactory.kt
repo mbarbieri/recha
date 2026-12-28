@@ -59,6 +59,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private var lastStart: Int? = null
     private val blues = BluesFactory(random)
     private val loops = LoopFactory(random)
+    private val newChords = NewChordFactory(random)
 
     /**
      * Una domanda sul gradino [level]. [forced] ripropone la risposta giusta di un errore precedente.
@@ -137,6 +138,9 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.LOOP -> loops.loop(level, sequence?.filterIsInstance<Harmony>(), nextTonic(level, CHORD_TONICS))
             Exercise.LOOP_START -> loops.start(level, forced as? Harmony, nextTonic(level, CHORD_TONICS))
             Exercise.WRITE_LOOP -> loops.write(level, sequence?.filterIsInstance<Harmony>(), nextTonic(level, CHORD_TONICS))
+            Exercise.THIRD_CHORD -> newChords.third(level, forced as? Harmony, nextTonic(level, CHORD_TONICS))
+            Exercise.FLAT_SEVEN_CHORD -> newChords.flatSeven(level, forced as? Harmony, nextTonic(level, CHORD_TONICS))
+            Exercise.MISSING_CHORD -> newChords.complete(level, forced as? Harmony, nextTonic(level, CHORD_TONICS))
             else -> blues.question(exercise, level, forced)
         }
     }

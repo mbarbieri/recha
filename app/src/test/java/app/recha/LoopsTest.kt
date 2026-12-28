@@ -5,6 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import app.recha.exercise.Exercise
 import app.recha.exercise.LoopQuestion
 import app.recha.exercise.LoopStartQuestion
+import app.recha.exercise.MissingChordQuestion
+import app.recha.exercise.NewChordFactory
+import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.Track
@@ -18,8 +21,12 @@ import app.recha.lesson.Progress
 import app.recha.lesson.SessionPlan
 import app.recha.lesson.Theme
 import app.recha.music.Chart
+import app.recha.music.CompleteLoops
+import app.recha.music.Degree
 import app.recha.music.Harmony
 import app.recha.music.Loops
+import app.recha.music.Mode
+import app.recha.music.Voicing
 import app.recha.music.cadence
 import app.recha.music.from
 import kotlin.math.abs
@@ -34,7 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** I giri di accordi delle canzoni, prima tappa: quelli più comuni. */
+/** I giri di accordi delle canzoni, le prime due tappe: quelli più comuni, poi gli accordi iii e ♭VII. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class LoopsTest {
@@ -65,7 +72,8 @@ class LoopsTest {
             }
         }
         // Le canzoni si abbinano solo a giri che si possono sentire davvero.
-        assertTrue(Loops.SONGS.keys.all { it in Loops.COMMON })
+        val heard = Loops.COMMON + CompleteLoops.THIRD.with + CompleteLoops.FLAT_SEVEN.with + CompleteLoops.MINOR_THIRD.without
+        assertTrue(Loops.SONGS.keys.all { it in heard })
     }
 
     @Test fun `quale giro si riconosce dall'accordo del gradino`() {
@@ -150,6 +158,100 @@ class LoopsTest {
         assertEquals("Il terzo accordo era il ii, non il IV. Gli altri sono giusti.", write.check(Loops.of("I vi IV V")).text)
         val eight = WriteLoopQuestion(60, Chart(Loops.of("I V vi IV I V IV I").map(::listOf)), 4)
         assertEquals("L’ottavo accordo era il I, non il V. Gli altri sono giusti.", eight.check(Loops.of("I V vi IV I V IV V")).text)
+    }
+
+    /** La domanda ha tutte le risposte, ognuna si riconosce e può tornare dopo un errore. */
+    private fun answers(exercise: Exercise, level: Int): Map<Any, List<Question>> {
+        val questions = List(300) { factory.question(exercise, level) }
+        for (q in questions) {
+            assertEquals(exercise, q.exercise)
+            assertTrue("$q", (q.sound.events + q.aidedSound.events).all { it.midi in QuestionFactory.LOWEST_BASS..81 })
+            NewChordFactory.choices(exercise, level).forEach { given ->
+                val feedback = q.check(given)
+                assertEquals(given == q.answer, feedback.correct)
+                if (!feedback.correct) assertTrue((feedback.mine!!.events + feedback.right!!.events).all { it.midi in QuestionFactory.LOWEST_BASS..81 })
+            }
+            assertEquals(q.answer, factory.question(exercise, level, q.answer).answer)
+        }
+        return questions.groupBy { it.answer }.also { found ->
+            assertEquals(NewChordFactory.choices(exercise, level).toSet(), found.keys)
+            assertTrue(found.values.all { it.size >= 30 })
+        }
+    }
+
+    @Test fun `il I e il iii all'ultimo gradino hanno spesso lo stesso basso`() {
+        for (level in 1..2) assertTrue(answers(Exercise.THIRD_CHORD, level).values.flatten().all { (it as NewChordQuestion).chord.inversion == 0 })
+        val tonics = answers(Exercise.THIRD_CHORD, 3).getValue(Harmony.TONIC).map { it as NewChordQuestion }
+        val inverted = tonics.filter { it.chord.inversion == 1 }
+        assertTrue(inverted.size > tonics.size / 3 && inverted.size < tonics.size)
+        for (q in inverted) {
+            // Accanto al iii più vicino cambia una nota sola.
+            val rival = q.rival(Harmony.MEDIANT)
+            assertEquals(q.chord.bass(q.tonic), rival.bass(q.tonic))
+            assertEquals(1, q.chord.upper(q.tonic).zip(rival.upper(q.tonic)).count { (a, b) -> a != b })
+            assertEquals("C’era l’1 al posto del 7. Il basso era il 3, come nel iii.", q.check(Harmony.MEDIANT).text)
+        }
+        val third = NewChordQuestion(Exercise.THIRD_CHORD, 60, Voicing.close(Harmony.MEDIANT), emptyList())
+        assertEquals("C’era il 7 al posto dell’1. Il basso era il 3, non l’1.", third.check(Harmony.TONIC).text)
+        assertEquals("C’era il 7 al posto dell’1.", third.copy(inversions = true).check(Harmony.TONIC).text)
+        // Dopo l'accordo si sente da sola la nota che cambia.
+        assertEquals(listOf(0, 11), third.check(Harmony.TONIC).let { listOf(it.mine!!, it.right!!) }.map { Math.floorMod(it.events.last().midi - 60, 12) })
+    }
+
+    @Test fun `il V e il ♭VII salgono al I`() {
+        for (level in 1..2) for (q in answers(Exercise.FLAT_SEVEN_CHORD, level).values.flatten()) {
+            q as NewChordQuestion
+            assertEquals(mapOf(Harmony.SUBDOMINANT to 5, Harmony.DOMINANT to 7, Harmony.SUBTONIC to 10)[q.answer], q.chord.bass(q.tonic) - q.tonic + 12)
+        }
+        val q = NewChordQuestion(Exercise.FLAT_SEVEN_CHORD, 60, Voicing.close(Harmony.SUBTONIC), emptyList())
+        val feedback = q.check(Harmony.DOMINANT)
+        assertEquals("Il basso era il ♭7, non il 5. Il ♭7 sale all’1 di un tono: è più morbido del V.", feedback.text)
+        val tops = listOf(feedback.mine!!, feedback.right!!).map { score -> score.events.groupBy { it.start }.toSortedMap().values.map { chord -> chord.maxOf { it.midi } } }
+        assertEquals(listOf(listOf(71, 72), listOf(70, 72)), tops)
+        assertEquals("L’accordo ♭VII è maggiore e sta un tono sotto il I: è comune nel rock.", q.check(Harmony.SUBTONIC).text)
+        assertTrue(answers(Exercise.FLAT_SEVEN_CHORD, 3).values.flatten().all { it is MissingChordQuestion })
+    }
+
+    @Test fun `l'accordo nascosto non si indovina leggendo gli altri`() {
+        for (loops in listOf(CompleteLoops.THIRD, CompleteLoops.FLAT_SEVEN, CompleteLoops.MINOR_THIRD)) {
+            assertTrue(loops.with.all { loops.chord in it } && loops.without.none { loops.chord in it })
+            for (loop in loops.with + loops.without) assertTrue("$loop", loop.size == 4 && loop.zipWithNext().all { (a, b) -> a != b })
+        }
+        for (level in 1..3) {
+            val found = answers(Exercise.MISSING_CHORD, level)
+            val new = CompleteLoops.newChord(level)
+            assertTrue(found.keys.all { (it as Harmony).mode == Mode.MINOR || level < 3 || it == Harmony.DOMINANT })
+            for ((answer, questions) in found) {
+                val shown = questions.map { it as MissingChordQuestion }.onEach { q ->
+                    assertEquals(answer, q.loop[q.missing])
+                    assertTrue(q.missing > 0)
+                }.count { q -> new in q.loop.filterIndexed { i, _ -> i != q.missing } }
+                // L'accordo nuovo non c'è mai due volte; quando manca un altro, a volte si vede e a volte no.
+                if (answer == new) assertEquals(0, shown) else assertTrue("$answer $shown", shown in questions.size / 5..questions.size * 4 / 5)
+            }
+        }
+    }
+
+    @Test fun `i commenti sull'accordo che manca`() {
+        val q = MissingChordQuestion(Exercise.MISSING_CHORD, 60, Mode.MAJOR, Loops.of("I ♭VII IV I"), 1, emptyList())
+        assertEquals("Hey Jude", q.check(Harmony.SUBTONIC).song!!.title)
+        val wrong = q.check(Harmony.DOMINANT)
+        assertEquals("Il basso stava sul ♭7, non sul 5. L’accordo ♭VII è maggiore e sta un tono sotto il I: è comune nel rock.", wrong.text)
+        assertEquals(Loops.of("I V IV I") to q.loop, wrong.mineChords to wrong.rightChords)
+        assertEquals(Degree.SEVEN, Harmony.SUBTONIC.root)
+        assertEquals("♭7", Harmony.SUBTONIC.rootLabel)
+    }
+
+    @Test fun `la seconda tappa si apre dopo la prima e presenta ogni accordo nuovo`() {
+        progress.acquireFromTest(Exercise.path)
+        assertEquals(18, plan(Track.LOOPS).focus!!.stage)
+        progress.acquireFromTest(Exercise.loops.filter { it.stage == 18 })
+        for (level in 1..3) {
+            Exercise.loops.filter { it.stage == 19 }.forEach { if (level > 1) { progress.markIntroduced(it); progress.setLevel(it, level) } }
+            val lesson = plan(Track.LOOPS).lesson()
+            val focus = lesson.filterIsInstance<GuidedListening>().single().exercise
+            assertEquals(19, focus.stage)
+        }
     }
 
     private fun plan(vararg extra: Track, last: Track = Track.MAIN, seed: Int = 1) =

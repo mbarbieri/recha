@@ -47,6 +47,7 @@ enum class Theme(val words: Words) {
             Exercise.MODE_PHRASE, Exercise.METER, Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS,
             Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION,
             Exercise.COMPOUND, Exercise.BUILD_METERS, Exercise.TAP_METERS, Exercise.LOOP, Exercise.LOOP_START, Exercise.WRITE_LOOP,
+            Exercise.THIRD_CHORD, Exercise.FLAT_SEVEN_CHORD, Exercise.MISSING_CHORD,
             -> null
         }
     }

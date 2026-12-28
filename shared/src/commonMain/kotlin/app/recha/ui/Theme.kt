@@ -7,13 +7,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import app.recha.music.Chromatic
 import app.recha.music.Degree
+import app.recha.music.Harmony
 import app.recha.resources.Res
 import app.recha.resources.figtree_400
 import app.recha.resources.figtree_600
@@ -107,3 +111,10 @@ fun RechaTheme(content: @Composable () -> Unit) {
         }
     }
 }
+
+/** I colori dei due gradi vicini, metà e metà. */
+val Chromatic.halves
+    get() = Brush.horizontalGradient(0f to lower.color, 0.5f to lower.color, 0.5f to upper.color, 1f to upper.color)
+
+/** Il colore di un accordo è quello della sua fondamentale. */
+val Harmony.fill: Brush get() = chromaticRoot?.halves ?: SolidColor(root.color)

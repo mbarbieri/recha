@@ -33,9 +33,12 @@ import app.recha.exercise.LoopFactory
 import app.recha.exercise.LoopQuestion
 import app.recha.exercise.LoopStartQuestion
 import app.recha.exercise.MelodyQuestion
+import app.recha.exercise.MissingChordQuestion
 import app.recha.exercise.MissingQuestion
 import app.recha.exercise.ModeFactory
 import app.recha.exercise.ModeQuestion
+import app.recha.exercise.NewChordFactory
+import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
 import app.recha.exercise.OffbeatQuestion
@@ -60,9 +63,10 @@ import app.recha.music.Bar
 import app.recha.music.BluesChord
 import app.recha.music.BluesNote
 import app.recha.music.Cell
-import app.recha.music.ChordType
 import app.recha.music.Chart
+import app.recha.music.ChordType
 import app.recha.music.Chromatic
+import app.recha.music.CompleteLoops
 import app.recha.music.CountedTune
 import app.recha.music.Degree
 import app.recha.music.DegreeNames
@@ -185,6 +189,8 @@ data class Examples(
     val items: List<Pair<String, Score>>,
     /** Le figure da presentare con il nome e una spiegazione semplice, una per ogni esempio a partire dal primo. */
     val cells: List<Cell> = emptyList(),
+    /** Allo stesso modo gli accordi: il primo dell'elenco presenta il primo esempio, e così via; null se l'accordo è già noto. */
+    val chords: List<Harmony?> = emptyList(),
 ) : Content
 
 data class Asking(
@@ -553,6 +559,7 @@ class AppViewModel(
             exercise.modal -> modeExamples(exercise)
             exercise.track == Track.GUITAR -> bluesExamples(exercise)
             exercise.track == Track.RHYTHM -> rhythmExamples(exercise)
+            exercise.stage == 19 -> newChordExamples(exercise)
             exercise.track == Track.LOOPS -> loopExamples(exercise)
             exercise == Exercise.NUMBER || exercise == Exercise.REBUILD -> Guided(
                 factory.nextTonic(1),
@@ -701,6 +708,33 @@ class AppViewModel(
             }
         }
         return Examples(exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score })
+    }
+
+    /** Gli accordi nuovi, accanto a quelli a cui somigliano. Quando arrivano si presentano con una spiegazione semplice. */
+    private fun newChordExamples(exercise: Exercise): Examples {
+        val level = level(exercise)
+        val tonic = factory.nextTonic(1, QuestionFactory.CHORD_TONICS)
+        val choices = NewChordFactory.choices(exercise, level)
+        val new = if (exercise == Exercise.THIRD_CHORD) Harmony.MEDIANT else if (exercise == Exercise.FLAT_SEVEN_CHORD) Harmony.SUBTONIC else CompleteLoops.newChord(level)
+        if (exercise == Exercise.MISSING_CHORD || exercise == Exercise.FLAT_SEVEN_CHORD && level == 3) {
+            val loops = if (exercise == Exercise.MISSING_CHORD) CompleteLoops.of(level) else CompleteLoops.FLAT_SEVEN
+            val alone = Voicing.close(new).score(tonic, 1.6, null)
+            val items = listOf(new.withArticle.replaceFirstChar { it.uppercase() } to cadence(tonic, loops.mode).then(alone, 0.4)) +
+                loops.with.take(3).map { loop -> loop.label to MissingChordQuestion(exercise, tonic, loops.mode, loop, 1, choices).play(loop[1]) }
+            return Examples(exercise, items, chords = listOf(new))
+        }
+        // Il V e il ♭VII si sentono andare al I; degli altri si sente il basso da solo.
+        val inverted = Voicing.INVERTED.first().takeIf { exercise == Exercise.THIRD_CHORD && level == 3 }
+        val voicings = choices.map(Voicing::close) + listOfNotNull(inverted)
+        val items = voicings.map { chord ->
+            val question = NewChordQuestion(exercise, tonic, chord, choices)
+            val name = if (chord.inversion > 0) tr("I con il 3 al basso", "I with the 3 in the bass") else tr("${chord.harmony.label}: il basso è ${chord.bassName}", "${chord.harmony.label}: the bass is ${chord.bassName}")
+            name to if (exercise == Exercise.FLAT_SEVEN_CHORD) question.goingHome(chord) else question.withBass(chord)
+        }
+        return Examples(
+            exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score },
+            chords = voicings.map { it.harmony.takeIf { harmony -> harmony == new } },
+        )
     }
 
     /** Le figure nuove si presentano qui, con il nome vero e una spiegazione semplice. */
@@ -993,6 +1027,7 @@ class AppViewModel(
                 is KeyIntervalQuestion -> question.tonic
                 // Nel registro del basso, come nella domanda.
                 is ChordQuestion -> question.tonic - 12
+                is NewChordQuestion -> (question.tonic - 12).also { if (step == 6 && question.exercise == Exercise.FLAT_SEVEN_CHORD) mode = Mode.MINOR }
                 is ChromaticQuestion -> question.tonic
                 is NewKeyQuestion -> question.path.tonic
                 else -> return
