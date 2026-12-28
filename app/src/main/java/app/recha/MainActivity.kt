@@ -6,12 +6,25 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.recha.audio.AndroidMicrophone
+import app.recha.audio.AndroidPlayer
+import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
+import app.recha.lesson.Progress
 import app.recha.ui.RechaApp
 import app.recha.ui.RechaTheme
 
 class MainActivity : ComponentActivity() {
-    private val model: AppViewModel by viewModels { AppViewModel.Factory }
+    private val model: AppViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val app = application
+                AppViewModel(Progress(AndroidStore(app)), microphone = AndroidMicrophone()) { scope -> AndroidPlayer(app, scope) }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

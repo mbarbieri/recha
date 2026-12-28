@@ -2,7 +2,9 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/))
 
-An Android app for training your relative ear. Version 0.18 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.18 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes.
+
+The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
 The app is in English and Italian. It follows the phone's language, and you can change it in Settings.
 
@@ -54,23 +56,34 @@ You need JDK 17 or later and Android SDK 36. Android Studio opens this folder di
 
     ./gradlew :app:assembleDebug        # APK in app/build/outputs/apk/debug, installable right away
     ./gradlew :app:testDebugUnitTest    # tests; screenshots go to app/build/schermate
+    ./gradlew :shared:pubblicaWeb       # web version, in docs/app; GitHub Pages publishes it from main
+
+To try the web version on your computer, run `python3 -m http.server -d docs` and open http://localhost:8000/app/.
 
 ## How it is built
 
 Comments in the code are in Italian.
 
+Android and the web share almost everything, with Kotlin Multiplatform and Compose Multiplatform:
+
+- `shared/src/commonMain`: exercises, lessons and screens. The folders listed below are in here.
+- `app`: what depends on Android (audio output, microphone, saved progress) and the tests.
+- `shared/src/webMain`: the same for the browser. `resources/ponte.js` holds the parts written in JavaScript. Progress stays in the browser, on the device.
+- `shared/servizio.js`: the service worker that keeps the web version working offline. The build fills in the list of files.
+- The web version ships twice: WebAssembly for recent browsers, JavaScript for older ones. `recha.js` picks one.
+
 - `text/Language.kt`: the two languages. Every text is written in the code in both, side by side: `tr("Giusto!", "Correct!")` for text shown right away, `"Casa" en "Home"` for text kept in memory.
 - `music/`: degrees, melodies, cadences, rhythms, chords, intervals with their songs, famous melodies to write down (`Phrase.kt`). All the tunes are in the public domain. To switch from numbers to do, re, mi, change `DegreeNames.current`.
-- `audio/`: `SampleRenderer` builds the audio from samples, `Player` plays it and reports which note is sounding.
+- `audio/`: `SampleRenderer` builds the audio from samples; `AndroidPlayer` and `WebPlayer` play it and report which note is sounding.
 - `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`), question generation and explanations of mistakes.
 - `lesson/`: `LessonPlan` chooses what to do today, `Progress` saves stages, reviews and days.
 - `lesson/DailySession.kt`: themes, difficulty and questions of the daily session.
-- `audio/Microphone.kt`: the pitch of the voice for "Sing home". The audio is not saved.
+- `audio/Microphone.kt`, with `AndroidMicrophone` and `WebMicrophone`: the pitch of the voice for "Sing home". The audio is not saved.
 - You answer with a single tap. If the answer is right the app moves on by itself (`CONFIRMATION_MILLIS`), if it is wrong you stay and compare.
 - `music/Blues.kt`, `exercise/Blues*.kt` and `ui/BluesUi.kt`: chords, 12 bars, fretboard, questions and screens of the guitar path.
 - `music/GuitarMode.kt`, `exercise/Mode*.kt` and `ui/ModeUi.kt`: the seven modes, the drone, questions and screens. The fretboard is the blues one with an extra fret, as for the major blues scale.
 - `ui/`: screens in Jetpack Compose.
-- `tools/prepara_campioni.py`: rebuilds the piano samples in `assets/piano`. `tools/prepara_strumenti.py` does the same for classical guitar, vibraphone and clarinet, `tools/prepara_chitarra.py` for the electric guitar.
+- `tools/prepara_campioni.py`: rebuilds the piano samples in `assets/piano`. `tools/prepara_strumenti.py` does the same for classical guitar, vibraphone and clarinet, `tools/prepara_chitarra.py` for the electric guitar. `tools/prepara_web.py` converts them all to FLAC, without loss, for the web. `tools/prepara_icone_web.js` draws the web icons.
 
 `:app:assembleRelease` signs the APK only if it finds a `firma.properties` file in the root folder, or at the path
 in the `RECHA_FIRMA` environment variable, with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
@@ -86,4 +99,4 @@ The code is under the [MIT license](LICENSE). Sounds and fonts are not: each kee
   Files in `app/src/main/assets/piano`. Samples shortened, tuned and brought to the same volume.
 - Electric guitar: [Electric Guitar FSBS (clean)](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) by FreePats, recordings of a real guitar, public domain (CC0, text in `licenze/`).
 - Classical guitar, vibraphone and clarinet: FluidR3 by Frank Wen, MIT license (text in `licenze/`), played with fluidsynth and prepared the same way.
-- Fonts: Fredoka and Figtree, SIL Open Font License 1.1 (texts in `licenze/`).
+- Fonts: Fredoka and Figtree, and Noto Music for ♭ and ♯ on the web, SIL Open Font License 1.1 (texts in `licenze/`).

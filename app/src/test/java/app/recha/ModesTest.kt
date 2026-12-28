@@ -2,6 +2,7 @@ package app.recha
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.recha.lesson.AndroidStore
 import app.recha.exercise.BoardHelp
 import app.recha.exercise.Exercise
 import app.recha.exercise.FindNoteQuestion
@@ -17,7 +18,7 @@ import app.recha.music.Fretboard
 import app.recha.music.GuitarMode
 import app.recha.music.Position
 import app.recha.music.groundNote
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,8 +32,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ModesTest {
-    private val day = LocalDate.of(2027, 1, 4)
-    private val progress = Progress(ApplicationProvider.getApplicationContext<Context>()) { day }
+    private val day = LocalDate(2027, 1, 4)
+    private val progress = Progress(AndroidStore(ApplicationProvider.getApplicationContext<Context>())) { day }
     private val factory = QuestionFactory(Random(5))
 
     private inline fun <reified Q : Question> each(vararg exercises: Exercise, times: Int = 300, check: (Int, Q) -> Unit) {

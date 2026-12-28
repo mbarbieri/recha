@@ -44,7 +44,6 @@ import app.recha.music.onsets
 import app.recha.text.Language
 import app.recha.text.joined
 import app.recha.text.midSentence
-import java.util.Locale
 import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -125,10 +124,10 @@ class LanguageTest {
     }
 
     @Test fun `la lingua del telefono sceglie quella dell'app`() {
-        assertEquals(Language.ITALIAN, Language.of(listOf(Locale.ITALY)))
-        assertEquals(Language.ENGLISH, Language.of(listOf(Locale.US, Locale.ITALY)))
-        assertEquals(Language.ITALIAN, Language.of(listOf(Locale.GERMANY, Locale.ITALY)))
-        assertEquals(Language.ENGLISH, Language.of(listOf(Locale.JAPAN)))
+        assertEquals(Language.ITALIAN, Language.of(listOf("it-IT")))
+        assertEquals(Language.ENGLISH, Language.of(listOf("en-US", "it-IT")))
+        assertEquals(Language.ITALIAN, Language.of(listOf("de-DE", "it-IT")))
+        assertEquals(Language.ENGLISH, Language.of(listOf("ja-JP")))
     }
 
     @Test fun `elenchi e nomi dentro una frase`() {
