@@ -123,7 +123,7 @@ button { border: 0; color: var(--ink); font-family: var(--display); font-weight:
 .levels li p { margin-top: 4px; }
 .levels .guitar { max-width: 640px; font-size: 18px; }
 
-/* Scarica */
+/* Apri la versione web */
 .download { padding: clamp(48px, 6vw, 80px) 0; background: var(--one); }
 .download h2 { font-size: clamp(34px, 4.8vw, 58px); }
 .download .text { flex: 1 1 420px; }
