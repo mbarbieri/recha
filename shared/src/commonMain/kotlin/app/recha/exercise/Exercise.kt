@@ -47,7 +47,7 @@ import kotlin.math.abs
  * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
  * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
- * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII.
+ * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII, 20 = Le dominanti secondarie.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -354,6 +354,18 @@ enum class Exercise(
         19, "Quale accordo manca?" en "Which chord is missing?",
         listOf("Con il iii" en "With the iii", "Con il ♭VII" en "With the ♭VII", "In minore, con il III" en "In minor, with the III"), track = Track.LOOPS,
     ),
+    MINOR_OR_DOMINANT(
+        20, "Minore o dominante?" en "Minor or dominant?",
+        listOf("ii7 o V7/V" en "ii7 or V7/V", "Tutte le coppie" en "Every pair", "Dentro un giro" en "Inside a loop"), track = Track.LOOPS,
+    ),
+    DOMINANT_PULL(
+        20, "Dove tira?" en "Where does it pull?",
+        listOf("V o vi" en "V or vi", "IV, V o vi" en "IV, V or vi", "ii, IV, V o vi" en "ii, IV, V or vi"), track = Track.LOOPS,
+    ),
+    WRITE_DOMINANTS(
+        20, "Scrivi il giro con le dominanti" en "Write the loop with dominants",
+        listOf("Una dominante, posto segnato" en "One dominant, spot marked", "Una dominante, posto libero" en "One dominant, anywhere", "Due dominanti di fila" en "Two dominants in a row"), track = Track.LOOPS,
+    ),
     ;
 
     val title get() = words.text
@@ -447,6 +459,9 @@ enum class Exercise(
             THIRD_CHORD -> MISSING_CHORD
             FLAT_SEVEN_CHORD -> MISSING_CHORD
             MISSING_CHORD -> FLAT_SEVEN_CHORD
+            MINOR_OR_DOMINANT -> DOMINANT_PULL
+            DOMINANT_PULL -> MINOR_OR_DOMINANT
+            WRITE_DOMINANTS -> DOMINANT_PULL
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
@@ -461,7 +476,7 @@ enum class Exercise(
     val modal get() = stage in 12..13
 
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage == 19
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..20
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */

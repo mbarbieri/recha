@@ -8,9 +8,10 @@ import app.recha.text.tr
 /**
  * Gli accordi di una tonalità. Quelli in cifre minuscole sono minori. [root] è il grado che dà il nome all'accordo,
  * [tops] i gradini che la nota più alta può avere e [closeTop] quello con cui le voci si muovono meno, come nella cadenza.
- * [mode] è la scala da cui vengono le note: il V è uguale in maggiore e in minore.
+ * [mode] è la scala da cui vengono le note: il V è uguale in maggiore e in minore. Gli accordi di settima hanno anche un [type],
+ * che ne dà le note: quelle delle dominanti secondarie escono dalla scala.
  */
-enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val closeTop: Int, val mode: Mode = Mode.MAJOR) {
+enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val closeTop: Int, val mode: Mode = Mode.MAJOR, val type: ChordType? = null) {
     TONIC("I", Degree.ONE, listOf(2, 4, 7), 4),
     SUBDOMINANT("IV", Degree.FOUR, listOf(3, 5, 7), 5),
     DOMINANT("V", Degree.FIVE, listOf(4, 6, 8), 4),
@@ -24,7 +25,26 @@ enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val
 
     /** Sta in una tonalità maggiore ma ha le note del VII in minore: la sua fondamentale è il 7 abbassato. */
     SUBTONIC("♭VII", Degree.SEVEN, listOf(6, 8), 6, Mode.MINOR),
-    MINOR_MEDIANT("III", Degree.THREE, listOf(4, 6), 4, Mode.MINOR);
+    MINOR_MEDIANT("III", Degree.THREE, listOf(4, 6), 4, Mode.MINOR),
+    SUPERTONIC_SEVENTH("ii7", Degree.TWO, listOf(5, 7), 5, type = ChordType.MINOR_SEVENTH),
+    MEDIANT_SEVENTH("iii7", Degree.THREE, listOf(4, 6), 4, type = ChordType.MINOR_SEVENTH),
+    SUBMEDIANT_SEVENTH("vi7", Degree.SIX, listOf(4, 7), 4, type = ChordType.MINOR_SEVENTH),
+
+    /** Le dominanti secondarie: accordi di settima che tirano verso un accordo diverso dal I. */
+    DOMINANT_OF_SUPERTONIC("V7/ii", Degree.SIX, listOf(4, 7), 4, type = ChordType.SEVENTH),
+    DOMINANT_OF_SUBDOMINANT("V7/IV", Degree.ONE, listOf(4, 6), 4, type = ChordType.SEVENTH),
+    DOMINANT_OF_DOMINANT("V7/V", Degree.TWO, listOf(5, 7), 5, type = ChordType.SEVENTH),
+    DOMINANT_OF_SUBMEDIANT("V7/vi", Degree.THREE, listOf(4, 6), 4, type = ChordType.SEVENTH);
+
+    /** L'accordo verso cui tira una dominante secondaria. */
+    val target: Harmony?
+        get() = when (this) {
+            DOMINANT_OF_SUPERTONIC -> SUPERTONIC
+            DOMINANT_OF_SUBDOMINANT -> SUBDOMINANT
+            DOMINANT_OF_DOMINANT -> DOMINANT
+            DOMINANT_OF_SUBMEDIANT -> SUBMEDIANT
+            else -> null
+        }
 
     /** La nota fuori dalla scala maggiore su cui sta l'accordo, se c'è. */
     val chromaticRoot get() = Chromatic.FLAT_SEVEN.takeIf { this == SUBTONIC }
@@ -41,6 +61,9 @@ enum class Harmony(val label: String, val root: Degree, val tops: List<Int>, val
 
         /** Con il ii e il vi, nell'ordine dei gradi. */
         val MAJOR_KEY = listOf(TONIC, SUPERTONIC, SUBDOMINANT, DOMINANT, SUBMEDIANT)
+
+        /** Nell'ordine degli accordi verso cui tirano. */
+        val SECONDARY = listOf(DOMINANT_OF_SUPERTONIC, DOMINANT_OF_SUBDOMINANT, DOMINANT_OF_DOMINANT, DOMINANT_OF_SUBMEDIANT)
         val MINOR_KEY = listOf(MINOR_TONIC, MINOR_SUBDOMINANT, DOMINANT, MINOR_SUBMEDIANT, MINOR_SUBTONIC)
     }
 }
@@ -69,6 +92,11 @@ data class Voicing(val harmony: Harmony, val top: Int, val lowBass: Boolean = fa
 
     /** Le tre voci sopra il basso, dalla più bassa. */
     fun upper(tonic: Int): List<Int> {
+        // Negli accordi di settima la fondamentale sta solo al basso: sopra ci sono la terza, la quinta e la settima.
+        harmony.type?.let { type ->
+            return (top - 6..top).map { it - harmony.root.step }.filter { it.mod(7) in listOf(2, 4, 6) }
+                .map { tonic + harmony.root.semitones + it.floorDiv(7) * 12 + type.notes[it.mod(7) / 2] }
+        }
         val steps = (top downTo top - 6).filter { (it - harmony.root.step).mod(7) in listOf(0, 2, 4) }
         return steps.take(3).reversed().map { tonic + scale(it, harmony.mode) }
     }

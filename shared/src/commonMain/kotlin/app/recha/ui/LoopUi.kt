@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recha.audio.Clip
 import app.recha.audio.Playing
+import app.recha.exercise.ArrivalQuestion
+import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.LoopQuestion
 import app.recha.exercise.LoopStartQuestion
@@ -60,10 +62,13 @@ private fun ChordChips(chords: List<Harmony>, active: Int?, modifier: Modifier, 
                 Modifier.weight(1f).height(height).clip(corner).background(chord.fill)
                     .border(3.dp, if (i == active) SolidColor(Palette.ink) else chord.fill, corner),
                 contentAlignment = Alignment.Center,
-            ) { Text(chord.label, style = display(size), maxLines = 1) }
+            ) { Text(chord.label, style = display(if (chords.size > 2) chord.fitted(size) else size), maxLines = 1, softWrap = false) }
         }
     }
 }
+
+/** «V7/vi» è lungo: si scrive più piccolo. */
+internal fun Harmony.fitted(size: TextUnit) = if (label.length > 3) size * 0.68f else size
 
 /** A che punto è il giro: una riga per ogni accordo. */
 @Composable
@@ -132,7 +137,7 @@ private fun ChordSlot(chord: Harmony?, lit: Boolean, edge: Color?, name: String,
             .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .semantics(mergeDescendants = true) { contentDescription = "$name: ${chord?.label ?: if (hidden == "") tr("vuoto", "empty") else tr("da trovare", "to find")}" },
         contentAlignment = Alignment.Center,
-    ) { Text(chord?.label ?: hidden, style = display(size, if (chord == null) Palette.muted else Palette.ink), maxLines = 1) }
+    ) { Text(chord?.label ?: hidden, style = display(chord?.fitted(size) ?: size, if (chord == null) Palette.muted else Palette.ink), maxLines = 1, softWrap = false) }
 }
 
 @Composable
@@ -157,8 +162,11 @@ internal fun WriteLoopContent(asking: Asking, question: WriteLoopQuestion, playi
                             val i = next++
                             val chord = shown.getOrNull(i)
                             val edge = if (!answered || comparing || i < given) null else if (chord == question.answer[i]) Palette.good else Palette.bad
+                            // Il posto della dominante, finché è vuoto.
+                            val marked = i == question.marked && chord == null
                             ChordSlot(
-                                chord, i == active, edge, tr("Accordo ${i + 1}", "Chord ${i + 1}"), Modifier.weight(1f), size = if (bar.size == 2) 20.sp else 28.sp,
+                                chord, i == active, if (marked) Palette.yellowDark else edge,
+                                if (marked) tr("Dominante", "Dominant") else tr("Accordo ${i + 1}", "Chord ${i + 1}"), Modifier.weight(1f), size = if (bar.size == 2) 20.sp else 28.sp, hidden = if (marked) "7" else "",
                                 onClick = if (!answered && i >= given && placed.size > given) model::removeTile else null,
                             )
                         }
@@ -167,18 +175,23 @@ internal fun WriteLoopContent(asking: Asking, question: WriteLoopQuestion, playi
             }
         }
     }
-    Row(Modifier.padding(top = 26.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Harmony.MAJOR_KEY.forEach { chord ->
-            Box(
-                Modifier.weight(1f).height(80.dp).clip(RoundedCornerShape(22.dp)).raised(chord.root.color, chord.root.darkColor, 22.dp, 5.dp)
-                    .clickable(role = Role.Button) { model.addTile(chord) },
-                contentAlignment = Alignment.Center,
-            ) { Text(chord.label, style = display(30.sp), maxLines = 1) }
+    Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        question.tiles.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { chord ->
+                    Box(
+                        Modifier.weight(1f).height(if (question.tiles.size > 1) 68.dp else 80.dp).clip(RoundedCornerShape(22.dp))
+                            .raised(chord.root.color, chord.root.darkColor, 22.dp, 5.dp).clickable(role = Role.Button) { model.addTile(chord) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(chord.label, style = display(chord.fitted(30.sp)), maxLines = 1, softWrap = false) }
+                }
+            }
         }
     }
     if (!answered) {
         Text(
             (if (question.chart.bars.any { it.size == 2 }) tr("La battuta divisa ha due accordi. ", "The split bar has two chords. ") else "") +
+                (if (question.marked != null) tr("La casella con il 7 è una dominante. ", "The box with the 7 is a dominant. ") else "") +
                 tr("Tocca il giro per togliere l’ultimo.", "Tap the loop to remove the last one."),
             style = body(15.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         )
@@ -219,6 +232,36 @@ internal fun MissingChordContent(asking: Asking, question: MissingChordQuestion,
     HarmonyChoices(question.choices, asking, model)
 }
 
+/** Un accordo di settima, minore o dominante: la fondamentale è la stessa. */
+@Composable
+internal fun DominantContent(asking: Asking, question: DominantQuestion, playing: Playing?, model: AppViewModel) {
+    Title(tr("L’accordo è minore o dominante?", "Is the chord minor or dominant?"))
+    Listen(tr("Tonalità e accordo", "Key and chord"), playing, model)
+    if (asking.aidVisible && asking.feedback == null) {
+        AidText(tr("Dopo l’accordo senti la sua fondamentale e la terza: nella dominante la terza è più alta.", "After the chord you’ll hear its root and its third: in the dominant the third is higher."))
+    }
+    HarmonyChoices(question.choices, asking, model)
+}
+
+/** Il giro che si ferma sulla dominante. L'accordo d'arrivo si vede dopo la risposta. */
+@Composable
+internal fun ArrivalContent(asking: Asking, question: ArrivalQuestion, playing: Playing?, model: AppViewModel) {
+    val answered = asking.feedback != null
+    Title(tr("Verso quale accordo tira l’ultimo?", "Which chord does the last one pull toward?"))
+    Listen(tr("Tonalità e giro", "Key and loop"), playing, model)
+    if (asking.aidVisible && !answered) AidText(tr("Dopo una pausa senti l’accordo d’arrivo.", "After a pause you’ll hear the chord where it arrives."))
+    val active = playing?.takeIf { it.clip != Clip.SINGLE }?.cue
+    val arrival = if (playing?.clip == Clip.MINE && asking.selection is Harmony) asking.selection else question.answer
+    Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        (question.before + question.dominant + arrival).forEachIndexed { i, chord ->
+            // «V7/?»: si sa che è una dominante, non di quale accordo.
+            val hidden = if (i == question.position) "7" else "?"
+            ChordSlot(chord.takeIf { answered || i < question.position }, i == active, null, tr("Accordo ${i + 1}", "Chord ${i + 1}"), Modifier.weight(1f), hidden = hidden)
+        }
+    }
+    HarmonyChoices(question.choices, asking, model)
+}
+
 /** Un accordo nuovo: il numero, il suo nome e che cosa ha di particolare. Toccandolo si ascolta. */
 @Composable
 internal fun ChordCard(chord: Harmony, name: String, lit: Boolean, onClick: () -> Unit) {
@@ -230,7 +273,7 @@ internal fun ChordCard(chord: Harmony, name: String, lit: Boolean, onClick: () -
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(76.dp).height(64.dp).clip(RoundedCornerShape(16.dp)).background(chord.fill).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-            Text(chord.label, style = display(28.sp), maxLines = 1)
+            Text(chord.label, style = display(chord.fitted(28.sp)), maxLines = 1, softWrap = false)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = display(19.sp))

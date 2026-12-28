@@ -5,8 +5,8 @@ import app.recha.exercise.Option
 import app.recha.exercise.Track
 import app.recha.text.Words
 import app.recha.text.en
-import kotlinx.datetime.LocalDate
 import kotlin.random.Random
+import kotlinx.datetime.LocalDate
 
 sealed interface Step {
     val phase: Words
@@ -112,7 +112,7 @@ class LessonPlan(
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
      * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7», il IV in «Quale accordo è?»,
      * e allo stesso modo i gradi, gli accordi e le case nuove dei livelli 7 e 8.
-     * Con gli intervalli, i modi, gli accordi iii e ♭VII e «Componi con le pause» resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
+     * Con gli intervalli, i modi, gli accordi nuovi dei giri e «Componi con le pause» resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
      */
     private fun novelty(exercise: Exercise): List<Step> {
         val level = skills.first { it.exercise == exercise }.level

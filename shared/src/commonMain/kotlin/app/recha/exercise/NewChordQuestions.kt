@@ -119,8 +119,8 @@ class NewChordFactory(private val random: Random) {
     }
 }
 
-private fun chordName(harmony: Harmony) = tr("Accordo ${harmony.label}", "${harmony.label} chord")
-private val Harmony.sentence get() = tr("L’accordo $label $effect.", "The $label chord $effect.")
+internal fun chordName(harmony: Harmony) = tr("Accordo ${harmony.label}", "${harmony.label} chord")
+internal val Harmony.sentence get() = tr("L’accordo $label $effect.", "The $label chord $effect.")
 
 /** «Il basso era il ♭7, non il 5.» */
 private fun bassWas(right: Voicing, wrong: Voicing) = tr("Il basso era ${right.bassName}, non ${wrong.bassName}.", "The bass was ${right.bassName}, not ${wrong.bassName}.")
@@ -153,7 +153,8 @@ internal fun MissingChordQuestion.checkMissingChord(given: Harmony): Feedback {
     val (right, wrong) = Voicing.close(answer) to Voicing.close(given)
     return Feedback(
         false, tr("Era ${answer.withArticle}", "It was ${answer.withArticle}"),
-        tr("Il basso stava ${right.onBass}, non ${wrong.onBass}. ${answer.sentence}", "The bass was ${right.onBass}, not ${wrong.onBass}. ${answer.sentence}"),
+        if (answer.root == given.root) thirdText(answer)
+        else tr("Il basso stava ${right.onBass}, non ${wrong.onBass}. ${answer.sentence}", "The bass was ${right.onBass}, not ${wrong.onBass}. ${answer.sentence}"),
         play(given), play(answer), MINE, THE_RIGHT_ONE, mineChords = with(given), rightChords = loop,
     )
 }

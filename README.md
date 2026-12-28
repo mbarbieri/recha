@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.28 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.29 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
@@ -26,6 +26,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **Chord loops:** optional, turned on in Settings after level 7, with the same rules. The first part is about the most common loops, with the chords you already know (I, ii, IV, V, vi):
   tell which of three written loops you hear, find which chord a loop starts from, write a loop with chord tiles, up to eight bars. A cadence always comes first, to set the key. After a right answer you may get the title of a song that uses that loop.
   The second part adds the iii and the ♭VII, and the III in minor: tell the iii from the I and the vi, tell the ♭VII from the V and the IV, find the missing chord in a loop.
+  The third part is about secondary dominants (V7/V, V7/vi, V7/ii, V7/IV): tell a minor chord from a dominant with the same root, tell which chord a dominant pulls toward, write a loop that contains one or two of them.
 - **Settings:** from the gear at the top. Language, guitar in lessons, rhythm path in lessons, chord loops in lessons, left-handed fretboard, tapping the beat, your progress.
 - **Your progress is yours:** from Settings you can export it to a text file, import it on another device (from Android to the web version and back too) or reset everything. The language stays as it is on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
@@ -116,4 +117,4 @@ The code is under the [MIT license](LICENSE). Sounds and fonts are not: each kee
   Files in `app/src/main/assets/piano`. Samples shortened, tuned and brought to the same volume.
 - Electric guitar: [Electric Guitar FSBS (clean)](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) by FreePats, recordings of a real guitar, public domain (CC0, text in `licenze/`).
 - Classical guitar, vibraphone and clarinet: FluidR3 by Frank Wen, MIT license (text in `licenze/`), played with fluidsynth and prepared the same way.
-- Fonts: Fredoka and Figtree, and Noto Music for ♭ and ♯ on the web, SIL Open Font License 1.1 (texts in `licenze/`).
+- Fonts: Fredoka and Figtree, and Noto Music for ♭ and ♯ on the web, SIL Open Font License 1.1 (texts in `licenze/`). The app's copy of Fredoka has its kerning removed, so that IV does not look like an N.

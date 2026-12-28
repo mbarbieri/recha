@@ -20,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.recha.audio.Clip
 import app.recha.audio.Player
 import app.recha.audio.Playing
+import app.recha.exercise.ArrivalQuestion
 import app.recha.exercise.BluesChordQuestion
 import app.recha.exercise.BuildMetersQuestion
 import app.recha.exercise.BuildSyncopationQuestion
@@ -30,6 +31,7 @@ import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
 import app.recha.exercise.CompleteQuestion
 import app.recha.exercise.ComposeQuestion
+import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.FindHomeQuestion
 import app.recha.exercise.FindIntervalQuestion
@@ -179,6 +181,8 @@ class AppTest {
         is WriteLoopQuestion -> question.answer.dropLast(1) + Harmony.MAJOR_KEY.first { it != question.answer.last() }
         is NewChordQuestion -> question.choices.first { it != question.answer }
         is MissingChordQuestion -> question.choices.first { it != question.answer }
+        is DominantQuestion -> question.choices.first { it != question.answer }
+        is ArrivalQuestion -> question.choices.first { it != question.answer }
         is BluesChordQuestion -> question.choices.first { it != question.answer }
         is TwelveBarQuestion -> question.answer % (if (question.rows) 3 else 12) + 1
         is FindNoteQuestion -> (question.marked ?: question.board.positions(BluesNote.entries)).first { question.board.note(it) != question.answer }
@@ -438,6 +442,9 @@ class AppTest {
         compose.onNodeWithText("Tappa 2: gli accordi iii e ♭VII").performScrollTo()
         compose.onNodeWithText("V o ♭VII?").performScrollTo()
         shot("giri_percorso_2")
+        compose.onNodeWithText("Tappa 3: le dominanti secondarie").performScrollTo()
+        compose.onNodeWithText("Scrivi il giro con le dominanti").performScrollTo()
+        shot("giri_percorso_3")
         compose.onNodeWithContentDescription("Impostazioni").performClick()
         compose.onNodeWithText("Giri di accordi nelle lezioni").performScrollTo().assertIsNotEnabled()
         for (exercise in Exercise.loops) for (level in 1..3) {
@@ -471,6 +478,17 @@ class AppTest {
         assertEquals(before, model.screen)
         compose.onNodeWithText("Lo senti in", substring = true).performClick()
         assertTrue(before != model.screen)
+        // Dopo «Dove tira?» si sente arrivare l'accordo, prima di andare avanti.
+        model.goHome()
+        model.startPractice(Exercise.DOMINANT_PULL, 3)
+        if ((model.screen as LessonScreen).content !is Asking) model.next()
+        answer(right(asking()))
+        shot("giri_arrivo")
+        val arriving = model.screen
+        passTime(AppViewModel.CONFIRMATION_MILLIS + 1_000)
+        assertEquals(arriving, model.screen)
+        passTime(6_000)
+        assertTrue(arriving != model.screen)
         // Con il livello 7 completo si accendono, e i tre percorsi facoltativi si danno il turno.
         model.goHome()
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 7 })

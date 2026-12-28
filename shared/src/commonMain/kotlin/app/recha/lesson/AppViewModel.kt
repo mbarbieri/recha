@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import app.recha.audio.Clip
 import app.recha.audio.Microphone
 import app.recha.audio.Player
+import app.recha.exercise.ArrivalQuestion
 import app.recha.exercise.BendingQuestion
 import app.recha.exercise.BlueNoteQuestion
 import app.recha.exercise.BluesChordQuestion
@@ -20,6 +21,8 @@ import app.recha.exercise.ChordQuestion
 import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
 import app.recha.exercise.CompleteQuestion
+import app.recha.exercise.DominantFactory
+import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.Feedback
 import app.recha.exercise.FindIntervalQuestion
@@ -70,6 +73,7 @@ import app.recha.music.CompleteLoops
 import app.recha.music.CountedTune
 import app.recha.music.Degree
 import app.recha.music.DegreeNames
+import app.recha.music.DominantLoops
 import app.recha.music.FamousTune
 import app.recha.music.Figure
 import app.recha.music.Fragment
@@ -589,6 +593,7 @@ class AppViewModel(
             exercise.modal -> modeExamples(exercise)
             exercise.track == Track.GUITAR -> bluesExamples(exercise)
             exercise.track == Track.RHYTHM -> rhythmExamples(exercise)
+            exercise.stage == 20 -> dominantExamples(exercise)
             exercise.stage == 19 -> newChordExamples(exercise)
             exercise.track == Track.LOOPS -> loopExamples(exercise)
             exercise == Exercise.NUMBER || exercise == Exercise.REBUILD -> Guided(
@@ -765,6 +770,34 @@ class AppViewModel(
             exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score },
             chords = voicings.map { it.harmony.takeIf { harmony -> harmony == new } },
         )
+    }
+
+    /** Le dominanti secondarie, accanto agli accordi minori con la stessa fondamentale o seguite dall'accordo verso cui tirano. */
+    private fun dominantExamples(exercise: Exercise): Examples {
+        val level = level(exercise)
+        val tonic = factory.nextTonic(1, QuestionFactory.CHORD_TONICS)
+        var cards = emptyList<Harmony?>()
+        val items = when {
+            exercise == Exercise.WRITE_DOMINANTS -> DominantLoops.toWrite(level).take(2).map { loop ->
+                loop.label to WriteLoopQuestion(tonic, Chart(loop.map(::listOf)), 0, exercise).play(loop)
+            }
+            exercise == Exercise.DOMINANT_PULL -> {
+                val dominants = DominantFactory.arrivals(level).map { target -> Harmony.SECONDARY.first { it.target == target } }
+                cards = dominants
+                dominants.map { "${it.label}–${it.target!!.label}" to ArrivalQuestion(tonic, emptyList(), it, emptyList()).arriving(it.target!!) }
+            }
+            level == 3 -> DominantFactory.pairs(1).single().let { pair ->
+                val (loop, missing) = DominantLoops.gaps(pair.last()).first()
+                val question = MissingChordQuestion(exercise, tonic, Mode.MAJOR, loop, missing, pair)
+                pair.map { question.with(it).label to question.play(it) }
+            }
+            // Al secondo gradino si presentano le coppie nuove.
+            else -> DominantFactory.pairs(level).drop(level - 1).flatten().let { chords ->
+                cards = chords.map { it.takeIf { chord -> chord.target != null } }
+                chords.map { it.label to Voicing.close(it).let { chord -> DominantQuestion(tonic, chord, emptyList()).withThird(chord) } }
+            }
+        }
+        return Examples(exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score }, chords = cards)
     }
 
     /** Le figure nuove si presentano qui, con il nome vero e una spiegazione semplice. */
@@ -1222,7 +1255,9 @@ class AppViewModel(
         if (!asking.aidVisible) record(question.exercise, feedback.correct)
         update(asking.copy(feedback = feedback))
         if (feedback.correct) {
-            after(if (feedback.song == null) CONFIRMATION_MILLIS else SONG_MILLIS, ::next)
+            val arrival = feedback.arrival?.takeIf { visible }
+            if (arrival != null) play(Clip.RIGHT to arrival, delayMillis = 200)
+            after(if (arrival != null) 400 + (arrival.duration * 1000).toLong() else if (feedback.song == null) CONFIRMATION_MILLIS else SONG_MILLIS, ::next)
         } else if (visible) {
             play(Clip.MINE to feedback.mine!!, Clip.RIGHT to feedback.right!!, delayMillis = 400)
         }

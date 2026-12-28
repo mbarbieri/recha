@@ -52,8 +52,13 @@ data class LoopStartQuestion(val tonic: Int, override val answer: Harmony, val c
 }
 
 /** Cadenza e un giro da scrivere, con le prime [givenBars] battute già al loro posto. Il cue è la posizione dell'accordo. */
-data class WriteLoopQuestion(val tonic: Int, val chart: Chart, val givenBars: Int) : TileQuestion {
-    override val exercise get() = Exercise.WRITE_LOOP
+data class WriteLoopQuestion(
+    val tonic: Int, val chart: Chart, val givenBars: Int, override val exercise: Exercise = Exercise.WRITE_LOOP,
+    /** La posizione della dominante secondaria, quando la si dice. */
+    val marked: Int? = null,
+) : TileQuestion {
+    /** Le tessere, una riga per volta. */
+    val tiles get() = listOfNotNull(Harmony.MAJOR_KEY, Harmony.SECONDARY.takeIf { exercise == Exercise.WRITE_DOMINANTS })
     override val answer get() = chart.chords
     override val given get() = chart.bars.take(givenBars).flatten()
     override fun tile(tile: Any) = Voicing.close(tile as Harmony).score(tonic, 0.9, null)

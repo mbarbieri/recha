@@ -88,7 +88,7 @@ private fun fonts(): Fonts {
     return remember(fredoka, normal, semiBold, bold) { Fonts(FontFamily(fredoka), FontFamily(normal, semiBold, bold)) }
 }
 
-/** Titoli e pulsanti. */
+/** Titoli e pulsanti. A fredoka_600.ttf è stata tolta la crenatura, che avvicinava troppo i numeri romani: «IV» sembrava una N. */
 @Composable
 fun display(size: TextUnit, color: Color = Palette.ink) =
     TextStyle(fontFamily = LocalFonts.current.display, fontWeight = FontWeight.SemiBold, fontSize = size, lineHeight = size * 1.18, color = color)
