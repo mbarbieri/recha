@@ -2,12 +2,14 @@ package app.recha.exercise
 
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.BluesChord
+import app.recha.music.BluesNote
 import app.recha.music.Cell
 import app.recha.music.ChordType
 import app.recha.music.Chromatic
 import app.recha.music.Degree
 import app.recha.music.DegreeNames
 import app.recha.music.Figure
+import app.recha.music.GuitarKey
 import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Held
@@ -48,6 +50,11 @@ data class Feedback(
     val mineChords: List<Harmony>? = null,
     val rightChords: List<Harmony>? = null,
     val chordsFrom: Int = 0,
+    /** Alla chitarra i giri si leggono con i nomi degli accordi in questa tonalità. */
+    val chordKey: GuitarKey? = null,
+    /** I power chord non sono né maggiori né minori: si vedono solo le fondamentali. */
+    val mineRoots: List<BluesNote>? = null,
+    val rightRoots: List<BluesNote>? = null,
     /** Una canzone in cui si sente il giro. */
     val song: LoopSong? = null,
     /** Ciò che si ascolta dopo una risposta giusta: dove arriva l'accordo. */
@@ -107,6 +114,9 @@ fun Question.check(given: Any): Feedback = when (this) {
     is LoopQuestion -> checkLoop((given as List<*>).filterIsInstance<Harmony>())
     is LoopStartQuestion -> checkStart(given as Harmony)
     is NewChordQuestion -> checkNewChord(given as Harmony)
+    is GuitarChordQuestion -> checkGuitarChord(given as Harmony)
+    is GuitarLoopQuestion -> checkGuitarLoop((given as List<*>).filterIsInstance<Harmony>())
+    is PowerChordQuestion -> checkPower((given as List<*>).filterIsInstance<Int>())
     is DominantQuestion -> checkDominant(given as Harmony)
     is ArrivalQuestion -> checkArrival(given as Harmony)
     is MissingChordQuestion -> checkMissingChord(given as Harmony)

@@ -6,11 +6,15 @@ import app.recha.exercise.ArrivalQuestion
 import app.recha.exercise.DominantFactory
 import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
+import app.recha.exercise.GuitarChordQuestion
+import app.recha.exercise.GuitarLoopFactory
+import app.recha.exercise.GuitarLoopQuestion
 import app.recha.exercise.LoopQuestion
 import app.recha.exercise.LoopStartQuestion
 import app.recha.exercise.MissingChordQuestion
 import app.recha.exercise.NewChordFactory
 import app.recha.exercise.NewChordQuestion
+import app.recha.exercise.PowerChordQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.Track
@@ -24,15 +28,20 @@ import app.recha.lesson.Progress
 import app.recha.lesson.SessionPlan
 import app.recha.lesson.Theme
 import app.recha.music.Chart
+import app.recha.music.ChordType
 import app.recha.music.CompleteLoops
 import app.recha.music.Degree
 import app.recha.music.DominantLoops
+import app.recha.music.GuitarKey
 import app.recha.music.Harmony
 import app.recha.music.Loops
 import app.recha.music.Mode
+import app.recha.music.Position
+import app.recha.music.PowerLoops
 import app.recha.music.Voicing
 import app.recha.music.cadence
 import app.recha.music.from
+import app.recha.music.scale
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlinx.datetime.LocalDate
@@ -357,6 +366,98 @@ class LoopsTest {
             Exercise.loops.filter { it.stage == 20 }.forEach { if (level > 1) { progress.markIntroduced(it); progress.setLevel(it, level) } }
             assertEquals(20, plan(Track.LOOPS).lesson().filterIsInstance<GuidedListening>().single().exercise.stage)
         }
+    }
+
+    @Test fun `le forme alla chitarra hanno le note dell'accordo`() {
+        for (key in GuitarKey.entries) for (harmony in key.harmonies) {
+            val chord = key.chord(harmony)
+            val root = if (harmony == Harmony.SUBTONIC) 10 else harmony.root.semitones
+            val type = harmony.type ?: if (harmony in listOf(Harmony.SUPERTONIC, Harmony.SUBMEDIANT)) ChordType.MINOR else ChordType.MAJOR
+            assertEquals("$key $harmony", type, chord.type)
+            assertEquals("$key $harmony", type.notes.map { (it + root) % 12 }.toSet(), chord.notes().map { Math.floorMod(it - key.tonic, 12) }.toSet())
+            // La corda più grave suona la fondamentale; le dita stanno nei primi quattro tasti.
+            assertEquals("$key $harmony", root, Math.floorMod(chord.notes().first() - key.tonic, 12))
+            assertEquals(6, chord.frets.size)
+            assertTrue(chord.frets.filterNotNull().all { it in 0..4 })
+            // Con il barré restano al massimo tre dita per gli altri tasti; senza, quattro.
+            val lowest = chord.frets.filterNotNull().min()
+            assertTrue("$key $harmony", chord.frets.filterNotNull().count { it > if (chord.barre == null) 0 else lowest } <= if (chord.barre == null) 4 else 3)
+        }
+        assertEquals(listOf("Sol", "La m", "Do", "Re", "Mi m"), Harmony.MAJOR_KEY.map { GuitarKey.G.chord(it).label })
+        assertEquals(0..5, GuitarKey.C.chord(Harmony.SUBDOMINANT).barre)
+        assertNull(GuitarKey.G.chord(Harmony.DOMINANT).barre)
+        assertEquals("la", GuitarKey.G.label(capo = 2))
+    }
+
+    @Test fun `quale accordo suoni`() {
+        for (level in 1..3) {
+            val questions = List(300) { factory.question(Exercise.GUITAR_CHORD, level) as GuitarChordQuestion }
+            assertEquals(GuitarLoopFactory.keys(level).toSet(), questions.map { it.key }.toSet())
+            assertEquals(GuitarLoopFactory.choices(level).toSet(), questions.map { it.answer }.toSet())
+            for (q in questions) {
+                assertEquals(q.choices.size, q.choices.map { q.key.chord(it).label }.toSet().size)
+                assertTrue(q.choices.all { q.check(it).correct == (it == q.answer) })
+                assertEquals(q.answer, factory.question(Exercise.GUITAR_CHORD, level, q.answer).answer)
+            }
+        }
+        val q = GuitarChordQuestion(GuitarKey.G, Harmony.SUBMEDIANT, Harmony.MAJOR_KEY)
+        assertEquals("Era Mi minore", q.check(Harmony.SUBDOMINANT).title)
+        assertEquals("In sol il vi è Mi minore, il IV è Do.", q.check(Harmony.SUBDOMINANT).text)
+        assertEquals("In sol è il vi.", q.check(Harmony.SUBMEDIANT).text)
+    }
+
+    @Test fun `il giro alla chitarra e il capotasto`() {
+        each<GuitarLoopQuestion>(Exercise.WRITE_GUITAR_LOOP) { level, q ->
+            assertEquals(level > 1, q.strummed)
+            assertTrue(if (level == 3) q.capo in 1..5 else q.capo == 0)
+            // Le battute durano uguale e gli accordi si danno il cambio senza sovrapporsi.
+            val bars = q.play(q.answer).events.groupBy { it.cue!! }.toSortedMap().values
+            assertEquals(4, bars.size)
+            bars.zipWithNext().forEach { (a, b) -> assertTrue(a.maxOf { it.end } <= b.minOf { it.start } + 1e-6) }
+            assertTrue(q.sound.events.all { it.midi in 40..84 })
+            assertTrue(q.check(q.answer).correct)
+            assertEquals(q.answer, factory.question(Exercise.WRITE_GUITAR_LOOP, level, q.answer).answer)
+        }
+        val q = GuitarLoopQuestion(GuitarKey.G, Loops.of("I V vi IV"), strummed = false)
+        assertEquals("Sol, Re, Mi minore, Do. Il giro è I–V–vi–IV.", q.check(q.answer).text)
+        assertEquals("With or Without You", q.check(q.answer).song!!.title)
+        assertEquals("Il terzo accordo era il vi: in sol è Mi minore, non La minore. Gli altri sono giusti.", q.check(Loops.of("I V ii IV")).text)
+        assertEquals("Il terzo accordo era il vi: con le forme di sol è Mi minore, non La minore. Gli altri sono giusti.", q.copy(capo = 2).check(Loops.of("I V ii IV")).text)
+        // Il capotasto alza tutto dello stesso intervallo.
+        assertEquals(q.play(q.answer).events.map { it.midi + 2 }, q.copy(capo = 2).let { it.play(it.answer) }.events.map { it.midi })
+    }
+
+    @Test fun `le fondamentali dei power chord stanno tutte sulle due corde gravi`() {
+        for (level in 1..3) assertEquals(PowerLoops.of(level).size, PowerLoops.of(level).toSet().size)
+        assertEquals(listOf(0, 5, 7), PowerLoops.roots(1))
+        assertEquals(listOf(-2, 0, 3, 5, 7), PowerLoops.roots(2))
+        each<PowerChordQuestion>(Exercise.POWER_CHORDS) { level, q ->
+            assertEquals(listOf(0), q.given)
+            assertTrue(q.answer.size in 3..4 && q.answer.zipWithNext().all { (a, b) -> a != b })
+            val points = PowerChordQuestion.STRINGS.flatMap { string -> q.frets.map { Position(string, it) } }
+            assertTrue(points.all { it.fret > 0 })
+            for (root in q.answer) assertEquals(if (root == 3) 2 else 1, points.count { q.canTouch(it) && q.board.semitones(it) == root })
+            assertTrue(q.sound.events.all { it.midi in QuestionFactory.LOWEST_BASS..81 })
+            assertTrue(q.check(q.answer).correct)
+            assertEquals(q.answer, factory.question(Exercise.POWER_CHORDS, level, q.answer).answer)
+        }
+        val q = PowerChordQuestion(5, listOf(0, -2, 5, 0), 2)
+        assertEquals("Hey Jude", q.check(q.answer).song!!.title)
+        assertEquals("Le fondamentali sono 1–♭7–4–1.", q.check(q.answer).text)
+        assertEquals("Il secondo accordo era sul ♭7, non sul 5: sta due tasti sotto l’1, sulla stessa corda. Gli altri sono giusti.", q.check(listOf(0, 7, 5, 0)).text)
+        assertEquals("Il terzo accordo era sul 4, non sul 5: sta sulla corda la, allo stesso tasto dell’1. Gli altri sono giusti.", q.check(listOf(0, -2, 7, 0)).text)
+    }
+
+    @Test fun `la quarta tappa entra nelle lezioni solo con la chitarra`() {
+        progress.acquireFromTest(Exercise.path + Exercise.loops.filter { !it.needsGuitar } + Exercise.guitar)
+        assertNull(plan(Track.LOOPS).focus)
+        assertEquals(21, plan(Track.LOOPS, Track.GUITAR).focus!!.stage)
+        // Nemmeno il punteggio dei giri la conta, per chi non suona la chitarra.
+        repeat(80) { Exercise.loops.filter { !it.needsGuitar }.forEach { exercise -> progress.record(exercise, true) } }
+        progress.loops = true
+        assertEquals(1000, progress.rating().extras[Track.LOOPS])
+        progress.guitar = true
+        assertEquals(750, progress.rating().extras[Track.LOOPS])
     }
 
     private fun plan(vararg extra: Track, last: Track = Track.MAIN, seed: Int = 1) =

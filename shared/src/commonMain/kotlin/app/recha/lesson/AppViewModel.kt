@@ -27,6 +27,9 @@ import app.recha.exercise.Exercise
 import app.recha.exercise.Feedback
 import app.recha.exercise.FindIntervalQuestion
 import app.recha.exercise.FindNoteQuestion
+import app.recha.exercise.GuitarChordQuestion
+import app.recha.exercise.GuitarLoopFactory
+import app.recha.exercise.GuitarLoopQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.InversionQuestion
 import app.recha.exercise.IsolatedIntervalQuestion
@@ -47,6 +50,7 @@ import app.recha.exercise.NumberQuestion
 import app.recha.exercise.OffbeatQuestion
 import app.recha.exercise.Option
 import app.recha.exercise.PentatonicQuestion
+import app.recha.exercise.PowerChordQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
@@ -78,6 +82,7 @@ import app.recha.music.FamousTune
 import app.recha.music.Figure
 import app.recha.music.Fragment
 import app.recha.music.Fretboard
+import app.recha.music.GuitarKey
 import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.HeldBar
@@ -195,7 +200,11 @@ data class Examples(
     val cells: List<Cell> = emptyList(),
     /** Allo stesso modo gli accordi: il primo dell'elenco presenta il primo esempio, e così via; null se l'accordo è già noto. */
     val chords: List<Harmony?> = emptyList(),
+    /** Gli accordi alla chitarra, uno per esempio, con il disegno delle dita. */
+    val guitar: GuitarExamples? = null,
 ) : Content
+
+data class GuitarExamples(val key: GuitarKey, val chords: List<Harmony>, val leftHanded: Boolean)
 
 data class Asking(
     val question: Question,
@@ -593,6 +602,7 @@ class AppViewModel(
             exercise.modal -> modeExamples(exercise)
             exercise.track == Track.GUITAR -> bluesExamples(exercise)
             exercise.track == Track.RHYTHM -> rhythmExamples(exercise)
+            exercise.stage == 21 -> guitarLoopExamples(exercise)
             exercise.stage == 20 -> dominantExamples(exercise)
             exercise.stage == 19 -> newChordExamples(exercise)
             exercise.track == Track.LOOPS -> loopExamples(exercise)
@@ -800,6 +810,39 @@ class AppViewModel(
         return Examples(exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score }, chords = cards)
     }
 
+    /** Gli stessi giri alla chitarra: gli accordi con il disegno delle dita, le pennate e il capotasto, i power chord. */
+    private fun guitarLoopExamples(exercise: Exercise): Examples {
+        val level = level(exercise)
+        fun List<Pair<String, Score>>.after(cadence: Score) = mapIndexed { i, (name, score) -> name to if (i == 0) cadence.then(score, 0.4) else score }
+        return when (exercise) {
+            Exercise.GUITAR_CHORD -> {
+                val key = GuitarLoopFactory.keys(level).random(random)
+                val chords = if (level < 3) Harmony.MAJOR_KEY else GuitarLoopFactory.choices(3) - Harmony.MAJOR_KEY.toSet()
+                val question = GuitarChordQuestion(key, Harmony.TONIC, chords)
+                Examples(exercise, chords.map { key.chord(it).name to question.play(it) }.after(key.cadence()), guitar = GuitarExamples(key, chords, progress.leftHanded))
+            }
+            Exercise.WRITE_GUITAR_LOOP -> {
+                val question = GuitarLoopQuestion(GuitarKey.G, Loops.CIRCLE, strummed = level > 1)
+                val names = question.answer.joinToString("–") { question.key.chord(it).label }
+                val items = when (level) {
+                    1 -> listOf(question, question.copy(answer = Loops.of("I vi ii V"))).map { q -> q.answer.joinToString("–") { q.key.chord(it).label } to q.play(q.answer) }
+                    2 -> listOf(names to question.play(question.answer))
+                    else -> listOf(tr("Senza capotasto", "Without a capo") to question.play(question.answer), tr("Capotasto al 2", "Capo 2") to question.copy(capo = 2).let { it.play(it.answer) })
+                }
+                Examples(exercise, items.after(question.key.cadence()))
+            }
+            else -> {
+                val question = PowerChordQuestion(5, listOf(0), level)
+                val new = when (level) { 1 -> listOf(0, 5, 7); 2 -> listOf(3, -2); else -> listOf(8) }
+                val items = new.map { root ->
+                    if (root == 0) tr("Sull’1", "On the 1") to question.play(listOf(0))
+                    else tr("Dall’1 al ${BluesNote.at(root).label}", "From the 1 to the ${BluesNote.at(root).label}") to question.play(listOf(0, root))
+                }
+                Examples(exercise, items)
+            }
+        }
+    }
+
     /** Le figure nuove si presentano qui, con il nome vero e una spiegazione semplice. */
     private fun rhythmExamples(exercise: Exercise): Examples {
         val level = level(exercise)
@@ -949,6 +992,7 @@ class AppViewModel(
             is GuidedBoard -> play(single)
             is Asking -> when {
                 content.question is LickQuestion && content.feedback == null -> addTile(position)
+                content.question is PowerChordQuestion -> addTile(content.question.board.semitones(position))
                 content.feedback != null -> play(single)
                 else -> {
                     select(position)

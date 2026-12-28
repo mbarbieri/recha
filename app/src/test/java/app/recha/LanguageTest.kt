@@ -17,6 +17,8 @@ import app.recha.exercise.FindHomeQuestion
 import app.recha.exercise.FindIntervalQuestion
 import app.recha.exercise.FindNoteQuestion
 import app.recha.exercise.GroupQuestion
+import app.recha.exercise.GuitarChordQuestion
+import app.recha.exercise.GuitarLoopQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.IntervalQuestion
 import app.recha.exercise.LengthQuestion
@@ -29,6 +31,7 @@ import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
 import app.recha.exercise.OptionQuestion
+import app.recha.exercise.PowerChordQuestion
 import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
@@ -74,8 +77,9 @@ private val ITALIAN = Regex(
     RegexOption.IGNORE_CASE,
 )
 
+/** «E» maiuscola è l'accordo o la corda. */
 fun assertEnglish(text: String) {
-    val found = ITALIAN.find(text.replace("Frère", "").replace(Regex("(high|low) E"), ""))
+    val found = ITALIAN.find(text.replace("Frère", "").replace(Regex("\\bE\\b"), ""))
     assertTrue("«${found?.value}» in: $text", found == null)
 }
 
@@ -122,6 +126,9 @@ class LanguageTest {
         is NewChordQuestion -> q.choices
         is MissingChordQuestion -> q.choices
         is DominantQuestion -> q.choices
+        is GuitarChordQuestion -> q.choices
+        is GuitarLoopQuestion -> listOf(q.answer, q.answer.dropLast(1) + Harmony.SUPERTONIC, q.answer.map { Harmony.SUBDOMINANT })
+        is PowerChordQuestion -> listOf(q.answer, q.answer.dropLast(1) + 7, q.answer.dropLast(1) + 3, q.answer.map { 0 })
         is ArrivalQuestion -> q.choices
         is BluesChordQuestion -> q.choices
         is TwelveBarQuestion -> (1..if (q.rows) 3 else 12).toList()
