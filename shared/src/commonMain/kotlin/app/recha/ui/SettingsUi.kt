@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recha.lesson.AppViewModel
+import app.recha.lesson.Files
 import app.recha.lesson.SettingsScreen
 import app.recha.text.LanguageChoice
 import app.recha.text.tr
@@ -44,7 +45,7 @@ private fun sharedLessons(tracks: List<String>) = tr("Resta una lezione al giorn
 
 /** Ogni interruttore vale appena lo si tocca: non c'è niente da salvare. */
 @Composable
-fun Settings(screen: SettingsScreen, model: AppViewModel) {
+fun Settings(screen: SettingsScreen, model: AppViewModel, files: Files) {
     BackHandler(onBack = model::goHome)
     ScreenLayout(bottom = {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -52,8 +53,9 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
                 IconButton(model::goHome) { Icon(Icons.back, tr("Indietro", "Back"), tint = Palette.ink) }
                 PageTitle(tr("Impostazioni", "Settings"))
             }
+            // Tornando qui dopo un'esportazione si apre in fondo, dove c'è scritto com'è andata.
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).bottomInsetPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState(if (model.exported == null) 0 else Int.MAX_VALUE)).bottomInsetPadding().padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val guitar = screen.guitar
@@ -107,7 +109,7 @@ fun Settings(screen: SettingsScreen, model: AppViewModel) {
                     loops.on, loops.available, model::setLoops,
                 )
                 Section(tr("I tuoi progressi", "Your progress"))
-                ProgressFiles(model)
+                ProgressFiles(model, files)
             }
         }
     }

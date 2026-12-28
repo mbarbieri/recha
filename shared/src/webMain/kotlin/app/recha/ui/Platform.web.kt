@@ -47,18 +47,6 @@ actual fun rememberMicrophoneRequest(onResult: (Boolean) -> Unit): () -> Unit {
     }
 }
 
-@Composable
-actual fun rememberFileExport(content: () -> String, onResult: (Boolean) -> Unit): (name: String) -> Unit {
-    val result by rememberUpdatedState(onResult)
-    return { name -> Bridge.saveFile(name, content()) { result(it) } }
-}
-
-@Composable
-actual fun rememberFileImport(onText: (String?) -> Unit): () -> Unit {
-    val result by rememberUpdatedState(onText)
-    return { Bridge.openFile(MAX_FILE_BYTES) { result(it) } }
-}
-
 actual fun uptimeMillis() = Bridge.uptimeMillis().toLong()
 
 actual fun installHint() = if (!Bridge.needsInstall()) null else tr(
