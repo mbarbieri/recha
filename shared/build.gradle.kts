@@ -54,6 +54,25 @@ kotlin {
 
 compose.resources { packageOfResClass = "app.recha.resources" }
 
+/**
+ * Safari 27.2 (anche Chrome su iPhone) passa NaN al posto di 0 e 1 quando JavaScript chiama il Wasm come ultima istruzione
+ * di una funzione: Compose calcola misure senza senso e la pagina resta bianca, senza errori.
+ * Skiko chiama così tutte le funzioni di disegno; qui il risultato passa prima da una variabile.
+ * Difetto https://bugs.webkit.org/show_bug.cgi?id=329421: si può togliere quando nessuno usa più Safari 27.2.
+ */
+fun evitaPaginaBiancaSuSafari(file: File) {
+    val name = "[A-Za-z_$][\\w$]*"
+    val call = Regex("""=>(\($name=$name\._(?:\.$name|\["[^"]+"\])\)\(\.\.\.$name\))""")
+    val before = file.readText()
+    val count = call.findAll(before).count()
+    val after = call.replace(before) { "=>{const _esito=${it.groupValues[1]};return _esito}" }
+    // Se una nuova versione di Skiko cambia forma, meglio fermarsi che pubblicare una pagina bianca.
+    check(count > 900 && Regex("""org_jetbrains_\w+\)\(\.\.\.$name\)(?!;return _esito)""").find(after) == null) {
+        "${file.name}: le chiamate di Skiko hanno cambiato forma ($count trovate)"
+    }
+    file.writeText(after)
+}
+
 /** Prepara in docs/app la versione web che GitHub Pages pubblica insieme al sito. */
 tasks.register<Sync>("pubblicaWeb") {
     dependsOn("composeCompatibilityBrowserDistribution")
@@ -67,6 +86,7 @@ tasks.register<Sync>("pubblicaWeb") {
     inputs.file(template)
     doLast {
         val root = target.asFile
+        listOf("originWasmRecha.js", "originJsRecha.js").forEach { evitaPaginaBiancaSuSafari(root.resolve(it)) }
         val prints = root.walkTopDown().filter { it.isFile && it.name != "sw.js" }.sorted().associate { file ->
             val print = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).take(6).joinToString("") { "%02x".format(it) }
             file.relativeTo(root).invariantSeparatorsPath to print
