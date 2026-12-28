@@ -2,7 +2,7 @@
 
 **[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.30 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear, for Android and for the web (iPhone included). Version 0.32 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
 The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
 
@@ -32,7 +32,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **Your progress is yours:** from Settings you can export it to a text file, import it on another device (from Android to the web version and back too) or reset everything. The language stays as it is on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
   Old mistakes can be won back, days off cost nothing, and 1000 takes all eight levels without a recent mistake. In the daily session, missing a question harder than the path costs nothing.
-  At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. The optional paths have their own scores.
+  At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. The optional paths have their own scores, shown at the end of their lessons too.
 - **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it.
 
 Some of the exercises:

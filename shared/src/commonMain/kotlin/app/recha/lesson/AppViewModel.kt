@@ -243,6 +243,8 @@ data class EndScreen(
     val rating: Rating? = null,
     /** Il traguardo appena raggiunto. */
     val milestone: Milestone? = null,
+    /** Il percorso facoltativo che era al centro, se è acceso. */
+    val extra: TrackRating? = null,
 ) : Screen
 
 class AppViewModel(
@@ -275,6 +277,9 @@ class AppViewModel(
     private var mode = ""
     private var focus: Exercise? = null
     private var sessionTrack: Track? = null
+
+    /** I punti dei percorsi facoltativi all'inizio della lezione. */
+    private var extrasBefore = emptyMap<Track, Int>()
 
     /** Gradino scelto per esercitarsi su un'abilità già acquisita, senza toccare i progressi. */
     private var fixedLevel: Int? = null
@@ -512,6 +517,7 @@ class AppViewModel(
         confusions = mutableListOf()
         changes = mutableListOf()
         mistakes = mutableListOf()
+        extrasBefore = progress.rating().extras
         show()
     }
 
@@ -1384,7 +1390,19 @@ class AppViewModel(
         }
         val comparison = previous?.let { if (mode == CHALLENGE) tr("Nella sfida precedente erano $it", "You got $it in the previous challenge") else tr("La volta scorsa erano $it", "You got $it last time") }
         val milestone = progress.saveRating()
-        screen = EndScreen(title(names), right, total, comparison, notes, progress.streak(), progress.rating(), milestone)
+        val rating = progress.rating()
+        screen = EndScreen(title(names), right, total, comparison, notes, progress.streak(), rating, milestone, extra(rating))
+    }
+
+    /** Nel punteggio di bravura una lezione su un percorso facoltativo si vede appena: conta quello del percorso. */
+    private fun extra(rating: Rating): TrackRating? {
+        val track = when (mode) {
+            LESSON -> focus?.track
+            SESSION -> sessionTrack
+            CHALLENGE -> null
+            else -> steps.firstNotNullOfOrNull { (it as? Ask)?.exercise?.track }
+        } ?: return null
+        return rating.extras[track]?.let { TrackRating(track, it, extrasBefore[track] ?: it) }
     }
 
     private fun finishTrial() {

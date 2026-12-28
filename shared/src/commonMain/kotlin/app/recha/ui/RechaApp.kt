@@ -244,6 +244,7 @@ private fun End(screen: EndScreen, model: AppViewModel) {
                 Icons.check, tr("${screen.right} risposte giuste su ${screen.total}", "${screen.right} of ${screen.total} answers correct"),
                 screen.comparison,
             )
+            screen.extra?.let { InfoCard(Icons.path, points(it), sinceStart(it)) }
             if (milestone == null) screen.rating?.let { InfoCard(Icons.ear, points(it.points), sinceLastTime(it)) }
             screen.notes.forEach { InfoCard(Icons.target, it, null) }
             if (screen.streak != null) {

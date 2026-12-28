@@ -45,6 +45,7 @@ import app.recha.lesson.AppViewModel
 import app.recha.lesson.Milestone
 import app.recha.lesson.Rating
 import app.recha.lesson.RatingScreen
+import app.recha.lesson.TrackRating
 import app.recha.resources.Res
 import app.recha.resources.fennec
 import app.recha.resources.fennec_100
@@ -89,6 +90,26 @@ internal fun sinceLastTime(rating: Rating): String? {
             val less = if (yesterday) tr("${-change} in meno di ieri", "${-change} fewer than yesterday") else tr("${-change} in meno dell’ultima volta", "${-change} fewer than last time")
             less + if (change == -1) tr(": lo recuperi con i ripassi", ": reviews will bring it back") else tr(": li recuperi con i ripassi", ": reviews will bring them back")
         }
+    }
+}
+
+internal fun points(extra: TrackRating): String {
+    val points = if (extra.points == 1) tr("1 punto", "1 point") else tr("${extra.points} punti", "${extra.points} points")
+    return points + when (extra.track) {
+        Track.MAIN -> ""
+        Track.GUITAR -> tr(" nel percorso chitarra", " on the guitar path")
+        Track.RHYTHM -> tr(" nel percorso ritmo", " on the rhythm path")
+        Track.LOOPS -> tr(" nei giri di accordi", " on chord loops")
+    }
+}
+
+internal fun sinceStart(extra: TrackRating): String {
+    val change = extra.points - extra.before
+    return when {
+        change == 0 -> tr("Come prima", "Same as before")
+        change > 0 -> tr("$change in più di prima", "$change more than before")
+        change == -1 -> tr("1 in meno di prima: lo recuperi con i ripassi", "1 fewer than before: reviews will bring it back")
+        else -> tr("${-change} in meno di prima: li recuperi con i ripassi", "${-change} fewer than before: reviews will bring them back")
     }
 }
 
