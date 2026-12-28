@@ -84,6 +84,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `app`: what depends on Android (audio output, microphone, saved progress) and the tests.
 - `shared/src/webMain`: the same for the browser. `resources/ponte.js` holds the parts written in JavaScript. Progress stays in the browser, on the device.
 - `shared/servizio.js`: the service worker that keeps the web version working offline. The build fills in the list of files.
+- `WebStatistics.kt` and `ponte.js`: anonymous usage statistics with Umami, sent only from the public addresses and never with answers, scores or progress. They can be turned off in Settings.
 - The web version ships twice: WebAssembly for recent browsers, JavaScript for older ones. `recha.js` picks one.
 
 - `text/Language.kt`: the two languages. Every text is written in the code in both, side by side: `tr("Giusto!", "Correct!")` for text shown right away, `"Casa" en "Home"` for text kept in memory.

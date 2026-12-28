@@ -269,8 +269,8 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
 
     fun restore(backup: Backup) = backup.restore(store)
 
-    /** Come appena installata, ma nella stessa lingua. */
-    fun reset() = store.edit { (store.keys() - LANGUAGE).forEach(::remove) }
+    /** Come appena installata, ma restano le scelte del dispositivo. */
+    fun reset() = store.edit { (store.keys() - DEVICE).forEach(::remove) }
 
     fun markWelcomed() = store.edit { putBoolean("benvenuto_visto", true) }
 
@@ -316,6 +316,11 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     var languageChoice: LanguageChoice
         get() = LanguageChoice.valueOf(store.getString(LANGUAGE, LanguageChoice.PHONE.name)!!)
         set(value) = store.edit { putString(LANGUAGE, value.name) }
+
+    /** Le statistiche anonime si inviano. Chi le spegne non le ritrova accese dopo aver azzerato o importato i progressi. */
+    var statistics: Boolean
+        get() = store.getBoolean(STATISTICS, true)
+        set(value) = store.edit { putBoolean(STATISTICS, value) }
 
     /** La lingua da usare adesso. */
     fun language(): Language = languageChoice.language ?: Language.of(store.phoneLanguages())
@@ -385,6 +390,10 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
 
     companion object {
         const val LANGUAGE = "lingua"
+        const val STATISTICS = "statistiche"
+
+        /** Scelte del dispositivo: non sono progressi, quindi non si esportano, non si importano e non si azzerano. */
+        val DEVICE = setOf(LANGUAGE, STATISTICS)
         private const val MILESTONE = "bravura_massima"
         private const val RATING_DAY = "bravura_"
         val INTERVALS = listOf(1, 3, 7, 14, 30)

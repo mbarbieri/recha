@@ -36,6 +36,12 @@ external object Bridge : JsAny {
     fun write(key: String, value: String)
     fun remove(key: String)
 
+    /** Accende o spegne le statistiche di Umami, qui e nelle pagine del sito. */
+    fun setStatistics(on: Boolean)
+
+    /** Un evento per Umami. [track] vuoto e [stage] 0 vogliono dire che non c'è un percorso o un livello preciso. */
+    fun sendStatistic(name: String, kind: String, track: String, stage: Int)
+
     /** Le lingue del browser, separate da virgole. */
     fun languages(): String
     fun setLanguage(code: String)

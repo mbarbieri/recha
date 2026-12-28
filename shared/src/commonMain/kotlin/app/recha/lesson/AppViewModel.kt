@@ -164,8 +164,19 @@ data class HomeScreen(
 /** Da dove vengono i punti di bravura. */
 data class RatingScreen(val rating: Rating) : Screen
 
-/** Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni. */
-data class SettingsScreen(val guitar: Guitar, val rhythm: OptionalPath, val loops: OptionalPath, val daily: Boolean, val tapping: Boolean, val language: LanguageChoice) : Screen
+/**
+ * Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni.
+ * [statistics] è null dove l'app non ne raccoglie.
+ */
+data class SettingsScreen(
+    val guitar: Guitar,
+    val rhythm: OptionalPath,
+    val loops: OptionalPath,
+    val daily: Boolean,
+    val tapping: Boolean,
+    val language: LanguageChoice,
+    val statistics: Boolean?,
+) : Screen
 
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
@@ -250,6 +261,7 @@ class AppViewModel(
     private val factory: QuestionFactory = QuestionFactory(),
     private val microphone: Microphone = Microphone.none,
     private val random: Random = Random.Default,
+    private val statistics: Statistics? = null,
     createPlayer: (CoroutineScope) -> Player,
 ) : ViewModel() {
     val player = createPlayer(viewModelScope)
@@ -257,6 +269,7 @@ class AppViewModel(
     init {
         Language.current = progress.language()
         progress.startRating()
+        statistics?.turn(progress.statistics)
     }
 
     private var tab = Tab.PATH
@@ -328,7 +341,7 @@ class AppViewModel(
     private fun done(stage: Int) = plan().testStage.let { it == null || it > stage }
 
     fun openSettings() {
-        screen = SettingsScreen(guitar(), rhythm(), loops(), pathFinished(), !progress.skipsTapping, progress.languageChoice)
+        screen = SettingsScreen(guitar(), rhythm(), loops(), pathFinished(), !progress.skipsTapping, progress.languageChoice, progress.statistics.takeIf { statistics != null })
     }
 
     fun setLanguage(choice: LanguageChoice) {
@@ -360,6 +373,22 @@ class AppViewModel(
     fun setTapping(on: Boolean) {
         progress.skipsTapping = !on
         openSettings()
+    }
+
+    fun setStatistics(on: Boolean) {
+        progress.statistics = on
+        statistics?.turn(on)
+        openSettings()
+    }
+
+    /** Dice che una lezione comincia o finisce, senza dire com'è andata. */
+    private fun report(finished: Boolean) {
+        // Quando si sceglie un esercizio la modalità è il suo nome con il gradino.
+        val chosen = steps.filterIsInstance<Ask>().firstOrNull()?.exercise.takeIf { mode !in MIXED_MODES }
+        val exercise = chosen ?: focus.takeIf { mode == LESSON }
+        val track = exercise?.track ?: sessionTrack.takeIf { mode == SESSION }
+        val stage = if (mode == TEST) testing else exercise?.stage?.takeIf { track == Track.MAIN }
+        statistics?.send(LessonEvent(finished, if (chosen != null) "esercizio" else mode, track, stage))
     }
 
     fun summary() = progress.summary()
@@ -512,6 +541,7 @@ class AppViewModel(
         confusions = mutableListOf()
         changes = mutableListOf()
         mistakes = mutableListOf()
+        report(finished = false)
         show()
     }
 
@@ -1320,6 +1350,7 @@ class AppViewModel(
 
     /** Superato un livello si salta subito, poi si prova il successivo. */
     private fun finishTest() {
+        report(finished = true)
         val stage = testing!!
         progress.markToday()
         val passed = right >= LessonPlan.TEST_PASS
@@ -1352,6 +1383,7 @@ class AppViewModel(
     }
 
     private fun finish() {
+        report(finished = true)
         if (mode == TRIAL) return finishTrial()
         progress.markToday()
         val total = steps.count { it is Ask }
