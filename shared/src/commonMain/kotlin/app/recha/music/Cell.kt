@@ -1,0 +1,174 @@
+package app.recha.music
+
+import app.recha.text.Words
+import app.recha.text.en
+import kotlin.random.Random
+
+/** Una nota tenuta: comincia [at] battiti dopo l'inizio e dura [beats] battiti. */
+data class Held(val at: Double, val beats: Double)
+
+/**
+ * Le figure del percorso ritmo, larghe quanto durano: a differenza di [Figure] contano anche la durata delle note e il silenzio.
+ * [words] è il nome vero, [some] lo stesso nome dentro una frase, [plain] la spiegazione della prima volta e [hint] come la si riconosce.
+ */
+enum class Cell(val beats: Int, val notes: List<Held>, private val words: Words, private val some: Words, private val plain: Words, private val hint: Words) {
+    QUARTER(
+        1, listOf(Held(0.0, 1.0)), "Semiminima" en "Quarter note", "una semiminima" en "a quarter note",
+        "Una nota che dura un battito." en "A note that lasts one beat.", "La semiminima riempie un battito." en "A quarter note fills one beat.",
+    ),
+    EIGHTHS(
+        1, listOf(Held(0.0, 0.5), Held(0.5, 0.5)), "Due crome" en "Two eighth notes", "due crome" en "two eighth notes",
+        "Due note veloci: ognuna dura mezzo battito." en "Two fast notes: each lasts half a beat.", "Le due crome dividono il battito a metà." en "Two eighth notes split the beat in half.",
+    ),
+    REST(
+        1, emptyList(), "Pausa" en "Rest", "una pausa" en "a rest",
+        "Un battito di silenzio: si sente solo il clic." en "One beat of silence: you only hear the click.", "Nella pausa si sente solo il clic." en "During a rest you only hear the click.",
+    ),
+    HALF(
+        2, listOf(Held(0.0, 2.0)), "Minima" en "Half note", "una minima" en "a half note",
+        "Una nota lunga: dura due battiti." en "A long note: it lasts two beats.", "La minima continua a suonare anche sul clic dopo." en "A half note keeps sounding through the next click.",
+    ),
+    DOTTED(
+        2, listOf(Held(0.0, 1.5), Held(1.5, 0.5)), "Semiminima puntata e croma" en "Dotted quarter and eighth",
+        "una semiminima puntata e una croma" en "a dotted quarter and an eighth note",
+        "Il punto allunga la nota di metà: un battito e mezzo, poi una nota veloce." en "The dot makes a note half as long again: a beat and a half, then a fast note.",
+        "La semiminima puntata dura un battito e mezzo, la croma arriva subito prima del clic." en "The dotted quarter lasts a beat and a half, and the eighth note comes just before the click.",
+    ),
+    DOTTED_HALF(
+        3, listOf(Held(0.0, 3.0)), "Minima puntata" en "Dotted half note", "una minima puntata" en "a dotted half note",
+        "Il punto aggiunge metà della durata: tre battiti." en "The dot adds half its length: three beats.", "La minima puntata dura tre battiti." en "A dotted half note lasts three beats.",
+    ),
+    WHOLE(
+        4, listOf(Held(0.0, 4.0)), "Semibreve" en "Whole note", "una semibreve" en "a whole note",
+        "Una nota lunghissima: quattro battiti." en "A very long note: four beats.", "La semibreve dura quattro battiti." en "A whole note lasts four beats.",
+    ),
+    ;
+
+    val label get() = words.text
+    val inSentence get() = some.text
+    val explanation get() = plain.text
+    val clue get() = hint.text
+
+    /** Più note da nominare insieme: «c’erano», non «c’era». */
+    val several get() = notes.size > 1
+
+    companion object {
+        /** La nota sola che dura [beats] battiti. */
+        fun lasting(beats: Int) = when (beats) {
+            1 -> QUARTER
+            2 -> HALF
+            3 -> DOTTED_HALF
+            else -> WHOLE
+        }
+
+        /** Le tessere di ogni gradino: ne arriva una nuova alla volta, sempre in fondo. */
+        fun tiles(level: Int) = when (level) {
+            1 -> listOf(QUARTER, EIGHTHS, HALF)
+            2 -> listOf(QUARTER, EIGHTHS, HALF, REST)
+            else -> listOf(QUARTER, EIGHTHS, HALF, REST, DOTTED)
+        }
+
+        /**
+         * Le battute di un gradino. Contengono sempre la figura nuova, e una pausa al massimo.
+         * Le figure da due battiti partono dal primo o dal terzo: più in là sarebbero sincopi, che vengono dopo.
+         */
+        fun bars(level: Int): List<List<Cell>> {
+            val tiles = tiles(level)
+            val halves = tiles.filter { it.beats == 2 }.map { listOf(it) } +
+                tiles.filter { it.beats == 1 }.let { ones -> ones.flatMap { a -> ones.map { b -> listOf(a, b) } } }
+            return halves.flatMap { a -> halves.map { b -> a + b } }.filter { bar ->
+                bar.count { it == tiles.last() } == 1 && bar.count { it == REST } <= 1 && bar.count { it == HALF } <= 1 && bar.toSet().size > 1
+            }
+        }
+    }
+}
+
+val List<Cell>.beats get() = sumOf { it.beats }
+
+/** Le note di una battuta, contate dal suo inizio. */
+fun List<Cell>.held(): List<Held> {
+    var start = 0
+    return flatMap { cell -> cell.notes.map { it.copy(at = it.at + start) }.also { start += cell.beats } }
+}
+
+/** Le note di un gruppo. Le suona il clarinetto, che le tiene fino in fondo: il pianoforte si spegne e una nota lunga somiglia a una pausa. */
+data class HeldBar(val bpm: Int, val midi: Int) {
+    val beat get() = 60.0 / bpm
+
+    /** Quattro clic danno il tempo, poi arrivano le note. Il clic continua, così la pausa si sente. */
+    fun question(cells: List<Cell>) = score(cells, BEATS_PER_BAR)
+
+    /** Senza attesa, per confrontare due ritmi. */
+    fun play(cells: List<Cell>) = score(cells, 0)
+
+    /** Una tessera sola. La pausa è solo un clic. */
+    fun single(cell: Cell) = Score(sung(listOf(cell), 0) + if (cell.notes.isEmpty()) listOf(click(0)) else emptyList())
+
+    private fun click(at: Int) = SoundEvent(at * beat, 0.08, 0, CLICK_GAIN, instrument = Instrument.CLICK)
+
+    private fun sung(cells: List<Cell>, from: Int) = cells.held().map {
+        SoundEvent((from + it.at) * beat, it.beats * beat - GAP, midi, instrument = Instrument.CLARINET)
+    }
+
+    private fun score(cells: List<Cell>, countIn: Int): Score {
+        val beats = List(cells.beats) { SoundEvent((countIn + it) * beat, beat, midi, gain = 0f, cue = it) }
+        return Score(List(countIn + cells.beats, ::click) + sung(cells, countIn) + beats)
+    }
+
+    companion object {
+        /** Uno stacco tra le note, per sentire dove ne comincia un'altra. */
+        const val GAP = 0.07
+        const val CLICK_GAIN = 0.6f
+
+        fun random(random: Random, tonic: Int) = HeldBar((72..88).random(random), tonic)
+    }
+}
+
+/**
+ * Musica da contare in [count]: il basso segna l'1 di ogni battuta, gli accordi gli altri battiti e sopra c'è una melodia.
+ * [chords] sono i gradi su cui stanno le battute; [melody] ha per ogni battuta le durate in battiti e la nota dell'accordo.
+ */
+data class CountedTune(val count: Int, val bpm: Int, val tonic: Int, val chords: List<Int>, val melody: List<List<Pair<Int, Int>>>, val lightBass: Boolean) {
+    val beat get() = 60.0 / bpm
+    private val total get() = chords.size * count
+
+    val score: Score
+        get() = Score(chords.flatMapIndexed { bar, root ->
+            val from = bar * count
+            val triad = listOf(root, root + 2, root + 4)
+            val low = (tonic + scale(root) - 12).let { if (it > 60) it - 12 else it }
+            var start = from
+            listOf(SoundEvent(from * beat, beat * (count - 0.2), low, if (lightBass) 0.28f else 0.85f)) +
+                (1 until count).flatMap { i -> triad.map { SoundEvent((from + i) * beat, beat * 0.5, tonic + scale(it), 0.26f) } } +
+                melody[bar].map { (length, voice) ->
+                    val midi = (tonic + scale(triad[voice] + 7)).let { if (it > 79) it - 12 else it }
+                    SoundEvent(start * beat, length * beat * 0.95, midi, 0.5f).also { start += length }
+                }
+        })
+
+    /** Un clic uguale a ogni battito: aiuta a contare senza dire dov'è l'1. */
+    val clicks get() = Score(List(total) { SoundEvent(it * beat, 0.08, 0, 0.6f, instrument = Instrument.CLICK) })
+
+    /** Una luce sull'1 di ogni battuta. */
+    val ones get() = Score(chords.indices.map { SoundEvent(it * count * beat, beat * 0.8, tonic, gain = 0f, cue = 0) })
+
+    /** La stessa musica contata fino a [other], con il basso ben presente e il clic più forte quando si ricomincia. Se il conto è sbagliato non torna con il basso. */
+    fun counted(other: Int) = copy(lightBass = false).score.with(
+        Score(List(total) { SoundEvent(it * beat, 0.08, 0, if (it % other == 0) 1.4f else 0.3f, instrument = Instrument.CLICK) }),
+    ).with(Score(List(total) { SoundEvent(it * beat, beat * 0.9, tonic, gain = 0f, cue = it % other) }))
+
+    companion object {
+        private val PROGRESSIONS = listOf(listOf(0, 3, 4, 0), listOf(0, 5, 4, 0), listOf(0, 4, 3, 0))
+        private val LENGTHS = mapOf(
+            3 to listOf(listOf(2, 1), listOf(1, 1, 1), listOf(3)),
+            4 to listOf(listOf(2, 1, 1), listOf(1, 1, 1, 1), listOf(3, 1), listOf(4)),
+        )
+
+        fun random(random: Random, count: Int, tonic: Int, lightBass: Boolean): CountedTune {
+            val lengths = LENGTHS.getValue(count)
+            // L'ultima nota riposa per tutta la battuta.
+            val melody = List(4) { bar -> (if (bar == 3) lengths.last() else lengths.dropLast(1).random(random)).map { it to (0..2).random(random) } }
+            return CountedTune(count, (104..126).random(random), tonic, PROGRESSIONS.random(random), melody, lightBass)
+        }
+    }
+}

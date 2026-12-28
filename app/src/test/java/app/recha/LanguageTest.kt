@@ -14,6 +14,7 @@ import app.recha.exercise.FindIntervalQuestion
 import app.recha.exercise.FindNoteQuestion
 import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.IntervalQuestion
+import app.recha.exercise.LengthQuestion
 import app.recha.exercise.LickQuestion
 import app.recha.exercise.MissingQuestion
 import app.recha.exercise.NewKeyQuestion
@@ -23,6 +24,7 @@ import app.recha.exercise.ProgressionQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RebuildQuestion
+import app.recha.exercise.RestsQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
@@ -35,6 +37,7 @@ import app.recha.exercise.check
 import app.recha.lesson.Ladder
 import app.recha.lesson.Theme
 import app.recha.music.BluesNote
+import app.recha.music.Cell
 import app.recha.music.Degree
 import app.recha.music.FamousTune
 import app.recha.music.Harmony
@@ -82,6 +85,8 @@ class LanguageTest {
         is MissingQuestion -> q.choices
         is ComposeQuestion -> MIXED_RHYTHMS
         is TapRhythmQuestion -> MIXED_RHYTHMS.map { r -> r.onsets().map { (it * 700).toLong() } }
+        is LengthQuestion -> q.choices
+        is RestsQuestion -> Cell.bars(q.tiles.size - 2)
         is IntervalQuestion -> q.choices
         is ChordQuestion -> q.choices
         is ChordTypeQuestion -> q.choices

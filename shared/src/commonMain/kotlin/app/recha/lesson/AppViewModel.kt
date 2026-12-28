@@ -54,8 +54,10 @@ import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
 import app.recha.music.BluesChord
 import app.recha.music.BluesNote
+import app.recha.music.Cell
 import app.recha.music.ChordType
 import app.recha.music.Chromatic
+import app.recha.music.CountedTune
 import app.recha.music.Degree
 import app.recha.music.DegreeNames
 import app.recha.music.FamousTune
@@ -64,6 +66,7 @@ import app.recha.music.Fragment
 import app.recha.music.Fretboard
 import app.recha.music.GuitarMode
 import app.recha.music.Harmony
+import app.recha.music.HeldBar
 import app.recha.music.Instrument
 import app.recha.music.Interval
 import app.recha.music.MIXED_RHYTHMS
@@ -119,15 +122,25 @@ data class HomeScreen(
     /** La sessione quotidiana, quando il percorso è finito. */
     val daily: Daily?,
     val guitar: Guitar,
+    val rhythm: RhythmPath,
 ) : Screen {
     val challengeToday get() = challenges.last().second
+
+    fun isOn(track: Track) = when (track) {
+        Track.MAIN -> true
+        Track.GUITAR -> guitar.on
+        Track.RHYTHM -> rhythm.on
+    }
 }
 
 /** Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni. */
-data class SettingsScreen(val guitar: Guitar, val daily: Boolean, val tapping: Boolean, val language: LanguageChoice) : Screen
+data class SettingsScreen(val guitar: Guitar, val rhythm: RhythmPath, val daily: Boolean, val tapping: Boolean, val language: LanguageChoice) : Screen
 
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
+
+/** Il percorso ritmo, che si può accendere quando il livello 3 è completo. */
+data class RhythmPath(val on: Boolean, val available: Boolean)
 
 data class Daily(val week: WeekTheme, val themes: Map<Theme, ThemeProgress>)
 
@@ -149,7 +162,12 @@ data class Guided(val tonic: Int, val degrees: List<Degree>, val mode: Mode = Mo
 data class GuidedBoard(val exercise: Exercise, val board: Fretboard, val notes: List<BluesNote>, val strings: Int, val leftHanded: Boolean) : Content
 
 /** Un esempio per ogni risposta possibile. */
-data class Examples(val exercise: Exercise, val items: List<Pair<String, Score>>) : Content
+data class Examples(
+    val exercise: Exercise,
+    val items: List<Pair<String, Score>>,
+    /** Le figure da presentare con il nome e una spiegazione semplice, una per ogni esempio a partire dal primo. */
+    val cells: List<Cell> = emptyList(),
+) : Content
 
 data class Asking(
     val question: Question,
@@ -164,7 +182,7 @@ data class Asking(
 ) : Content {
     val isComplete
         get() = when (question) {
-            is TileQuestion -> (selection as? List<*>)?.size == question.answer.size
+            is TileQuestion -> (selection as? List<*>).orEmpty().filterNotNull().sumOf(question::size) == question.answer.sumOf(question::size)
             // Con due tocchi c'è già un ritmo; si verifica quando chi batte si ferma.
             is TapRhythmQuestion -> (selection as? List<*>).orEmpty().size >= 2
             is TapQuestion -> (selection as? List<*>)?.size == TapQuestion.TAPS
@@ -214,6 +232,7 @@ class AppViewModel(
     private var index = 0
     private var mode = ""
     private var focus: Exercise? = null
+    private var sessionTrack: Track? = null
 
     /** Gradino scelto per esercitarsi su un'abilità già acquisita, senza toccare i progressi. */
     private var fixedLevel: Int? = null
@@ -235,7 +254,7 @@ class AppViewModel(
     private var changes = mutableListOf<Pair<Exercise, LevelChange>>()
 
     private fun plan() = LessonPlan(
-        progress.skills(), progress.today(), progress.skipsTapping, guitar = progress.guitar, guitarDay = progress.guitar && !progress.lastWasGuitar,
+        progress.skills(), progress.today(), progress.skipsTapping, extra = progress.extraTracks, last = progress.lastTrack,
     )
 
     /** Il percorso resta finito anche se più avanti un'abilità cala: la si recupera nella sessione. */
@@ -247,19 +266,21 @@ class AppViewModel(
     private fun home(): HomeScreen {
         val finished = pathFinished()
         return HomeScreen(
-            tab, progress.skills(), plan().let { if (finished) it.guitarFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
+            tab, progress.skills(), plan().let { if (finished) it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
-            guitar(),
+            guitar(), rhythm(),
         )
     }
 
-    private fun guitar() = Guitar(progress.guitar, progress.guitar || pathFinished() || levelSixDone(), progress.leftHanded)
+    private fun guitar() = Guitar(progress.guitar, progress.guitar || pathFinished() || done(6), progress.leftHanded)
 
-    private fun levelSixDone() = plan().testStage.let { it == null || it > 6 }
+    private fun rhythm() = RhythmPath(progress.rhythm, progress.rhythm || pathFinished() || done(3))
+
+    private fun done(stage: Int) = plan().testStage.let { it == null || it > stage }
 
     fun openSettings() {
-        screen = SettingsScreen(guitar(), pathFinished(), !progress.skipsTapping, progress.languageChoice)
+        screen = SettingsScreen(guitar(), rhythm(), pathFinished(), !progress.skipsTapping, progress.languageChoice)
     }
 
     fun setLanguage(choice: LanguageChoice) {
@@ -270,6 +291,11 @@ class AppViewModel(
 
     fun setGuitar(on: Boolean) {
         progress.guitar = on
+        openSettings()
+    }
+
+    fun setRhythm(on: Boolean) {
+        progress.rhythm = on
         openSettings()
     }
 
@@ -305,9 +331,11 @@ class AppViewModel(
         fixedLevel = null
         laddersBefore = Theme.entries.associateWith(progress::ladder)
         val plan = plan()
-        // Il percorso chitarra si può ancora stare imparando: conta le lezioni come nel percorso.
-        focus = plan.guitarFocus
-        val steps = SessionPlan(progress.skills(), progress.weekTheme().theme, progress.today(), progress.skipsTapping, random, plan.guitarSteps()).steps()
+        // Un percorso facoltativo si può ancora stare imparando: conta le lezioni come nel percorso.
+        focus = plan.extraFocus
+        // I percorsi facoltativi accesi si alternano, una sessione per uno.
+        sessionTrack = plan.extraTrack
+        val steps = SessionPlan(progress.skills(), progress.weekTheme().theme, progress.today(), progress.skipsTapping, random, plan.extraSteps()).steps()
         start(SESSION, steps)
     }
 
@@ -471,6 +499,7 @@ class AppViewModel(
         return when {
             exercise.modal -> modeExamples(exercise)
             exercise.track == Track.GUITAR -> bluesExamples(exercise)
+            exercise.track == Track.RHYTHM -> rhythmExamples(exercise)
             exercise == Exercise.NUMBER || exercise == Exercise.REBUILD -> Guided(
                 factory.nextTonic(1),
                 if (exercise == Exercise.NUMBER) QuestionFactory.knownDegrees(level(exercise)) else knownDegrees(),
@@ -600,6 +629,28 @@ class AppViewModel(
             else -> Option.of(exercise)!!.map { it.label to factory.question(exercise, 1, it).aidedSound }
         }
         return Examples(exercise, items)
+    }
+
+    /** Le figure nuove si presentano qui, con il nome vero e una spiegazione semplice. */
+    private fun rhythmExamples(exercise: Exercise): Examples {
+        val level = level(exercise)
+        if (exercise == Exercise.METER) {
+            return Examples(exercise, listOf(3, 4).map { count ->
+                val tune = CountedTune.random(random, count, factory.nextTonic(2), lightBass = false)
+                tr("In $count", "In $count") to tune.counted(count)
+            })
+        }
+        val bar = HeldBar.random(random, factory.nextTonic(2))
+        fun Cell.example() = label to bar.play(List(maxOf(1, BEATS_PER_BAR / beats)) { this })
+        if (exercise == Exercise.LENGTH) {
+            val cells = (if (level == 1) listOf(1, 2, 4) else listOf(1, 2, 3, 4)).map(Cell::lasting)
+            return Examples(exercise, cells.map { it.example() }, cells)
+        }
+        val tiles = Cell.tiles(level)
+        // Al primo gradino si presentano tutte, poi solo quella che arriva. Da sola la pausa non si sentirebbe.
+        val cells = if (level == 1) tiles else listOf(tiles.last())
+        val examples = cells.map { if (it == Cell.REST) it.label to bar.play(listOf(Cell.QUARTER, it, Cell.QUARTER, it)) else it.example() }
+        return Examples(exercise, examples + ((if (level == 1) tr("Tutte insieme", "All together") else tr("Insieme alle altre", "Together with the others")) to bar.question(Cell.bars(level).random(random))), cells)
     }
 
     private fun bluesExamples(exercise: Exercise): Content {
@@ -826,7 +877,8 @@ class AppViewModel(
         val asking = asking ?: return
         val question = asking.question as? TileQuestion ?: return
         val current = (asking.selection as? List<*>).orEmpty()
-        if (asking.feedback == null && current.size == question.answer.size) return
+        // Una tessera che non ci sta più non si aggiunge.
+        if (asking.feedback == null && (current + tile).filterNotNull().sumOf(question::size) > question.answer.sumOf(question::size)) return
         play(Clip.SINGLE to question.tile(tile))
         if (asking.feedback != null) return
         val placed = asking.copy(selection = current + tile)
@@ -1026,8 +1078,9 @@ class AppViewModel(
         val lastChanges = changes.associate { it }
         focus?.let {
             if (it !in lastChanges && !progress.skill(it).acquired) progress.countLesson(it)
-            if (mode == LESSON) progress.lastWasGuitar = it.track == Track.GUITAR
+            if (mode == LESSON) progress.lastTrack = it.track
         }
+        if (mode == SESSION) sessionTrack?.let { progress.lastTrack = it }
         val names = DegreeNames.current
         val notes = buildList {
             confusions.groupingBy { it }.eachCount().maxByOrNull { it.value }?.let { (pair, times) ->

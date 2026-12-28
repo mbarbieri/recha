@@ -3,12 +3,15 @@ package app.recha.exercise
 import app.recha.music.ALL_RHYTHMS
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
+import app.recha.music.Cell
 import app.recha.music.ChordType
 import app.recha.music.Chromatic
+import app.recha.music.CountedTune
 import app.recha.music.Degree
 import app.recha.music.Figure
 import app.recha.music.Fragment
 import app.recha.music.Harmony
+import app.recha.music.HeldBar
 import app.recha.music.Interval
 import app.recha.music.MIXED_RHYTHMS
 import app.recha.music.Mode
@@ -45,6 +48,8 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private var questionsInKey = 0
     private var lastSequence: List<Degree>? = null
     private var lastRhythm: Rhythm? = null
+    private val lengthBags = mutableMapOf<Int, Bag<Int>>()
+    private var lastCells: List<Cell>? = null
     private var lastStart: Int? = null
     private val blues = BluesFactory(random)
 
@@ -77,6 +82,11 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.DEGREE_MELODY -> degreeMelody(level, sequence?.filterIsInstance<Degree>(), extra)
             Exercise.COMPOSE -> ComposeQuestion(bar(level), nextRhythm(MIXED_RHYTHMS, sequence?.filterIsInstance<Figure>()))
             Exercise.TAP_RHYTHM -> tapRhythm(level, sequence?.filterIsInstance<Figure>())
+            Exercise.METER -> option().let { answer ->
+                MeterQuestion(CountedTune.random(random, if (answer == Option.THREE) 3 else 4, nextTonic(2), lightBass = level == 3), clicked = level == 1)
+            }
+            Exercise.LENGTH -> length(level, forced as? Int)
+            Exercise.RESTS -> rests(level, sequence?.filterIsInstance<Cell>())
             Exercise.PULL -> pull(level, option())
             Exercise.SCALE_DEGREES -> scaleDegrees(level, forced as? Degree)
             Exercise.CHANGED -> changed(level, forced as? Int, extra)
@@ -316,6 +326,22 @@ class QuestionFactory(private val random: Random = Random.Default) {
 
     private fun nextRhythm(from: List<Rhythm>, answer: Rhythm?): Rhythm =
         (answer?.takeIf { it in from } ?: from.filter { it != lastRhythm }.random(random)).also { lastRhythm = it }
+
+    private fun length(level: Int, answer: Int?): LengthQuestion {
+        val choices = if (level == 1) listOf(1, 2, 4) else listOf(1, 2, 3, 4)
+        val beats = answer?.takeIf { it in choices } ?: lengthBags.getOrPut(choices.size) { Bag(random) { choices } }.next()
+        val tonic = nextTonic(2)
+        // Quattro semiminime, poi la nota di casa tenuta all'inizio della battuta dopo.
+        val before = if (level == 3) tonalMelody(random, BEATS_PER_BAR + 1, 0).dropLast(1).map { tonic + scale(it) } else emptyList()
+        return LengthQuestion(HeldBar.random(random, tonic), before, beats, choices)
+    }
+
+    private fun rests(level: Int, answer: List<Cell>?): RestsQuestion {
+        val bars = Cell.bars(level)
+        val cells = answer?.takeIf { it in bars } ?: bars.filter { it != lastCells }.random(random)
+        lastCells = cells
+        return RestsQuestion(HeldBar.random(random, nextTonic(2)), cells, Cell.tiles(level))
+    }
 
     private fun tapRhythm(level: Int, answer: Rhythm?): TapRhythmQuestion {
         val rhythms = MIXED_RHYTHMS.filter { rhythm ->

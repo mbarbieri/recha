@@ -233,10 +233,18 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         get() = store.getBoolean("chitarra", false)
         set(value) = store.edit { putBoolean("chitarra", value) }
 
-    /** L'esercizio al centro dell'ultima lezione era del percorso chitarra: la prossima tocca agli otto livelli. */
-    var lastWasGuitar: Boolean
-        get() = store.getBoolean("ultima_blues", false)
-        set(value) = store.edit { putBoolean("ultima_blues", value) }
+    /** Il percorso ritmo è acceso. Spegnerlo non cancella niente. */
+    var rhythm: Boolean
+        get() = store.getBoolean("percorso_ritmo", false)
+        set(value) = store.edit { putBoolean("percorso_ritmo", value) }
+
+    /** I percorsi facoltativi accesi. */
+    val extraTracks get() = setOfNotNull(Track.GUITAR.takeIf { guitar }, Track.RHYTHM.takeIf { rhythm })
+
+    /** Il percorso dell'ultima lezione: la prossima tocca a un altro. Fino alla 0.19 si salvava solo se era quello per chitarra. */
+    var lastTrack: Track
+        get() = store.getString("ultimo_percorso", null)?.let(Track::valueOf) ?: if (store.getBoolean("ultima_blues", false)) Track.GUITAR else Track.MAIN
+        set(value) = store.edit { putString("ultimo_percorso", value.name) }
 
     /** Tastiera specchiata, per chi suona da mancino. */
     var leftHanded: Boolean

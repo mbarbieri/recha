@@ -32,16 +32,16 @@ internal fun spread(exercises: List<Exercise>, random: Random): List<Exercise> {
 }
 
 /**
- * Sceglie che cosa fare oggi in base ai progressi. Con [guitar] ripassi e domande miste comprendono anche il percorso chitarra;
- * con [guitarDay] è un esercizio di chitarra a stare al centro della lezione, se ne resta uno da imparare.
+ * Sceglie che cosa fare oggi in base ai progressi. Ripassi e domande miste comprendono anche i percorsi facoltativi accesi, [extra].
+ * Al centro della lezione i percorsi si danno il turno: tocca al primo dopo [last] che ha ancora qualcosa da imparare.
  */
 class LessonPlan(
     all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default,
-    guitar: Boolean = false, guitarDay: Boolean = false,
+    extra: Set<Track> = emptySet(), last: Track = Track.MAIN,
 ) {
     private val main = all.filter { it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
-    private val guitarSkills = if (guitar) all.filter { it.exercise.track == Track.GUITAR } else emptyList()
-    private val skills = main + guitarSkills
+    private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track } }
+    private val skills = main + extraSkills.values.flatten()
     private val introduced = skills.filter { it.introduced }
     private val inProgress = introduced.filter { !it.acquired }
     private val due = introduced.filter { it.due != null && it.due <= today }.sortedBy { it.due }
@@ -51,8 +51,8 @@ class LessonPlan(
         .minOfOrNull { it.exercise.stage } ?: Int.MAX_VALUE
 
     /** Le note sulla tastiera arrivano presto: basta riconoscere gli accordi del blues, senza aspettare tutta la prima tappa. I modi aspettano tutto il blues. */
-    private val openGuitarStage = openStage(guitarSkills).let { stage ->
-        if (stage == 9 && guitarSkills.any { it.exercise == Exercise.BLUES_CHORDS && (it.acquired || it.stuck) }) 10 else stage
+    private fun openExtraStage(track: List<Skill>) = openStage(track).let { stage ->
+        if (stage == 9 && track.any { it.exercise == Exercise.BLUES_CHORDS && (it.acquired || it.stuck) }) 10 else stage
     }
 
     private fun waitingFor(next: Skill) = inProgress.firstOrNull {
@@ -70,20 +70,30 @@ class LessonPlan(
 
     private val mainFocus = focus(main, openStage(main))
 
-    /** L'esercizio del percorso chitarra da imparare, se la chitarra è accesa. */
-    val guitarFocus = focus(guitarSkills, openGuitarStage)
+    private val focuses = extraSkills.mapValues { (_, track) -> focus(track, openExtraStage(track)) } + (Track.MAIN to mainFocus)
+
+    /** I percorsi nell'ordine in cui tocca a loro. */
+    private val turns = Track.entries.let { it.drop(last.ordinal + 1) + it.take(last.ordinal + 1) }
+
+    /** Il percorso facoltativo a cui tocca nella sessione quotidiana: uno acceso, con qualcosa da imparare o da ripassare. */
+    val extraTrack: Track? = turns.firstOrNull { track -> track in extra && (focuses[track] != null || introduced.any { it.exercise.track == track }) }
+
+    /** Il suo esercizio da imparare. */
+    val extraFocus = focuses[extraTrack]
 
     /** Vero quando negli otto livelli non resta niente da imparare. */
     val pathFinished = mainFocus == null
 
     /** L'esercizio al centro della lezione, o null quando tutto è acquisito. */
-    val focus: Exercise? = if (guitarDay) guitarFocus ?: mainFocus else mainFocus ?: guitarFocus
+    val focus: Exercise? = turns.firstNotNullOfOrNull { focuses[it] }
 
-    /** Le quattro domande di chitarra della sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza chitarra. */
-    fun guitarSteps(): List<Step> {
-        val known = (due + introduced.shuffled(random)).filter { it.exercise.track == Track.GUITAR }.map { it.exercise }.distinct()
-        val focus = guitarFocus ?: return ask(GUITAR, if (known.isEmpty()) emptyList() else repeating(known, 4))
-        return novelty(focus) + Ask(GUITAR, known.firstOrNull { it != focus } ?: focus)
+    /** Le quattro domande di [extraTrack] nella sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza percorsi facoltativi. */
+    fun extraSteps(): List<Step> {
+        val track = extraTrack ?: return emptyList()
+        val phase = if (track == Track.GUITAR) GUITAR else RHYTHM
+        val known = (due + introduced.shuffled(random)).filter { it.exercise.track == track }.map { it.exercise }.distinct()
+        val focus = extraFocus ?: return ask(phase, repeating(known, 4))
+        return novelty(focus) + Ask(phase, known.firstOrNull { it != focus } ?: focus)
     }
 
     /** Ripasso, esercizio di oggi con ascolto e aiuti se è nuovo, poi domande miste senza aiuti: 12 domande. */
@@ -102,7 +112,7 @@ class LessonPlan(
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
      * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7», il IV in «Quale accordo è?»,
      * e allo stesso modo i gradi, gli accordi e le case nuove dei livelli 7 e 8.
-     * Con gli intervalli e i modi resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
+     * Con gli intervalli, i modi e «Componi con le pause» resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
      */
     private fun novelty(exercise: Exercise): List<Step> {
         val level = skills.first { it.exercise == exercise }.level
@@ -191,6 +201,7 @@ class LessonPlan(
         val MIXED = "Domande miste" en "Mixed questions"
         val CHALLENGE = "Sfida del giorno" en "Daily challenge"
         val GUITAR = "Percorso chitarra" en "Guitar path"
+        val RHYTHM = "Percorso ritmo" en "Rhythm path"
 
         /** Le domande che un errore precedente non può sostituire. */
         private val KEPT_PHASES = setOf(REVIEW, TODAY, SessionPlan.REAL)

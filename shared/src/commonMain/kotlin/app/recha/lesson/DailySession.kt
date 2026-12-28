@@ -26,7 +26,7 @@ enum class Theme(val words: Words) {
     val label get() = words.text
 
     companion object {
-        /** Null per gli esercizi del percorso chitarra, che non seguono i temi della settimana. */
+        /** Null per gli esercizi dei percorsi chitarra e ritmo, che non seguono i temi della settimana. */
         fun of(exercise: Exercise): Theme? = when (exercise) {
             Exercise.SAME, Exercise.DIRECTION, Exercise.STEP, Exercise.WIDER, Exercise.INTERVALS_UP, Exercise.INTERVALS_DOWN,
             Exercise.INTERVALS_IN_KEY, Exercise.FIND_INTERVAL, Exercise.INTERVALS_TOGETHER,
@@ -44,7 +44,7 @@ enum class Theme(val words: Words) {
             Exercise.ON_BEAT, Exercise.TAP, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM -> RHYTHM
             Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.FIND_NOTE, Exercise.BLUE_NOTE, Exercise.PENTATONIC,
             Exercise.BENDING, Exercise.LICK, Exercise.BLUES_SCALES, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_COLOR, Exercise.MODES, Exercise.MODE_NOTE, Exercise.MORE_COLORS, Exercise.ALL_MODES,
-            Exercise.MODE_PHRASE,
+            Exercise.MODE_PHRASE, Exercise.METER, Exercise.LENGTH, Exercise.RESTS,
             -> null
         }
     }
@@ -91,11 +91,11 @@ data class Variation(val instrument: Instrument, val speed: Double, val beyond: 
 
 /**
  * La sessione di chi ha finito il percorso: ogni giorno 12 domande nuove, senza fine.
- * [guitar] sono le domande del percorso chitarra, se è acceso: prendono il posto delle miste, di un ripasso e di una sul tema.
+ * [extra] sono le domande del percorso facoltativo di turno, se ce n'è uno acceso: prendono il posto delle miste, di un ripasso e di una sul tema.
  */
 class SessionPlan(
     all: List<Skill>, private val theme: Theme, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default,
-    private val guitar: List<Step> = emptyList(),
+    private val extra: List<Step> = emptyList(),
 ) {
     private val skills = all.filter { it.introduced && it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
 
@@ -105,7 +105,7 @@ class SessionPlan(
     /** Quattro ripassi, quattro domande sul tema della settimana, due miste e due di musica reale. */
     fun steps(): List<Step> {
         val real = REAL_MUSIC.filter { exercise -> skills.any { it.exercise == exercise } }
-        val shorter = if (guitar.isEmpty()) 0 else 1
+        val shorter = if (extra.isEmpty()) 0 else 1
         val reviews = reviews(real, REVIEWS - shorter)
         // «Batti il tempo» dura molto: al massimo una volta.
         val tapped = setOfNotNull(Exercise.TAP.takeIf { it in reviews })
@@ -116,10 +116,10 @@ class SessionPlan(
         val rest = byNeed.map { it.exercise }.filter { it !in real && it !in reviews && it !in themed }
         // Un argomento diverso per ogni domanda mista, finché ce ne sono.
         val mixed = (rest.filter { Theme.of(it) != theme }.distinctBy(Theme::of) + rest).distinct()
-            .take(QUESTIONS - reviews.size - themed.size - real.size - guitar.count { it is Ask })
+            .take(QUESTIONS - reviews.size - themed.size - real.size - extra.count { it is Ask })
         return reviews.map { Ask(LessonPlan.REVIEW, it) } +
             spread(themed, random).map { Ask("Tema: ${theme.words.it.midSentence()}" en "Theme: ${theme.words.en.midSentence()}", it) } +
-            guitar +
+            extra +
             mixed.map { Ask(LessonPlan.MIXED, it) } +
             real.map { Ask(REAL, it) }
     }

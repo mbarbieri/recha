@@ -1,6 +1,8 @@
 package app.recha.exercise
 
+import app.recha.music.BEATS_PER_BAR
 import app.recha.music.BluesChord
+import app.recha.music.Cell
 import app.recha.music.ChordType
 import app.recha.music.Chromatic
 import app.recha.music.Degree
@@ -8,6 +10,7 @@ import app.recha.music.DegreeNames
 import app.recha.music.Figure
 import app.recha.music.GuitarMode
 import app.recha.music.Harmony
+import app.recha.music.Held
 import app.recha.music.Interval
 import app.recha.music.Mode
 import app.recha.music.Position
@@ -15,6 +18,7 @@ import app.recha.music.Rhythm
 import app.recha.music.Score
 import app.recha.music.Voice
 import app.recha.music.Voicing
+import app.recha.music.held
 import app.recha.music.melody
 import app.recha.music.onsets
 import app.recha.music.scale
@@ -34,7 +38,13 @@ data class Feedback(
     val right: Score? = null,
     val mineLabel: String = tr("La tua", "Yours"),
     val rightLabel: String = tr("Quella giusta", "The right one"),
+    /** I due ritmi come strisce, con blocchi lunghi quanto le note: la differenza si vede anche senza leggere le figure. */
+    val mineStrip: Strip? = null,
+    val rightStrip: Strip? = null,
 )
+
+/** [beats] è la lunghezza di tutta la striscia. */
+data class Strip(val beats: Int, val notes: List<Held>)
 
 internal val names get() = DegreeNames.current
 
@@ -58,6 +68,9 @@ fun Question.check(given: Any): Feedback = when (this) {
     is StepQuestion -> checkStep(given)
     is RhythmQuestion -> checkRhythm((given as List<*>).filterIsInstance<Figure>())
     is ComposeQuestion -> checkCompose((given as List<*>).filterIsInstance<Figure>())
+    is MeterQuestion -> checkMeter(given as Option)
+    is LengthQuestion -> checkLength(given as Int)
+    is RestsQuestion -> checkRests((given as List<*>).filterIsInstance<Cell>())
     is TapRhythmQuestion -> checkTapRhythm((given as List<*>).filterIsInstance<Long>())
     is PullQuestion -> checkPull(given)
     is ChangedQuestion -> checkChanged(given as Int)
@@ -412,6 +425,46 @@ private fun ComposeQuestion.checkCompose(given: Rhythm): Feedback {
     if (given == answer) return Feedback(true, RIGHT, tr("Due note ${answer.pairs()}.", "Two notes on ${answer.pairs()}."))
     val title = if (answer.indices.count { given[it] != answer[it] } == 1) tr("Quasi", "Almost") else tr("Riascolta la differenza", "Listen to the difference")
     return Feedback(false, title, rhythmDifference(given, answer), bar.play(given), bar.play(answer))
+}
+
+private fun MeterQuestion.checkMeter(given: Option): Feedback {
+    val again = if (tune.count == 3) tr("L’1 torna ogni tre battiti.", "The 1 comes back every three beats.") else tr("L’1 torna ogni quattro battiti.", "The 1 comes back every four beats.")
+    if (given == answer) return Feedback(true, RIGHT, again)
+    val count = if (given == Option.THREE) 3 else 4
+    return Feedback(
+        false, tr("Si contava in ${tune.count}", "The count was ${tune.count}"),
+        again + tr(" Il clic più forte è l’1: contando fino a $count non cade insieme al basso.", " The louder click is the 1: counting to $count it doesn’t land with the bass."),
+        tune.counted(count), tune.counted(tune.count), tr("Contando $count", "Counting $count"), tr("Contando ${tune.count}", "Counting ${tune.count}"),
+    )
+}
+
+private fun LengthQuestion.checkLength(given: Int): Feedback {
+    val name = Cell.lasting(answer).inSentence
+    if (given == answer) return Feedback(true, RIGHT, tr("Era $name.", "It was $name."))
+    val lasted = when (answer) {
+        1 -> tr("È durata un battito: ha smesso sul secondo clic.", "It lasted one beat: it stopped on the second click.")
+        2 -> tr("È durata due battiti: ha smesso sul terzo clic.", "It lasted two beats: it stopped on the third click.")
+        3 -> tr("È durata tre battiti: ha smesso sul quarto clic.", "It lasted three beats: it stopped on the fourth click.")
+        else -> tr("È durata quattro battiti: ha smesso sul quinto clic.", "It lasted four beats: it stopped on the fifth click.")
+    }
+    fun strip(beats: Int) = Strip(BEATS_PER_BAR, listOf(Held(0.0, beats.toDouble())))
+    return Feedback(false, tr("Era $name", "It was $name"), lasted, play(given), play(answer), mineStrip = strip(given), rightStrip = strip(answer))
+}
+
+private fun RestsQuestion.checkRests(given: List<Cell>): Feedback {
+    // La figura più nuova della battuta è quella da ricordare.
+    if (given == answer) return Feedback(true, RIGHT, answer.maxBy(tiles::indexOf).clue)
+    val same = given.zip(answer).takeWhile { (a, b) -> a == b }
+    val right = answer[same.size]
+    val beat = BEATS[same.sumOf { (cell, _) -> cell.beats }]
+    val text = tr(
+        "Nel $beat battito ${if (right.several) "c’erano" else "c’era"} ${right.inSentence}, non ${given[same.size].inSentence}. ",
+        "On the $beat beat there ${if (right.several) "were" else "was"} ${right.inSentence}, not ${given[same.size].inSentence}. ",
+    ) + right.clue
+    return Feedback(
+        false, tr("Riascolta la differenza", "Listen to the difference"), text, bar.play(given), bar.play(answer),
+        mineStrip = Strip(BEATS_PER_BAR, given.held()), rightStrip = Strip(BEATS_PER_BAR, answer.held()),
+    )
 }
 
 /** Conta il rapporto tra un tocco e l'altro, non la velocità né l'istante esatto. */

@@ -2,7 +2,6 @@ package app.recha
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import app.recha.lesson.AndroidStore
 import app.recha.exercise.BoardHelp
 import app.recha.exercise.Exercise
 import app.recha.exercise.FindNoteQuestion
@@ -10,7 +9,9 @@ import app.recha.exercise.GuitarModeQuestion
 import app.recha.exercise.LickQuestion
 import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
+import app.recha.exercise.Track
 import app.recha.exercise.check
+import app.recha.lesson.AndroidStore
 import app.recha.lesson.LessonPlan
 import app.recha.lesson.Progress
 import app.recha.music.BluesNote
@@ -18,8 +19,8 @@ import app.recha.music.Fretboard
 import app.recha.music.GuitarMode
 import app.recha.music.Position
 import app.recha.music.groundNote
-import kotlinx.datetime.LocalDate
 import kotlin.random.Random
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -136,7 +137,7 @@ class ModesTest {
     }
 
     @Test fun `i modi si aprono dopo il blues, e i piu scuri dopo i primi due`() {
-        fun focus() = LessonPlan(progress.skills(), day, random = Random(1), guitar = true, guitarDay = true).focus!!
+        fun focus() = LessonPlan(progress.skills(), day, random = Random(1), extra = setOf(Track.GUITAR)).focus!!
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
         val blues = Exercise.guitar.filter { it.stage <= 11 }
         progress.acquireFromTest(blues - Exercise.MAJOR_LICK)
