@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
@@ -54,21 +55,26 @@ import app.recha.text.tr
 
 /** Gli accordi di un giro, ognuno con il colore del suo grado. [active] è quello che suona. */
 @Composable
-private fun ChordChips(chords: List<Harmony>, active: Int?, modifier: Modifier, height: Dp, size: TextUnit) {
-    Row(modifier.clearAndSetSemantics { contentDescription = chords.label }, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        chords.forEachIndexed { i, chord ->
+private fun ChordChips(chords: List<Harmony>, active: Int?, modifier: Modifier, height: Dp, size: TextUnit) =
+    Chips(chords.map { it.label to it.fill }, active, modifier, height, size)
+
+@Composable
+private fun Chips(chips: List<Pair<String, Brush>>, active: Int?, modifier: Modifier, height: Dp, size: TextUnit) {
+    Row(modifier.clearAndSetSemantics { contentDescription = chips.joinToString("–") { it.first } }, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        chips.forEachIndexed { i, (label, fill) ->
             val corner = RoundedCornerShape(height / 4)
             Box(
-                Modifier.weight(1f).height(height).clip(corner).background(chord.fill)
-                    .border(3.dp, if (i == active) SolidColor(Palette.ink) else chord.fill, corner),
+                Modifier.weight(1f).height(height).clip(corner).background(fill)
+                    .border(3.dp, if (i == active) SolidColor(Palette.ink) else fill, corner),
                 contentAlignment = Alignment.Center,
-            ) { Text(chord.label, style = display(if (chords.size > 2) chord.fitted(size) else size), maxLines = 1, softWrap = false) }
+            ) { Text(label, style = display(if (chips.size > 2) fitted(label, size) else size), maxLines = 1, softWrap = false) }
         }
     }
 }
 
 /** «V7/vi» è lungo: si scrive più piccolo. */
-internal fun Harmony.fitted(size: TextUnit) = if (label.length > 3) size * 0.68f else size
+private fun fitted(label: String, size: TextUnit) = if (label.length > 3) size * 0.68f else size
+internal fun Harmony.fitted(size: TextUnit) = fitted(label, size)
 
 /** A che punto è il giro: una riga per ogni accordo. */
 @Composable
@@ -128,16 +134,16 @@ internal fun LoopStartContent(asking: Asking, question: LoopStartQuestion, playi
 
 /** Una casella del giro: vuota, da indovinare o con il suo accordo. */
 @Composable
-private fun ChordSlot(chord: Harmony?, lit: Boolean, edge: Color?, name: String, modifier: Modifier, hidden: String = "", height: Dp = 72.dp, size: TextUnit = 28.sp, onClick: (() -> Unit)? = null) {
+internal fun ChordSlot(chord: Harmony?, lit: Boolean, edge: Color?, name: String, modifier: Modifier, hidden: String = "", height: Dp = 72.dp, size: TextUnit = 28.sp, label: String? = chord?.label, onClick: (() -> Unit)? = null) {
     val corner = RoundedCornerShape(18.dp)
     val fill = chord?.fill ?: SolidColor(Color.White)
     Box(
         modifier.height(height).clip(corner).background(fill)
             .border(if (lit) 5.dp else 3.dp, (if (lit) Palette.ink else edge ?: Palette.lineStrong.takeIf { chord == null })?.let(::SolidColor) ?: fill, corner)
             .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-            .semantics(mergeDescendants = true) { contentDescription = "$name: ${chord?.label ?: if (hidden == "") tr("vuoto", "empty") else tr("da trovare", "to find")}" },
+            .semantics(mergeDescendants = true) { contentDescription = "$name: ${label ?: if (hidden == "") tr("vuoto", "empty") else tr("da trovare", "to find")}" },
         contentAlignment = Alignment.Center,
-    ) { Text(chord?.label ?: hidden, style = display(chord?.fitted(size) ?: size, if (chord == null) Palette.muted else Palette.ink), maxLines = 1, softWrap = false) }
+    ) { Text(label ?: hidden, style = display(fitted(label ?: hidden, size), if (chord == null) Palette.muted else Palette.ink), maxLines = 1, softWrap = false) }
 }
 
 @Composable
@@ -285,7 +291,7 @@ internal fun ChordCard(chord: Harmony, name: String, lit: Boolean, onClick: () -
 
 /** Un giro da riascoltare, con i suoi accordi accanto al nome. */
 @Composable
-internal fun ChordsButton(label: String, chords: List<Harmony>, active: Int?, edge: Color, onClick: () -> Unit) {
+internal fun ChordsButton(label: String, chips: List<Pair<String, Brush>>, active: Int?, edge: Color, onClick: () -> Unit) {
     val corner = RoundedCornerShape(18.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(corner).background(Color.White).border(2.dp, edge, corner)
@@ -294,6 +300,6 @@ internal fun ChordsButton(label: String, chords: List<Harmony>, active: Int?, ed
     ) {
         Icon(Icons.sound, null, Modifier.size(22.dp), tint = Palette.blue)
         Text(label, style = display(16.sp), modifier = Modifier.width(56.dp), maxLines = 1)
-        ChordChips(chords, active, Modifier.weight(1f), height = 32.dp, size = 16.sp)
+        Chips(chips, active, Modifier.weight(1f), height = 32.dp, size = 16.sp)
     }
 }

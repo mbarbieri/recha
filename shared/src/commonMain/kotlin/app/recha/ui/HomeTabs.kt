@@ -162,6 +162,9 @@ private val Exercise.icon
         Exercise.MINOR_OR_DOMINANT -> Icons.seventh
         Exercise.DOMINANT_PULL -> Icons.move
         Exercise.WRITE_DOMINANTS -> Icons.write
+        Exercise.GUITAR_CHORD -> Icons.guitar
+        Exercise.WRITE_GUITAR_LOOP -> Icons.write
+        Exercise.POWER_CHORDS -> Icons.target
     }
 
 @Composable
@@ -268,7 +271,7 @@ private fun GuitarSection(screen: HomeScreen, onChoose: (Exercise) -> Unit) {
     ExtraPath(screen, guitar.on, guitar.available, 6, GUITAR_STAGES, onChoose)
 }
 
-private val LOOP_STAGES get() = listOf(18 to tr("I giri più comuni", "The most common loops"), 19 to tr("Gli accordi iii e ♭VII", "The iii and ♭VII chords"), 20 to tr("Le dominanti secondarie", "Secondary dominants"))
+private val LOOP_STAGES get() = listOf(18 to tr("I giri più comuni", "The most common loops"), 19 to tr("Gli accordi iii e ♭VII", "The iii and ♭VII chords"), 20 to tr("Le dominanti secondarie", "Secondary dominants"), 21 to tr("Alla chitarra", "On the guitar"))
 
 /** Il percorso facoltativo dei giri di accordi delle canzoni, con le stesse regole. */
 @Composable
@@ -289,6 +292,9 @@ private fun ExtraPath(screen: HomeScreen, on: Boolean, available: Boolean, after
     }
     stages.forEachIndexed { i, (stage, name) ->
         Text(tr("Tappa ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}", "Part ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}"), style = display(20.sp), modifier = Modifier.semantics { heading() })
+        if (on && stage == 21 && !screen.guitar.on) {
+            Text(tr("Entra nelle lezioni se accendi anche il percorso chitarra.", "It joins your lessons if you turn on the guitar path too."), style = body(15.sp, Palette.muted))
+        }
         StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
     }
 }
