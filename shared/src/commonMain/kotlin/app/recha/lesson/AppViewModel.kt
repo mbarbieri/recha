@@ -128,6 +128,7 @@ data class HomeScreen(
     val daily: Daily?,
     val guitar: Guitar,
     val rhythm: RhythmPath,
+    val rating: Rating,
 ) : Screen {
     val challengeToday get() = challenges.last().second
 
@@ -137,6 +138,9 @@ data class HomeScreen(
         Track.RHYTHM -> rhythm.on
     }
 }
+
+/** Da dove vengono i punti di bravura. */
+data class RatingScreen(val rating: Rating) : Screen
 
 /** Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni. */
 data class SettingsScreen(val guitar: Guitar, val rhythm: RhythmPath, val daily: Boolean, val tapping: Boolean, val language: LanguageChoice) : Screen
@@ -207,6 +211,10 @@ data class EndScreen(
     val notes: List<String>,
     /** Null se i giorni di fila non c'entrano. */
     val streak: Int?,
+    /** Null in una prova, che non salva niente. */
+    val rating: Rating? = null,
+    /** Il traguardo appena raggiunto. */
+    val milestone: Milestone? = null,
 ) : Screen
 
 class AppViewModel(
@@ -220,6 +228,7 @@ class AppViewModel(
 
     init {
         Language.current = progress.language()
+        progress.startRating()
     }
 
     private var tab = Tab.PATH
@@ -274,8 +283,12 @@ class AppViewModel(
             tab, progress.skills(), plan().let { if (finished) it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
-            guitar(), rhythm(),
+            guitar(), rhythm(), progress.rating(),
         )
+    }
+
+    fun openRating() {
+        screen = RatingScreen(progress.rating())
     }
 
     private fun guitar() = Guitar(progress.guitar, progress.guitar || pathFinished() || done(6), progress.leftHanded)
@@ -323,6 +336,7 @@ class AppViewModel(
     /** I progressi importati si vedono subito nella loro pagina. */
     fun import(backup: Backup) {
         progress.restore(backup)
+        progress.startRating()
         show(Tab.PROGRESS)
     }
 
@@ -1153,6 +1167,8 @@ class AppViewModel(
             comparison = if (passed) null else tr("Per saltare il livello $stage ne servono ${LessonPlan.TEST_PASS} su ${LessonPlan.TEST_QUESTIONS}", "To skip level $stage you need ${LessonPlan.TEST_PASS} out of ${LessonPlan.TEST_QUESTIONS}"),
             notes = notes,
             streak = progress.streak(),
+            milestone = progress.saveRating(),
+            rating = progress.rating(),
         )
     }
 
@@ -1188,7 +1204,8 @@ class AppViewModel(
             if (mode == LESSON && pathFinished()) add(PATH_FINISHED)
         }
         val comparison = previous?.let { if (mode == CHALLENGE) tr("Nella sfida precedente erano $it", "You got $it in the previous challenge") else tr("La volta scorsa erano $it", "You got $it last time") }
-        screen = EndScreen(title(names), right, total, comparison, notes, progress.streak())
+        val milestone = progress.saveRating()
+        screen = EndScreen(title(names), right, total, comparison, notes, progress.streak(), progress.rating(), milestone)
     }
 
     private fun finishTrial() {

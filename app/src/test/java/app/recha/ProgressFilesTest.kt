@@ -149,8 +149,8 @@ class ProgressFilesTest {
 
     @Test fun unFileSbagliatoNonCambiaNiente() {
         practise()
-        val before = progress.backup().text
         start()
+        val before = progress.backup().text
         model.openSettings()
         val wrong = listOf<File.() -> Unit>({ writeText("lista della spesa") }, { writeBytes(ByteArray(MAX_FILE_BYTES + 1)) }, { delete() })
         wrong.forEach { prepare ->

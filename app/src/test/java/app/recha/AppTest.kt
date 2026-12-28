@@ -75,6 +75,7 @@ import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonPlan
 import app.recha.lesson.LessonScreen
 import app.recha.lesson.LevelChange
+import app.recha.lesson.Milestone
 import app.recha.lesson.Progress
 import app.recha.lesson.Tab
 import app.recha.lesson.Theme
@@ -633,6 +634,72 @@ class AppTest {
         shot("progressi")
         model.show(Tab.PATH)
         shot("percorso")
+    }
+
+    @Test fun punteggio() {
+        progress.markWelcomed()
+        Exercise.path.filter { it.stage <= 4 }.forEach { exercise -> repeat(60) { progress.record(exercise, it != 58) } }
+        progress.saveRating()
+        val before = progress.rating().points
+        day = day.plusDays(31)
+        progress.markIntroduced(Exercise.WIDER)
+        progress.rhythm = true
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.show(Tab.PROGRESS)
+        compose.onNodeWithText("Orecchio attento").assertExists()
+        shot("punteggio")
+        compose.onNodeWithText("Orecchio attento").performClick()
+        compose.onNodeWithText("Da dove vengono i punti").assertExists()
+        shot("punteggio_livelli")
+        compose.onNodeWithText("Percorso ritmo").performScrollTo()
+        shot("punteggio_calcolo")
+        compose.onNodeWithContentDescription("Indietro").performClick()
+        assertEquals(Tab.PROGRESS, (model.screen as HomeScreen).tab)
+
+        // A fine lezione c'è il confronto con l'ultima volta, anche quando il punteggio scende.
+        fun finish(correct: Boolean) {
+            while (model.screen is LessonScreen) {
+                val content = (model.screen as LessonScreen).content
+                if (content is Asking) answer(if (correct) right(content) else wrong(content))
+                model.next()
+            }
+        }
+        model.startChallenge()
+        finish(correct = false)
+        assertTrue(progress.rating().points < before)
+        compose.onNodeWithText("in meno dell’ultima volta", substring = true).assertExists()
+        shot("punteggio_scende")
+
+        Exercise.path.filter { it.stage in 5..6 }.forEach { exercise -> repeat(60) { progress.record(exercise, true) } }
+        day = day.plusDays(1)
+        model.startChallenge()
+        finish(correct = true)
+        assertEquals(Milestone.GOOD, (model.screen as EndScreen).milestone)
+        compose.onNodeWithText("Buon orecchio").assertExists()
+        shot("traguardo")
+        model.startLesson()
+        finish(correct = true)
+        assertNull((model.screen as EndScreen).milestone)
+        assertEquals(Milestone.GOOD, (model.screen as EndScreen).rating?.milestone)
+        shot("dopo_il_traguardo")
+
+        Exercise.path.forEach { exercise -> repeat(80) { progress.record(exercise, true) } }
+        model.show(Tab.PROGRESS)
+        model.openRating()
+        shot("punteggio_mille")
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun punteggioSuSchermoPiccolo() {
+        progress.acquireFromTest(Exercise.path)
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.show(Tab.PROGRESS)
+        shot("piccolo_punteggio")
+        model.openRating()
+        shot("piccolo_punteggio_livelli")
+        compose.onNodeWithText("Come si calcola").performScrollTo()
+        shot("piccolo_punteggio_calcolo")
     }
 
     @Test fun battereIlTempo() {
@@ -1371,6 +1438,9 @@ class AppTest {
         english("sessione")
         model.show(Tab.PROGRESS)
         english("progressi")
+        model.openRating()
+        english("punteggio")
+        model.goHome()
         compose.onNodeWithText("Credits").performScrollTo().performClick()
         english("crediti")
         compose.onNodeWithText("Close").performClick()

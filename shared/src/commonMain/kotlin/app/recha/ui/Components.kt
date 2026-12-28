@@ -76,6 +76,8 @@ object Icons {
     val import = outline("M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M4.5 14v5.5h15V14")
     val bin = outline("M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 12.5h9l1-12.5")
     val flame = outline("M12 3c1 4 5.5 5.5 5.5 10.5A5.5 5.5 0 0 1 12 20a5.5 5.5 0 0 1-5.5-5.8C6.5 11.5 9 10.5 9 7.5c1.5.6 2 1.6 2.2 2.7C12.3 8.5 12.6 6 12 3z")
+    val ear = outline("M7 9.5a5 5 0 0 1 10 0c0 3.5-3.5 4-3.5 7a2.7 2.7 0 0 1-5 1.3", "M10 10a2 2 0 0 1 4 0c0 1.5-1.5 1.8-1.5 3")
+    val forward = outline("M9 5l7 7l-7 7")
     val check = outline("M5 12.5L10 17.5L19.5 7")
     val target = outline("M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0", "M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0")
     val shape = outline("M4 18L12 6L20 13", width = 2.8f)
