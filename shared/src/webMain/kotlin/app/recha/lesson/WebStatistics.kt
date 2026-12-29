@@ -19,5 +19,6 @@ class WebStatistics : Statistics {
         Track.GUITAR -> "chitarra"
         Track.RHYTHM -> "ritmo"
         Track.LOOPS -> "giri di accordi"
+        Track.INNER_EAR -> "orecchio interiore"
     }
 }

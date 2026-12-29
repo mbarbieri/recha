@@ -110,7 +110,7 @@ private fun odeExample(label: Words, steps: List<Int>, tonic: Int = THEORY_TONIC
 private fun line(label: Words, vararg notes: Int) = TheoryExample(label, melody(notes.toList()), line = Line(notes.toList()))
 
 /** Gradini della scala uno dopo l'altro; si accendono quelli suonati. */
-private fun steps(label: Words, vararg steps: Int, tonic: Int = THEORY_TONIC, inKey: Boolean = false, seconds: Double = 0.7): TheoryExample {
+internal fun steps(label: Words, vararg steps: Int, tonic: Int = THEORY_TONIC, inKey: Boolean = false, seconds: Double = 0.7): TheoryExample {
     val notes = melody(steps.map { tonic + scale(it) }, seconds, steps.toList())
     return TheoryExample(label, if (inKey) cadence(tonic).then(notes, 0.4) else notes, steps.distinct())
 }
@@ -445,6 +445,9 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
     SECONDARY_DOMINANTS("Le dominanti secondarie" en "Secondary dominants", Exercise.MINOR_OR_DOMINANT, *SECONDARY_PAGES),
     GUITAR_CHORDS("Accordi aperti e capotasto" en "Open chords and capo", Exercise.GUITAR_CHORD, *GUITAR_CHORD_PAGES),
     POWER_CHORDS("I power chord" en "Power chords", Exercise.POWER_CHORDS, *POWER_CHORD_PAGES),
+    TUNING("Calante e crescente" en "Flat and sharp", Exercise.IN_TUNE, *TUNING_PAGES),
+    SINGING("Trovare una nota con la voce" en "Finding a note with your voice", Exercise.SING_DEGREE, *SINGING_PAGES),
+    IMAGINING("L’orecchio interiore" en "The inner ear", Exercise.CONTINUE, *IMAGINING_PAGES),
     ;
 
     /** Il livello del percorso, o la tappa di un percorso facoltativo. */

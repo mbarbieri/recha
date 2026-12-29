@@ -64,6 +64,7 @@ import app.recha.exercise.RestsQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
+import app.recha.exercise.SingDegreeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
@@ -199,6 +200,7 @@ class AppTest {
         is FindHomeQuestion -> (question.answer + 1) % 3
         is TapQuestion -> taps(question, 1.3)
         is SingQuestion -> question.tonic + 2.0
+        is SingDegreeQuestion -> question.tonic + 0.0
         is LoopQuestion -> question.choices.first { it != question.answer }
         is LoopStartQuestion -> question.choices.first { it != question.answer }
         is WriteLoopQuestion -> question.answer.dropLast(1) + Harmony.MAJOR_KEY.first { it != question.answer.last() }
@@ -224,6 +226,7 @@ class AppTest {
     private fun right(asking: Asking): Any = when (val question = asking.question) {
         is TapQuestion -> taps(question, 1.0)
         is SingQuestion -> question.tonic - 12.2
+        is SingDegreeQuestion -> question.tonic + question.answer.semitones - 12.2
         is RepeatQuestion -> taps(question)
         is FindNoteQuestion -> question.target
         is LickQuestion -> question.positions
@@ -1349,6 +1352,107 @@ class AppTest {
         player.playing.value = Playing(Clip.QUESTION, null); passTime(50)
         player.playing.value = null; passTime(300)
         assertEquals("Hai cantato più in alto.", asking().feedback!!.text)
+    }
+
+    @Test fun orecchioInteriore() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        progress.markWelcomed()
+        model.goHome()
+        compose.onNodeWithText("Tappa 1: intonazione e voce").performScrollTo()
+        compose.onNodeWithText("Continua nella testa").performScrollTo()
+        shot("interiore_percorso")
+        compose.onNodeWithContentDescription("Impostazioni").performClick()
+        compose.onNodeWithText("Orecchio interiore nelle lezioni").performScrollTo().assertIsNotEnabled()
+        for (exercise in Exercise.innerEar) for (level in 1..3) {
+            model.goHome()
+            practice(exercise, level)
+            if ((model.screen as LessonScreen).content !is Asking) { shot("interiore_${exercise.name}_${level}_ascolto"); model.next() }
+            shot("interiore_${exercise.name}_${level}_domanda")
+            player.playing.value = Playing(Clip.QUESTION, 4)
+            shot("interiore_${exercise.name}_${level}_silenzio")
+            player.playing.value = null
+            val question = asking().question
+            if (question is SingDegreeQuestion) {
+                voice = List(20) { question.tonic - 1.5 + it * 0.1 } + List(60) { question.tonic + 5.0 }
+                passTime(300)
+                player.playing.value = Playing(Clip.QUESTION, null); passTime(50)
+                player.playing.value = null; passTime(300)
+                assertEquals("Hai cantato il 4, che è più in ${if (question.answer < Degree.FOUR) "alto" else "basso"}.", asking().feedback!!.text)
+            } else answer(wrong(asking()))
+            assertFalse(asking().feedback!!.correct)
+            passTime(2_000)
+            player.playing.value = Playing(Clip.RIGHT, 2)
+            shot("interiore_${exercise.name}_${level}_errore")
+            player.playing.value = null
+        }
+        // Senza microfono si può accendere, o passare oltre.
+        model.goHome()
+        practice(Exercise.SING_DEGREE, 4)
+        if ((model.screen as LessonScreen).content !is Asking) model.next()
+        voice = emptyList()
+        passTime(300)
+        player.playing.value = Playing(Clip.QUESTION, null); passTime(50)
+        player.playing.value = null; passTime(300)
+        assertTrue(model.voice.denied)
+        compose.onNodeWithText("Accendi il microfono").performScrollTo()
+        shot("interiore_senza_microfono")
+        val before = model.screen
+        compose.onNodeWithText("Salta").performScrollTo().performClick()
+        assertTrue(before != model.screen)
+        // Si accende con il livello 3 completo.
+        model.goHome()
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 })
+        model.openSettings()
+        compose.onNodeWithText("Orecchio interiore nelle lezioni").performScrollTo().performClick()
+        assertTrue(progress.innerEar)
+        compose.onNodeWithText("Cantare").performScrollTo().performClick()
+        assertTrue(progress.skipsSinging)
+        shot("interiore_impostazioni")
+        model.goHome()
+        compose.onNodeWithText("Usa tutta la scala", substring = true).performScrollTo()
+        shot("interiore_percorso_acceso")
+        model.openRating()
+        compose.onNodeWithText("Orecchio interiore").performScrollTo()
+        shot("interiore_punteggio")
+    }
+
+    @Test fun chiOraNonPuoCantareProsegueConLIntonazione() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 } + Exercise.IN_TUNE)
+        progress.innerEar = true
+        model.goHome()
+        assertEquals(Exercise.SING_DEGREE, (model.screen as HomeScreen).focus)
+        model.startLesson()
+        while ((model.screen as LessonScreen).content.let { it !is Asking || it.question !is SingDegreeQuestion }) model.next()
+        shot("interiore_lezione")
+        compose.onNodeWithText("Ora non posso cantare").performScrollTo().performClick()
+        assertEquals(Exercise.IN_TUNE, asking().question.exercise)
+        while (model.screen is LessonScreen) {
+            (model.screen as LessonScreen).content.let { if (it is Asking) assertFalse(it.question.exercise.singing) }
+            model.next()
+        }
+        // Vale solo per oggi, e il turno passa agli altri percorsi.
+        assertFalse(progress.skipsSinging)
+        assertEquals(Track.INNER_EAR, progress.lastTrack)
+        assertFalse(progress.skill(Exercise.SING_DEGREE).introduced)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun orecchioInterioreSuSchermoPiccolo() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.setAppearance(Appearance.DARK)
+        for (exercise in Exercise.innerEar) {
+            practice(exercise, 1)
+            shot("piccolo_interiore_${exercise.name}_ascolto")
+            model.next()
+            shot("piccolo_interiore_${exercise.name}_domanda")
+            answer(wrong(asking()))
+            passTime(2_000)
+            shot("piccolo_interiore_${exercise.name}_errore")
+            model.goHome()
+        }
+        model.setAppearance(Appearance.PHONE)
     }
 
     @Test fun ricostruisciConLeTessere() {

@@ -62,6 +62,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val newChords = NewChordFactory(random)
     private val dominants = DominantFactory(random)
     private val guitarLoops = GuitarLoopFactory(random)
+    private val innerEar = InnerEarFactory(random)
 
     /**
      * Una domanda sul gradino [level]. [forced] ripropone la risposta giusta di un errore precedente.
@@ -110,6 +111,9 @@ class QuestionFactory(private val random: Random = Random.Default) {
             )
             Exercise.TAP_GROUPS -> TapGroupsQuestion(SplitBar.random(random, nextTonic(2)), nextCells(Cell.tapped(level), sequence?.filterIsInstance<Cell>()))
             Exercise.PULL -> pull(level, option())
+            Exercise.IN_TUNE -> innerEar.inTune(level, option(), nextTonic(2))
+            Exercise.SING_DEGREE -> innerEar.singDegree(level, forced as? Degree, nextTonic(level))
+            Exercise.CONTINUE -> innerEar.continued(level, option(), nextTonic(2))
             Exercise.SCALE_DEGREES -> scaleDegrees(level, forced as? Degree)
             Exercise.CHANGED -> changed(level, forced as? Int, extra)
             Exercise.MISSING -> missing(level, forced as? Degree)

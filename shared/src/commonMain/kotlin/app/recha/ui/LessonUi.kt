@@ -131,6 +131,9 @@ import app.recha.exercise.SameQuestion
 import app.recha.exercise.SeventhQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
+import app.recha.exercise.ContinueQuestion
+import app.recha.exercise.InTuneQuestion
+import app.recha.exercise.SingDegreeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.StepQuestion
 import app.recha.exercise.Strip
@@ -214,6 +217,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                         is TapQuestion -> TapContent(content, playing, model)
                         is FindHomeQuestion -> FindHomeContent(content, question, playing, model)
                         is SingQuestion -> SingContent(content, playing, model)
+                        is SingDegreeQuestion -> SingDegreeContent(content, question, playing, model)
                         is ShapeQuestion -> ShapeContent(content, question, playing, model)
                         is NumberQuestion -> NumberContent(content, question, playing, model)
                         is RebuildQuestion -> RebuildContent(content, question, playing, model)
@@ -342,7 +346,7 @@ private val Examples.explanation
         Exercise.HOME_OR_NOT -> tr("Gli accordi fanno sentire qual è la nota di casa. L’ultima nota può essere quella, oppure volerci arrivare.", "The chords let you hear where home is. The last note can be home, or want to get there.")
         Exercise.SING -> tr("Prima ascolta dove si riposa una melodia. Poi sentirai melodie sospese e canterai tu la nota di casa.", "First listen to where a melody rests. Then you’ll hear melodies left hanging and sing the home note yourself.")
         // Hanno il loro ascolto guidato, con i gradini della scala.
-        Exercise.NUMBER, Exercise.REBUILD, Exercise.DEGREES, Exercise.DEGREE_MELODY,
+        Exercise.SING_DEGREE, Exercise.NUMBER, Exercise.REBUILD, Exercise.DEGREES, Exercise.DEGREE_MELODY,
         Exercise.SCALE_DEGREES, Exercise.MISSING, Exercise.SCALE_MELODY,
         -> ""
         Exercise.PULL -> tr("Dopo ogni nota senti dove si ferma: su quella sopra o su quella sotto.", "After each note you’ll hear where it settles: on the one above or the one below.")
@@ -401,6 +405,9 @@ private val Examples.explanation
         Exercise.BLUES_SEVENTH -> tr("Dalla stessa nota, prima l’accordo maggiore e poi quello di settima.", "From the same note, first the major chord and then the seventh.")
         Exercise.BLUES_CHORDS -> tr("Il blues usa tre accordi, tutti di settima. Si riconoscono dal basso: dopo ogni accordo lo senti da solo.", "The blues uses three chords, all seventh chords. You can tell them by the bass: after each chord you’ll hear it on its own.")
         Exercise.TWELVE_BARS -> tr("Ascolta le tre righe in fila e senti il giro intero.", "Listen to the three rows in order and you’ll hear the whole form.")
+        Exercise.IN_TUNE -> tr("Senti la stessa nota tre volte: un po’ sotto, nel punto giusto e un po’ sopra. ", "You’ll hear the same note three times: a little low, right on pitch and a little high. ") +
+            tr("Più la differenza è piccola, più conviene pensare agli accordi di prima.", "The smaller the difference, the more it helps to think back to the chords.")
+        Exercise.CONTINUE -> tr("Nel primo esempio la melodia tace e poi arriva l’ultima nota: in mezzo la porti avanti tu. Nel secondo la senti tutta.", "In the first example the melody goes silent, then the last note plays: in between, you carry it on. In the second you’ll hear all of it.")
         // Hanno la loro tastiera da toccare.
         Exercise.FIND_NOTE, Exercise.LICK, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE -> ""
         Exercise.BLUE_NOTE -> tr("La stessa frase, prima senza la blue note e poi con il ♭5.", "The same phrase, first without the blue note and then with the ♭5.")
@@ -525,6 +532,8 @@ private val Exercise.wording
         Exercise.METER -> Wording(tr("In quanto si conta questa musica?", "What do you count this music in?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.COMPOUND -> Wording(tr("La musica è in 3/4 o in 6/8?", "Is the music in 3/4 or 6/8?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.OFFBEAT -> Wording(tr("Le note sono sul battito o in levare?", "Are the notes on or off the beat?"), tr("Ascolta le note", "Hear the notes"))
+        Exercise.IN_TUNE -> Wording(tr("L’ultima nota è intonata?", "Is the last note in tune?"), tr("Tonalità e nota", "Key and note"))
+        Exercise.CONTINUE -> Wording(tr("È la fine giusta?", "Is it the right ending?"), tr("Tonalità e melodia", "Key and melody"))
         else -> Wording(title, tr("Ascolta", "Listen"))
     }
 
@@ -562,6 +571,18 @@ private val Option.icon
         Option.SIX_EIGHT -> Icons.sixEight
         Option.ON_CLICK -> Icons.onClick
         Option.OFF_CLICK -> Icons.offClick
+        Option.FLAT -> Icons.down
+        Option.TUNED -> Icons.check
+        Option.SHARP -> Icons.up
+    }
+
+/** Che cosa vuol dire, per le parole che forse non si conoscono. */
+private val Option.hint
+    get() = when (this) {
+        Option.FLAT -> tr("più bassa", "too low")
+        Option.TUNED -> tr("giusta", "just right")
+        Option.SHARP -> tr("più alta", "too high")
+        else -> null
     }
 
 /** Con tre risposte, oltre queste lettere il pulsante è più largo degli altri. */
@@ -573,6 +594,8 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
     Title(if (question is OffbeatQuestion && question.before.isNotEmpty()) tr("L’ultima nota è sul battito o in levare?", "Is the last note on or off the beat?") else wording.title)
     Listen(wording.listen, playing, model)
     val answered = asking.feedback != null
+    if (question is ContinueQuestion) ImaginedMelody(question, answered, playing)
+    if (question is InTuneQuestion) Tuner(question, answered, playing)
     if (asking.aidVisible) OptionAid(question, answered, playing, model)
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         question.options.forEach { option ->
@@ -593,6 +616,7 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
                 if (question.options.size > 2) {
                     // Una parola sola in poco spazio: se non ci sta si rimpicciolisce, invece di spezzarsi.
                     BasicText(option.label, style = display(19.sp), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(10.sp, 19.sp, 1.sp))
+                    option.hint?.let { Text(it, style = body(14.sp, Palette.muted), maxLines = 1) }
                 } else {
                     Text(option.label, style = display(21.sp), textAlign = TextAlign.Center)
                 }
@@ -607,6 +631,8 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
 @Composable
 private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Playing?, model: AppViewModel) {
     when (question) {
+        is ContinueQuestion -> {}
+        is InTuneQuestion -> if (!answered) AidText(tr("Dopo la nota ne senti una intonata: è uguale, o si sposta?", "After the note you’ll hear one that’s in tune: is it the same, or does it move?"))
         is SameQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing, connected = false)
         is DirectionQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing)
         is MemoryQuestion -> NoteDrawing(question.notes + question.probe, answered, playing, connected = false)
@@ -1193,24 +1219,11 @@ private fun SingContent(asking: Asking, playing: Playing?, model: AppViewModel) 
         },
         style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
-    Box(
-        Modifier.padding(top = 14.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(22.dp)).background(Palette.card)
-            .border(3.dp, if (voice.listening && asking.feedback == null) Palette.link else Palette.line, RoundedCornerShape(22.dp))
-            .semantics { contentDescription = tr("Altezza della voce rispetto alla nota di casa", "Height of your voice compared to home") }
-            .drawBehind {
-                fun y(semitones: Double) = (size.height / 2 - semitones / 7 * size.height / 2).toFloat()
-                // La fascia chiara è la tolleranza di mezzo semitono.
-                drawRect(Palette.target, Offset(0f, y(0.5)), Size(size.width, y(-0.5) - y(0.5)))
-                drawLine(Palette.yellow, Offset(0f, y(0.0)), Offset(size.width, y(0.0)), 3.dp.toPx())
-                val step = size.width / 130
-                voice.distances.forEachIndexed { i, distance ->
-                    if (distance != null) drawCircle(Palette.link, 3.5.dp.toPx(), Offset(i * step, y(distance)))
-                }
-            },
+    VoiceDrawing(
+        asking, model, -7.0, 7.0, tr("Altezza della voce rispetto alla nota di casa", "Height of your voice compared to home"),
+        listOf(VoiceLine(0.0, null, Palette.yellow, target = true)),
     )
-    if (asking.feedback == null) {
-        TextButton(model::skip, Modifier.fillMaxWidth()) { Text(tr("Salta", "Skip"), style = body(16.sp, Palette.link, FontWeight.SemiBold)) }
-    }
+    SingingChoices(asking, model)
 }
 
 /** Bordo di un'opzione: scelta, giusta o sbagliata. */

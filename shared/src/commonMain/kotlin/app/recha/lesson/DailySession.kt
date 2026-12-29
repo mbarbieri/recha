@@ -50,6 +50,7 @@ enum class Theme(val words: Words) {
             Exercise.THIRD_CHORD, Exercise.FLAT_SEVEN_CHORD, Exercise.MISSING_CHORD,
             Exercise.MINOR_OR_DOMINANT, Exercise.DOMINANT_PULL, Exercise.WRITE_DOMINANTS,
             Exercise.GUITAR_CHORD, Exercise.WRITE_GUITAR_LOOP, Exercise.POWER_CHORDS,
+            Exercise.IN_TUNE, Exercise.SING_DEGREE, Exercise.CONTINUE,
             -> null
         }
     }
