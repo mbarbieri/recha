@@ -85,6 +85,28 @@ private fun Numeral(harmony: Harmony) = Box(
     Modifier.clip(RoundedCornerShape(8.dp)).background(harmony.fill).padding(horizontal = if (harmony.label.length > 3) 4.dp else 7.dp, vertical = 2.dp), contentAlignment = Alignment.Center,
 ) { Text(harmony.label, style = display(if (harmony.label.length > 3) 12.sp else 14.sp, Palette.onTile), maxLines = 1, softWrap = false) }
 
+/** Accordi in fila, ognuno con il suo numero, il nome e il disegno delle dita. [active] è quello che suona. */
+@Composable
+internal fun GuitarShapesRow(key: GuitarKey, chords: List<Harmony>, active: Int?, leftHanded: Boolean) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        chords.forEachIndexed { i, harmony ->
+            val chord = key.chord(harmony)
+            val corner = RoundedCornerShape(14.dp)
+            Column(
+                Modifier.weight(1f).clip(corner).border(3.dp, if (i == active) Palette.yellowDark else Color.Transparent, corner)
+                    .semantics(mergeDescendants = true) { contentDescription = "${chord.name}, ${harmony.label}" }.padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(chord.label, style = display(17.sp), maxLines = 1, softWrap = false)
+                    Numeral(harmony)
+                }
+                ChordDiagram(chord, leftHanded)
+            }
+        }
+    }
+}
+
 /** Gli accordi tra cui scegliere, tre per riga, con il disegno delle dita. Con [numerals] si legge anche il numero. */
 @Composable
 private fun ChordGrid(key: GuitarKey, chords: List<Harmony>, numerals: Boolean, leftHanded: Boolean, modifier: @Composable (Harmony, RoundedCornerShape) -> Modifier) {

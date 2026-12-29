@@ -3,16 +3,21 @@ package app.recha.lesson
 import app.recha.exercise.Exercise
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
+import app.recha.music.Cell
 import app.recha.music.Degree
 import app.recha.music.Figure
+import app.recha.music.GuitarKey
+import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Instrument
 import app.recha.music.Mode
+import app.recha.music.Position
 import app.recha.music.Rhythm
 import app.recha.music.Score
 import app.recha.music.SoundEvent
 import app.recha.music.Tune
 import app.recha.music.Voicing
+import app.recha.music.beats
 import app.recha.music.cadence
 import app.recha.music.chords
 import app.recha.music.melody
@@ -33,8 +38,14 @@ enum class Picture {
     /** La tastiera del pianoforte: il cue sono i semitoni dal do. */
     KEYS,
 
-    /** I quattro battiti di una battuta: il cue è il battito. */
+    /** I battiti di una battuta: il cue è il battito. */
     BEATS,
+
+    /** La tastiera della chitarra: il cue è quello della [Position]. */
+    BOARD,
+
+    /** Le 12 battute del blues: il cue è la battuta, da 1. */
+    TWELVE_BARS,
 }
 
 /** Un tasto acceso, con il colore del [degree]. */
@@ -42,6 +53,15 @@ data class Key(val semitones: Int, val label: Words, val degree: Degree)
 
 /** Una melodia disegnata all'altezza delle sue note. [home] è la nota di casa, se va segnata. Il cue è la posizione della nota. */
 data class Line(val notes: List<Int>, val home: Int? = null)
+
+/** Punti segnati sulla tastiera della chitarra, con l'1 al tasto [home] della corda più grave. Con un [mode] le note hanno il nome che hanno lì. */
+data class Dots(val home: Int, val positions: List<Position>, val mode: GuitarMode? = null)
+
+/** Figure larghe quanto durano; dopo [bar] battiti comincia un'altra battuta. Il cue è il battito. */
+data class Cells(val cells: List<Cell>, val bar: Int = cells.beats)
+
+/** Accordi alla chitarra, con il disegno delle dita. Il cue è la posizione dell'accordo. */
+data class GuitarShapes(val key: GuitarKey, val chords: List<Harmony>)
 
 /** Un esempio da ascoltare. */
 class TheoryExample(
@@ -51,7 +71,17 @@ class TheoryExample(
     val keys: List<Key> = emptyList(),
     val line: Line? = null,
     val rhythm: Rhythm? = null,
-)
+    val cells: Cells? = null,
+    /** Un giro: il cue è la posizione dell'accordo. */
+    val chords: List<Harmony> = emptyList(),
+    val guitar: GuitarShapes? = null,
+    val dots: Dots? = null,
+    /** I battiti da contare, con [Picture.BEATS]. */
+    val beats: Int = BEATS_PER_BAR,
+) {
+    /** L'esempio ha un disegno suo, oltre al nome. */
+    val drawn get() = line != null || rhythm != null || cells != null || chords.isNotEmpty() || guitar != null
+}
 
 /** Una pagina: una sola idea, con qualcosa da ascoltare. In [text] le parole da imparare stanno tra asterischi. Il primo esempio a suonare è [start]. */
 class TheoryPage(val title: Words, val text: Words, val picture: Picture, vararg val examples: TheoryExample, val start: Int = 0)
@@ -91,7 +121,10 @@ private fun key(semitones: Int): Key = when (semitones % 12) {
     2 -> Key(semitones, "re" en "D", Degree.TWO)
     3 -> Key(semitones, "mi♭" en "E♭", Degree.THREE)
     4 -> Key(semitones, "mi" en "E", Degree.THREE)
+    5 -> Key(semitones, "fa" en "F", Degree.FOUR)
+    6 -> Key(semitones, "fa♯" en "F♯", Degree.FOUR)
     7 -> Key(semitones, "sol" en "G", Degree.FIVE)
+    9 -> Key(semitones, "la" en "A", Degree.SIX)
     10 -> Key(semitones, "si♭" en "B♭", Degree.SEVEN)
     11 -> Key(semitones, "si" en "B", Degree.SEVEN)
     else -> error("Tasto senza nome")
@@ -113,7 +146,7 @@ private fun played(label: Words, keys: List<Key>, order: List<Int> = keys.map { 
 private fun together(notes: List<Int>) = Score(notes.map { SoundEvent(0.0, 1.8, THEORY_TONIC + it, 0.55f) })
 
 /** Le note di un accordo una alla volta e poi insieme. */
-private fun chord(label: Words, vararg notes: Int) =
+internal fun chord(label: Words, vararg notes: Int) =
     TheoryExample(label, melody(notes.map { THEORY_TONIC + it }, 0.45, notes.toList()).then(together(notes.toList()), 0.15), keys = notes.map(::key))
 
 /** Accordi di una tonalità; si accende il gradino della fondamentale. */
@@ -142,7 +175,7 @@ private fun rhythm(label: Words, figure: Figure) = List(BEATS_PER_BAR) { figure 
     TheoryExample(label, Bar(84, List(2 * BEATS_PER_BAR) { THEORY_TONIC }, clicked = true).play(rhythm), rhythm = rhythm)
 }
 
-private val AGAIN = "Riascolta" en "Listen again"
+internal val AGAIN = "Riascolta" en "Listen again"
 
 /**
  * Le lezioni di teoria, nell'ordine del percorso. Ognuna arriva la prima volta che si incontra l'esercizio [before];
@@ -395,9 +428,26 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             TheoryExample("In sol è l’1" en "In G it’s the 1", cadence(THEORY_TONIC + 7).then(melody(listOf(THEORY_TONIC + 7), 1.2, listOf(0)), 0.4), listOf(0)),
         ),
     ),
+    BLUES_CHORDS("Gli accordi del blues" en "The chords of the blues", Exercise.BLUES_SEVENTH, *BLUES_CHORD_PAGES),
+    TWELVE_BARS("Le 12 battute" en "The 12 bars", Exercise.TWELVE_BARS, *TWELVE_BAR_PAGES),
+    PENTATONIC("La pentatonica" en "The pentatonic", Exercise.FIND_NOTE, *PENTATONIC_PAGES),
+    BLUE_NOTE("Blue note e bending" en "Blue note and bending", Exercise.BLUE_NOTE, *BLUE_NOTE_PAGES),
+    MAJOR_BLUES("La scala blues maggiore" en "The major blues scale", Exercise.BLUES_SCALES, *MAJOR_BLUES_PAGES),
+    MODES("Che cos’è un modo" en "What a mode is", Exercise.MODE_COLOR, *MODE_PAGES),
+    MORE_MODES("Frigio, lidio e locrio" en "Phrygian, Lydian and Locrian", Exercise.MORE_COLORS, *MORE_MODE_PAGES),
+    COUNTING("Contare in 3 e in 4" en "Counting in 3 and in 4", Exercise.METER, *COUNTING_PAGES),
+    LONG_NOTES("Note lunghe e pause" en "Long notes and rests", Exercise.LENGTH, *LONG_NOTE_PAGES),
+    SPLITTING("Dentro il battito" en "Inside the beat", Exercise.SPLIT, *SPLIT_PAGES),
+    OFFBEAT("In levare e sincope" en "Off the beat and syncopation", Exercise.OFFBEAT, *OFFBEAT_PAGES),
+    METERS("3/4 e 6/8" en "3/4 and 6/8", Exercise.COMPOUND, *METER_PAGES),
+    LOOPS("Che cos’è un giro" en "What a loop is", Exercise.LOOP, *LOOP_PAGES),
+    NEW_CHORDS("Il iii e il ♭VII" en "The iii and the ♭VII", Exercise.THIRD_CHORD, *NEW_CHORD_PAGES),
+    SECONDARY_DOMINANTS("Le dominanti secondarie" en "Secondary dominants", Exercise.MINOR_OR_DOMINANT, *SECONDARY_PAGES),
+    GUITAR_CHORDS("Accordi aperti e capotasto" en "Open chords and capo", Exercise.GUITAR_CHORD, *GUITAR_CHORD_PAGES),
+    POWER_CHORDS("I power chord" en "Power chords", Exercise.POWER_CHORDS, *POWER_CHORD_PAGES),
     ;
 
-    /** Il livello del percorso. */
+    /** Il livello del percorso, o la tappa di un percorso facoltativo. */
     val stage get() = before.stage
 
     companion object {

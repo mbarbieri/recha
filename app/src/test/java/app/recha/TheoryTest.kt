@@ -35,6 +35,7 @@ import app.recha.lesson.TheoryScreen
 import app.recha.lesson.Topic
 import app.recha.music.Bar
 import app.recha.music.Instrument
+import app.recha.music.beats
 import app.recha.text.LanguageChoice
 import app.recha.ui.RechaApp
 import app.recha.ui.RechaTheme
@@ -90,9 +91,11 @@ class TheoryTest {
                 when (page.picture) {
                     Picture.STEPS, Picture.COUNTED_STEPS -> assertTrue(name, cues.all { it in 0..7 } && example.steps.isNotEmpty())
                     Picture.KEYS -> assertTrue(name, example.keys.map { it.semitones }.containsAll(cues))
-                    Picture.BEATS -> assertEquals(name, setOf(0, 1, 2, 3), cues)
+                    Picture.BEATS -> assertEquals(name, (0 until example.beats).toSet(), cues)
+                    Picture.BOARD -> assertTrue(name, cues.isNotEmpty() && example.dots!!.positions.map { it.cue }.containsAll(cues))
+                    Picture.TWELVE_BARS -> assertTrue(name, cues.all { it in 1..12 })
                     // Nel ritmo l'ultimo segnale, [Bar.OVER], dice che la battuta è finita.
-                    Picture.NONE -> assertEquals(name, (example.line?.notes ?: example.rhythm!!).indices.toSet(), cues - if (example.rhythm != null) setOf(Bar.OVER) else emptySet())
+                    Picture.NONE -> assertEquals(name, (example.line?.notes ?: example.rhythm ?: example.cells?.let { cells -> List(cells.cells.beats) { it } } ?: example.guitar?.chords ?: example.chords).indices.toSet(), cues - if (example.rhythm != null) setOf(Bar.OVER) else emptySet())
                 }
             }
         }
