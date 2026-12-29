@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recha.lesson.AppViewModel
+import app.recha.lesson.Appearance
 import app.recha.lesson.Files
 import app.recha.lesson.SettingsScreen
 import app.recha.text.LanguageChoice
@@ -66,7 +66,9 @@ fun Settings(screen: SettingsScreen, model: AppViewModel, files: Files) {
                 fun shared(on: Boolean) = on && tracks.size > 1
                 installHint()?.let { InfoCard(Icons.home, tr("Usala come un’app", "Use it as an app"), it) }
                 Section(tr("Lingua", "Language"))
-                LanguageCard(screen.language, model::setLanguage)
+                ChoiceCard(LanguageChoice.entries, screen.language, { it.label }, model::setLanguage)
+                Section(tr("Aspetto", "Appearance"))
+                ChoiceCard(Appearance.entries, Appearance.current, { it.label }, model::setAppearance)
                 Section(tr("Chitarra", "Guitar"))
                 SwitchCard(
                     tr("Chitarra nelle lezioni", "Guitar in lessons"),
@@ -131,22 +133,29 @@ private fun Section(name: String) =
     Text(name, style = display(20.sp), modifier = Modifier.padding(top = 8.dp).semantics { heading() })
 
 /** I nomi delle lingue restano nella loro lingua, così si ritrova sempre la propria. */
+private val LanguageChoice.label get() = when (this) {
+    LanguageChoice.PHONE -> tr("Come il telefono", "Same as phone")
+    LanguageChoice.ITALIAN -> "Italiano"
+    LanguageChoice.ENGLISH -> "English"
+}
+
+private val Appearance.label get() = when (this) {
+    Appearance.PHONE -> tr("Come il telefono", "Same as phone")
+    Appearance.LIGHT -> tr("Chiaro", "Light")
+    Appearance.DARK -> tr("Scuro", "Dark")
+}
+
 @Composable
-private fun LanguageCard(selected: LanguageChoice, onChoose: (LanguageChoice) -> Unit) {
+private fun <T> ChoiceCard(choices: List<T>, selected: T, label: (T) -> String, onChoose: (T) -> Unit) {
     val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Palette.line, shape).selectableGroup()) {
-        LanguageChoice.entries.forEach { choice ->
-            val name = when (choice) {
-                LanguageChoice.PHONE -> tr("Come il telefono", "Same as phone")
-                LanguageChoice.ITALIAN -> "Italiano"
-                LanguageChoice.ENGLISH -> "English"
-            }
+    Column(Modifier.fillMaxWidth().clip(shape).background(Palette.card).border(2.dp, Palette.line, shape).selectableGroup()) {
+        choices.forEach { choice ->
             Row(
                 Modifier.fillMaxWidth().selectable(choice == selected, role = Role.RadioButton) { onChoose(choice) }.padding(16.dp, 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(name, style = body(17.sp, weight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                RadioButton(choice == selected, null, colors = RadioButtonDefaults.colors(selectedColor = Palette.blue, unselectedColor = Palette.muted))
+                Text(label(choice), style = body(17.sp, weight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                RadioButton(choice == selected, null, colors = RadioButtonDefaults.colors(selectedColor = Palette.link, unselectedColor = Palette.muted))
             }
         }
     }
@@ -156,7 +165,7 @@ private fun LanguageCard(selected: LanguageChoice, onChoose: (LanguageChoice) ->
 private fun SwitchCard(title: String, text: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Palette.line, shape)
+        Modifier.fillMaxWidth().clip(shape).background(Palette.card).border(2.dp, Palette.line, shape)
             .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(16.dp, 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,

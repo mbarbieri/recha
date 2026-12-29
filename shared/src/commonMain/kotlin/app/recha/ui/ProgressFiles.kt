@@ -54,7 +54,7 @@ fun ImportDialogs(model: AppViewModel) {
                 "Nel file: ${describe(backup.summary)}.\n\nQui, ora: ${describe(model.summary())}. Quelli di ora vengono cancellati e non si può annullare.",
                 "In the file: ${describe(backup.summary)}.\n\nHere, now: ${describe(model.summary())}. What’s here now will be deleted, and this can’t be undone.",
             ),
-            tr("Sostituisci", "Replace"), Palette.blue, model::closeImport,
+            tr("Sostituisci", "Replace"), Palette.link, model::closeImport,
         ) { model.import(backup) }
     }
     if (model.refused) {
@@ -70,7 +70,7 @@ fun ImportDialogs(model: AppViewModel) {
                     style = body(),
                 )
             },
-            confirmButton = { TextButton(model::closeImport) { Text(tr("Chiudi", "Close"), style = display(16.sp, Palette.blue)) } },
+            confirmButton = { TextButton(model::closeImport) { Text(tr("Chiudi", "Close"), style = display(16.sp, Palette.link)) } },
         )
     }
 }
@@ -81,7 +81,7 @@ private fun ConfirmDialog(title: String, text: String, action: String, color: Co
     title = { Text(title, style = display(24.sp)) },
     text = { Text(text, style = body()) },
     confirmButton = { TextButton(onConfirm) { Text(action, style = display(16.sp, color)) } },
-    dismissButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.blue)) } },
+    dismissButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.link)) } },
 )
 
 private fun describe(summary: Summary): String {

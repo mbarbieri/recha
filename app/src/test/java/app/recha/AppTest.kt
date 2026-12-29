@@ -74,6 +74,7 @@ import app.recha.exercise.TwelveBarQuestion
 import app.recha.exercise.WriteLoopQuestion
 import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
+import app.recha.lesson.Appearance
 import app.recha.lesson.Ask
 import app.recha.lesson.Asking
 import app.recha.lesson.DayState
@@ -106,6 +107,7 @@ import app.recha.music.onsets
 import app.recha.text.LanguageChoice
 import app.recha.text.minusDays
 import app.recha.text.plusDays
+import app.recha.ui.Palette
 import app.recha.ui.RechaApp
 import app.recha.ui.RechaTheme
 import java.io.File
@@ -619,11 +621,11 @@ class AppTest {
         model.show(Tab.PROGRESS)
         compose.setContent { RechaTheme { RechaApp(model) } }
         compose.onNodeWithContentDescription("Impostazioni").performClick()
-        compose.onNodeWithText("Battere il tempo").performClick()
+        compose.onNodeWithText("Battere il tempo").performScrollTo().performClick()
         assertFalse(progress.skipsTapping)
-        compose.onNodeWithText("Battere il tempo").performClick()
+        compose.onNodeWithText("Battere il tempo").performScrollTo().performClick()
         assertTrue(progress.skipsTapping)
-        compose.onNodeWithText("Tastiera per mancini").performClick()
+        compose.onNodeWithText("Tastiera per mancini").performScrollTo().performClick()
         assertTrue(progress.leftHanded)
         assertFalse(progress.guitar)
         // Si torna alla scheda da cui si era partiti.
@@ -1652,6 +1654,27 @@ class AppTest {
         assertEquals(LanguageChoice.ENGLISH, Progress(AndroidStore(context)).languageChoice)
         model.setLanguage(LanguageChoice.PHONE)
         compose.onNodeWithText("Impostazioni").assertExists()
+    }
+
+    @Test fun temaScuro() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.openSettings()
+        compose.runOnIdle { assertFalse(Palette.dark) }
+        compose.onNodeWithText("Scuro").performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(Palette.dark) }
+        assertEquals(Appearance.DARK, Progress(AndroidStore(context)).appearance)
+        compose.onNodeWithText("Chiaro").performClick()
+        compose.runOnIdle { assertFalse(Palette.dark) }
+        model.setAppearance(Appearance.PHONE)
+        compose.runOnIdle { assertFalse(Palette.dark) }
+    }
+
+    @Config(sdk = [35], qualifiers = "+night")
+    @Test fun temaScuroDelTelefono() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        compose.runOnIdle { assertTrue(Palette.dark) }
+        model.setAppearance(Appearance.LIGHT)
+        compose.runOnIdle { assertFalse(Palette.dark) }
     }
 
     @Test fun inIngleseOgniEsercizio() {

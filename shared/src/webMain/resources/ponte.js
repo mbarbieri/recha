@@ -227,6 +227,7 @@ globalThis.ponte = (() => {
 
         languages: () => navigator.languages.join(","),
         setLanguage: (code) => { document.documentElement.lang = code; },
+        setDark: (dark) => globalThis.tema.setDark(dark),
         uptimeMillis: () => performance.now(),
         onVisible(changed) {
             document.addEventListener("visibilitychange", () => changed(!document.hidden));
