@@ -55,7 +55,7 @@ import app.recha.text.tr
 
 /** Gli accordi di un giro, ognuno con il colore del suo grado. [active] è quello che suona. */
 @Composable
-private fun ChordChips(chords: List<Harmony>, active: Int?, modifier: Modifier, height: Dp, size: TextUnit) =
+internal fun ChordChips(chords: List<Harmony>, active: Int?, modifier: Modifier, height: Dp, size: TextUnit) =
     Chips(chords.map { it.label to it.fill }, active, modifier, height, size)
 
 @Composable

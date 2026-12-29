@@ -366,20 +366,20 @@ private val Examples.explanation
             (if (items.size > 3) tr("Il ii prepara il V, il vi somiglia al I.", "The ii leads to the V, the vi resembles home.") else if (items.first().first.startsWith("ii")) tr("Il ii somiglia al IV e di solito prepara il V.", "The ii resembles the IV and usually leads to the V.") else tr("Il vi somiglia al I, ma è più scuro.", "The vi resembles the I, but it’s darker."))
         Exercise.COMPLETE -> tr("Questi giri si trovano in moltissime canzoni. Nelle domande manca un accordo: segui il basso per trovarlo.", "You’ll find these progressions in countless songs. In the questions one chord is missing: follow the bass to find it.") +
             if (items.first().first.startsWith("i–")) tr(" In minore l’accordo di casa è i, e VI e VII sono maggiori.", " In minor, home is i, and VI and VII are major.") else ""
-        Exercise.LOOP -> tr("Un giro è una fila di accordi che si ripete, spesso per tutta la canzone. Questi li hai già sentiti molte volte.", "A loop is a series of chords that repeats, often for a whole song. You’ve heard these many times.")
+        Exercise.LOOP -> tr("Tre giri che hai già sentito molte volte, nella stessa tonalità.", "Three loops you’ve heard many times, in the same key.")
         Exercise.LOOP_START -> tr("Lo stesso giro può partire da accordi diversi: l’ordine resta uguale, ma cambia l’effetto. Senti quando arriva il I, l’accordo di riposo.", "The same loop can start from different chords: the order stays the same, but the effect changes. Listen for when the I, the chord of rest, arrives.")
         Exercise.WRITE_LOOP -> tr("Ora scrivi tu il giro, un accordo alla volta. Il basso dice quasi sempre qual è.", "Now you write the loop, one chord at a time. The bass almost always tells you which one it is.")
         Exercise.THIRD_CHORD -> if (items.size > 3) tr("Il I può avere il 3 al basso, come il iii. Li distingue una nota sola: l’1 nel I, il 7 nel iii.", "The I can have the 3 in the bass, like the iii. Only one note sets them apart: the 1 in the I, the 7 in the iii.")
-        else tr("Il I e il iii si somigliano: hanno in comune il 3 e il 5. Il I ha anche l’1, il iii ha il 7.", "The I and the iii sound alike: they share the 3 and the 5. The I also has the 1, the iii has the 7.")
+        else tr("Dopo ogni accordo senti il suo basso, che ti aiuta a distinguerli.", "After each chord you’ll hear its bass, which helps you tell them apart.")
         Exercise.FLAT_SEVEN_CHORD -> tr("Il V e il ♭VII riportano tutti e due al I. Nel V il 7 sale all’1 di mezzo tono; nel ♭VII il ♭7 sale di un tono, più morbido.", "The V and the ♭VII both lead back to the I. In the V, the 7 rises to the 1 by a half step; in the ♭VII, the ♭7 rises by a whole step, more softly.")
         Exercise.MISSING_CHORD -> tr("Nelle domande manca un accordo del giro: segui il basso per trovarlo.", "In the questions one chord of the loop is missing: follow the bass to find it.")
-        Exercise.MINOR_OR_DOMINANT -> if (items.first().first == "ii7") tr("Ogni accordo può avere la sua dominante, che si chiama dominante secondaria. V7/V si legge «quinto del quinto». Rispetto al ii7 cambia solo la terza, mezzo tono più alta: esce dalla scala.", "Any chord can have a dominant of its own, called a secondary dominant. V7/V reads “five of five”. Compared to the ii7 only the third changes, a half step higher: it leaves the scale.")
+        Exercise.MINOR_OR_DOMINANT -> if (items.first().first == "ii7") tr("La stessa fondamentale con due terze diverse. Dopo l’accordo senti la terza da sola.", "The same root with two different thirds. After the chord you’ll hear the third on its own.")
         else tr("Le due fondamentali sono uguali. Nella dominante la terza è mezzo tono più alta, fuori dalla scala.", "The two roots are the same. In the dominant the third is a half step higher, outside the scale.")
         Exercise.DOMINANT_PULL -> tr("Una dominante tira verso l’accordo scritto dopo la barra, come il V tira verso il I. Nelle canzoni a volte va altrove: qui conta dove tira.", "A dominant pulls toward the chord written after the slash, the way the V pulls toward the I. In songs it sometimes goes elsewhere: here what counts is where it pulls.")
         Exercise.WRITE_DOMINANTS -> if (items.first().first.startsWith("V7/ii–V7/V")) tr("Una dominante può tirare verso un’altra dominante: V7/ii ha per basso il 6, V7/V il 2, poi arriva il V.", "A dominant can pull toward another dominant: V7/ii has the 6 in the bass, V7/V has the 2, then the V arrives.")
         else tr("Ora scrivi il giro, con una dominante al suo interno. Senti dove una nota esce dalla scala.", "Now write the loop, with a dominant inside it. Listen for where a note leaves the scale.")
         Exercise.GUITAR_CHORD -> guitar!!.key.let { key ->
-            if (guitar.chords.size > 3) tr("In ogni tonalità i numeri diventano accordi veri. Siamo in ${key.label()}: ecco i cinque accordi che conosci.", "In each key the numbers become real chords. We’re in ${key.label()}: here are the five chords you know.")
+            if (guitar.chords.size > 3) tr("Siamo in ${key.label()}: ecco i cinque accordi che conosci.", "We’re in ${key.label()}: here are the five chords you know.")
             else tr("Siamo in ${key.label()}. Questi tre accordi hanno una nota fuori dalla scala: il ♭VII e due dominanti.", "We’re in ${key.label()}. These three chords have a note outside the scale: the ♭VII and two dominants.")
         }
         Exercise.WRITE_GUITAR_LOOP -> when (items.first().first) {
@@ -388,7 +388,7 @@ private val Examples.explanation
             else tr("Lo stesso giro con un ritmo di pennate. L’accordo cambia sempre all’inizio della battuta.", "The same loop with a strumming pattern. The chord always changes at the start of the bar.")
         }
         Exercise.POWER_CHORDS -> when (items.size) {
-            3 -> tr("Un power chord ha solo la fondamentale e la quinta. Senza la terza non è né maggiore né minore: segui la nota più grave.", "A power chord has only the root and the fifth. Without the third it’s neither major nor minor: follow the lowest note.")
+            3 -> tr("Segui la nota più grave: ti dice dove si sposta l’accordo.", "Follow the lowest note: it tells you where the chord moves.")
             2 -> tr("Nel rock le fondamentali sono spesso anche il ♭3 e il ♭7, che sta appena sotto l’1.", "In rock the roots are often the ♭3 and the ♭7 too, which sits just below the 1.")
             else -> tr("Il ♭6 sta mezzo tono sopra il 5 e dà un colore scuro. Sulla tastiera ora resta scritto solo l’1.", "The ♭6 is a half step above the 5 and has a dark color. From now on only the 1 is written on the fretboard.")
         }
@@ -398,16 +398,16 @@ private val Examples.explanation
         Exercise.NEW_KEY -> tr("Quando cambia la tonalità, la nuova tonica era già un grado della scala. Dopo la musica sali dalla vecchia tonica fino alla nuova.", "When home moves, the new note was already a degree of the scale. After the music you’ll climb from the old home to the new one.")
         Exercise.CHANGED_BAR -> tr("Una frase è divisa in battute da quattro battiti. La seconda volta cambia una nota: conta in quale battuta.", "A phrase is divided into bars of four beats. The second time one note changes: count which bar it’s in.")
         Exercise.TRANSCRIBE -> tr("Ora scrivi melodie celebri con i numeri. Il ritmo non conta e un numero vale in ogni ottava.", "Now you’ll write famous melodies in numbers. The rhythm doesn’t matter, and a number counts in any octave.")
-        Exercise.BLUES_SEVENTH -> tr("Nel blues quasi tutti gli accordi sono di settima: a 1, 3 e 5 si aggiunge il ♭7, che li rende più ruvidi.", "In the blues almost every chord is a seventh chord: the ♭7 is added to 1, 3 and 5 and makes them rougher.")
+        Exercise.BLUES_SEVENTH -> tr("Dalla stessa nota, prima l’accordo maggiore e poi quello di settima.", "From the same note, first the major chord and then the seventh.")
         Exercise.BLUES_CHORDS -> tr("Il blues usa tre accordi, tutti di settima. Si riconoscono dal basso: dopo ogni accordo lo senti da solo.", "The blues uses three chords, all seventh chords. You can tell them by the bass: after each chord you’ll hear it on its own.")
-        Exercise.TWELVE_BARS -> tr("Il blues più comune dura 12 battute, in tre righe da quattro. Ascoltandole in fila senti il giro intero.", "The most common blues lasts 12 bars, in three rows of four. Listen to them in order and you’ll hear the whole form.")
+        Exercise.TWELVE_BARS -> tr("Ascolta le tre righe in fila e senti il giro intero.", "Listen to the three rows in order and you’ll hear the whole form.")
         // Hanno la loro tastiera da toccare.
         Exercise.FIND_NOTE, Exercise.LICK, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE -> ""
-        Exercise.BLUE_NOTE -> tr("Tra il 4 e il 5 c’è una nota in più, il ♭5: è la blue note, che graffia e vuole subito muoversi.", "Between the 4 and the 5 there’s an extra note, the ♭5: it’s the blue note, gritty and eager to move on.")
+        Exercise.BLUE_NOTE -> tr("La stessa frase, prima senza la blue note e poi con il ♭5.", "The same phrase, first without the blue note and then with the ♭5.")
         Exercise.PENTATONIC -> tr("Due scale di cinque note, sopra lo stesso accordo. La differenza più chiara è la terza: bassa nella minore, alta nella maggiore.", "Two five-note scales over the same chord. The clearest difference is the third: low in minor, high in major.")
         Exercise.BLUES_SCALES -> tr("Il ♭3 c’è in tutte e due. Nella maggiore ha accanto il 3 e il suono è più dolce, nella minore il 3 non c’è mai.", "Both have the ♭3. In major the 3 sits next to it and the sound is sweeter, in minor the 3 is never there.")
         Exercise.BENDING -> tr("Tirando la corda la nota sale. Dal 4, mezzo tono arriva al ♭5 e un tono al 5.", "Bending the string raises the note. From the 4, a half step reaches the ♭5 and a whole step the 5.")
-        Exercise.MODE_COLOR -> tr("Sotto suona sempre la stessa nota di fondo, che è l’1. Cambia una nota sola, e con lei il colore di tutta la scala.", "The same drone always plays underneath, and it’s home. Just one note changes, and with it the color of the whole scale.")
+        Exercise.MODE_COLOR -> tr("Sopra la stessa nota di fondo cambia una nota sola.", "Over the same drone, just one note changes.")
         Exercise.MODES -> tr("Un modo è una scala con un colore suo, sopra la nota di fondo. ", "A mode is a scale with its own color, over the drone. ") +
             if (items.size > 2) tr("Maggiore e misolidio hanno la terza alta, dorico e minore bassa.", "Major and Mixolydian have a high third, Dorian and minor a low one.") else tr("Dorico e misolidio differiscono solo per la terza: bassa nel dorico, alta nel misolidio.", "Dorian and Mixolydian differ only in the third: low in Dorian, high in Mixolydian.")
         Exercise.MORE_COLORS -> tr("Altre note che cambiano il colore di una scala. Senti quanto sono vicine all’1 o al 5.", "More notes that change the color of a scale. Listen to how close they are to home or to the 5.")
@@ -417,27 +417,27 @@ private val Examples.explanation
         Exercise.STEP -> tr("Un passo porta al grado accanto della scala. Un salto ne scavalca almeno uno.", "A step goes to the next degree of the scale. A leap skips over at least one.")
         Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM ->
             tr("Quattro clic danno il tempo, poi arrivano le note.", "Four clicks set the tempo, then the notes come.")
-        Exercise.METER -> tr("I battiti si raggruppano in battute, e il primo di ogni battuta pesa di più: è l’1. Conta quanti battiti passano prima che torni.", "Beats come in groups called bars, and the first of each bar is the heaviest: it’s the 1. Count how many beats go by before it comes back.")
-        Exercise.LENGTH -> tr("Ogni figura dice quanto dura una nota. La nota comincia su un clic: conta i clic finché smette.", "Each kind of note tells you how long it lasts. The note starts on a click: count the clicks until it stops.")
+        Exercise.METER -> tr("Il clic più forte segna l’1. Conta quanti battiti passano prima che torni.", "The louder click marks the 1. Count how many beats go by before it comes back.")
+        Exercise.LENGTH -> tr("La nota comincia su un clic: conta i clic finché smette.", "The note starts on a click: count the clicks until it stops.")
         Exercise.RESTS -> when (cells.last()) {
             Cell.REST -> tr("Anche il silenzio si conta e si scrive.", "Silence is counted and written too.")
             Cell.DOTTED -> tr("Una nota può finire anche a metà di un battito.", "A note can also end halfway through a beat.")
             else -> tr("Una tessera è larga quanto dura: la minima occupa due caselle.", "A tile is as wide as it lasts: a half note takes up two boxes.")
         }
-        Exercise.SPLIT -> tr("Un battito si può dividere in due, tre o quattro parti uguali. Senti quante note passano tra un clic e l’altro.", "A beat can be split into two, three or four equal parts. Listen for how many notes go by between one click and the next.")
+        Exercise.SPLIT -> tr("Senti quante note passano tra un clic e l’altro.", "Listen for how many notes go by between one click and the next.")
         Exercise.GROUPS -> when (cells.last()) {
             Cell.DOTTED_EIGHTH -> tr("Una nota lunga e una brevissima: il ritmo saltella.", "One long note and one very short: the rhythm skips along.")
             Cell.SIXTEENTHS_EIGHTH -> tr("Le stesse note possono stare in un altro ordine: qui le più veloci vengono prima.", "The same notes can come in another order: here the fastest ones come first.")
             else -> tr("Un battito può mescolare note lunghe e corte. Senti dove stanno le più veloci.", "A beat can mix longer and shorter notes. Listen for where the fastest ones are.")
         }
-        Exercise.COMPOUND -> tr("Una battuta ha sei crome in tutti e due i tempi. In 3/4 vanno a due a due, in 6/8 a tre a tre: conta i colpi del basso.", "A bar has six eighth notes in both. In 3/4 they go two by two, in 6/8 three by three: count the bass strokes.")
+        Exercise.COMPOUND -> tr("Conta i colpi del basso: tre per battuta in 3/4, due in 6/8.", "Count the bass strokes: three per bar in 3/4, two in 6/8.")
         Exercise.BUILD_METERS -> when {
             cells.isNotEmpty() -> tr("In 6/8 ogni battuta ha due battiti, e ogni battito tre crome.", "In 6/8 each bar has two beats, and each beat three eighth notes.")
             items.first().first == "In 3/4" -> tr("Ora il ritmo sta dentro una melodia, in un tempo o nell’altro.", "Now the rhythm sits inside a melody, in one meter or the other.")
             else -> tr("In 3/4 la battuta ha tre battiti, e il primo clic è più forte.", "In 3/4 the bar has three beats, and the first click is louder.")
         }
         Exercise.TAP_METERS -> tr("Una battuta di clic, poi il ritmo da ripetere. In 6/8 senti anche le crome, più piano.", "One bar of clicks, then the rhythm to repeat. In 6/8 you’ll hear the eighth notes too, more softly.")
-        Exercise.OFFBEAT -> tr("Una nota sul battito cade insieme al clic. Una nota in levare arriva a metà strada, tra un clic e l’altro.", "A note on the beat comes together with the click. A note off the beat comes halfway, between one click and the next.")
+        Exercise.OFFBEAT -> tr("Ascolta se le note cadono insieme al clic o a metà strada.", "Listen for whether the notes land on the click or halfway between clicks.")
         Exercise.SYNCOPATIONS -> when (cells.lastOrNull()) {
             Cell.SYNCOPATION -> tr("Quando una nota parte in levare e continua sul battito, il ritmo sembra spostarsi in avanti.", "When a note starts off the beat and carries over the next one, the rhythm seems to shift forward.")
             Cell.TIED -> tr("La sincope può stare anche a metà della battuta. Lì si scrive con un arco.", "Syncopation can also sit in the middle of the bar. There it’s written with a tie.")
@@ -1016,7 +1016,7 @@ private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playi
 
 /** Una battuta, con le figure larghe quanto durano e accesa quella che suona nel battito [active]. Dopo [bar] battiti comincia un’altra battuta. */
 @Composable
-private fun CellRow(cells: List<Cell>, active: Int?, modifier: Modifier = Modifier, bar: Int = cells.beats) {
+internal fun CellRow(cells: List<Cell>, active: Int?, modifier: Modifier = Modifier, bar: Int = cells.beats) {
     Row(modifier.semantics { contentDescription = cells.joinToString(", ") { it.inSentence } }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         var start = 0
         cells.forEach { cell ->

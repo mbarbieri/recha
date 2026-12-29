@@ -188,15 +188,13 @@ fun PathTab(screen: HomeScreen, model: AppViewModel, scroll: ScrollState) {
             if (screen.testStage == i + 1) {
                 InfoCard(Icons.target, tr("Sai già queste cose?", "Know this already?"), tr("Fai il test: 12 domande per saltare il livello ${i + 1}.", "Take the test: 12 questions to skip level ${i + 1}."), model::startTest)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Topic.entries.filter { it.stage == i + 1 }.forEach { TheoryCard(it, model) }
-            }
+            TheoryCards(i + 1, model)
             StagePath(screen.skills.filter { it.exercise.stage == i + 1 }, screen) { chosen = it }
         }
     }
-    RhythmSection(screen, scroll) { chosen = it }
-    GuitarSection(screen, scroll) { chosen = it }
-    LoopsSection(screen, scroll) { chosen = it }
+    RhythmSection(screen, model, scroll) { chosen = it }
+    GuitarSection(screen, model, scroll) { chosen = it }
+    LoopsSection(screen, model, scroll) { chosen = it }
     if (screen.daily == null) TrialSection(model, scroll)
     Text(
         tr("La ${if (screen.daily == null) "lezione" else "sessione"} di oggi sceglie da sola che cosa fare. Se vuoi, tocca un esercizio per provarlo da solo.", "Today’s ${if (screen.daily == null) "lesson" else "session"} picks what to do for you. If you like, tap an exercise to try it on its own."),
@@ -305,9 +303,9 @@ private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long n
 
 /** Il percorso facoltativo di ritmo, con le stesse regole di quello per chitarra. */
 @Composable
-private fun RhythmSection(screen: HomeScreen, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
+private fun RhythmSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
     Section(scroll, tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate, gruppi e sincopi", "Lengths, groups, syncopation"), Icons.eighths, null) {
-        ExtraPath(screen, screen.rhythm.on, screen.rhythm.available, 3, RHYTHM_STAGES, onChoose)
+        ExtraPath(screen, model, screen.rhythm.on, screen.rhythm.available, 3, RHYTHM_STAGES, onChoose)
     }
 }
 
@@ -315,10 +313,10 @@ private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 1
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
 @Composable
-private fun GuitarSection(screen: HomeScreen, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
+private fun GuitarSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
     val guitar = screen.guitar
     Section(scroll, tr("Percorso chitarra, facoltativo", "Guitar path, optional"), tr("Blues e modi", "Blues and modes"), Icons.guitar, null) {
-        ExtraPath(screen, guitar.on, guitar.available, 6, GUITAR_STAGES, onChoose)
+        ExtraPath(screen, model, guitar.on, guitar.available, 6, GUITAR_STAGES, onChoose)
     }
 }
 
@@ -326,15 +324,15 @@ private val LOOP_STAGES get() = listOf(18 to tr("I giri più comuni", "The most 
 
 /** Il percorso facoltativo dei giri di accordi delle canzoni, con le stesse regole. */
 @Composable
-private fun LoopsSection(screen: HomeScreen, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
+private fun LoopsSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
     Section(scroll, tr("Giri di accordi, facoltativo", "Chord loops, optional"), tr("I giri delle canzoni", "The loops behind songs"), Icons.loop, null) {
-        ExtraPath(screen, screen.loops.on, screen.loops.available, 7, LOOP_STAGES, onChoose)
+        ExtraPath(screen, model, screen.loops.on, screen.loops.available, 7, LOOP_STAGES, onChoose)
     }
 }
 
 /** Le tappe di un percorso facoltativo, che si può accendere quando il livello [after] è completo. */
 @Composable
-private fun ExtraPath(screen: HomeScreen, on: Boolean, available: Boolean, after: Int, stages: List<Pair<Int, String>>, onChoose: (Exercise) -> Unit) {
+private fun ExtraPath(screen: HomeScreen, model: AppViewModel, on: Boolean, available: Boolean, after: Int, stages: List<Pair<Int, String>>, onChoose: (Exercise) -> Unit) {
     if (!on) {
         Text(
             if (available) tr("Per averlo anche nelle lezioni, accendilo nelle Impostazioni.", "To have it in your lessons too, turn it on in Settings.")
@@ -347,8 +345,16 @@ private fun ExtraPath(screen: HomeScreen, on: Boolean, available: Boolean, after
         if (on && stage == 21 && !screen.guitar.on) {
             Text(tr("Entra nelle lezioni se accendi anche il percorso chitarra.", "It joins your lessons if you turn on the guitar path too."), style = body(15.sp, Palette.muted))
         }
+        TheoryCards(stage, model)
         StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
     }
+}
+
+/** Le lezioni di teoria di un livello o di una tappa. */
+@Composable
+private fun TheoryCards(stage: Int, model: AppViewModel) {
+    val topics = Topic.entries.filter { it.stage == stage }
+    if (topics.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { topics.forEach { TheoryCard(it, model) } }
 }
 
 /** In fondo al Percorso, finché non è finito: la sessione si può provare senza conseguenze. */

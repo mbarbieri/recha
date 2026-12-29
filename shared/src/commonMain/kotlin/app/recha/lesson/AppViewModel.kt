@@ -634,6 +634,12 @@ class AppViewModel(
     /** Un gradino o un tasto toccato in una pagina di teoria, a [semitones] dal do. */
     fun playTheoryNote(semitones: Int, cue: Int) = play(Clip.SINGLE to melody(listOf(THEORY_TONIC + semitones), cues = listOf(cue)))
 
+    /** Un punto toccato sulla tastiera di una pagina di teoria. */
+    fun playTheoryString(position: Position) = play(Clip.SINGLE to picked(listOf(position.midi), cues = listOf(position.cue)))
+
+    /** La tastiera è disegnata per chi suona con la sinistra. */
+    val leftHanded get() = progress.leftHanded
+
     /** La pagina dopo; finita la teoria la lezione continua, oppure si torna al Percorso. */
     fun turnPage() {
         reading?.next?.let { return read(it) }
