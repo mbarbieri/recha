@@ -178,6 +178,9 @@ data class SettingsScreen(
     val statistics: Boolean?,
 ) : Screen
 
+/** Una lezione di teoria riletta dal Percorso. */
+data class TheoryScreen(val reading: Reading) : Screen
+
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
 
@@ -199,6 +202,15 @@ sealed interface Content
 
 /** Ascolto dei gradi della scala, che si possono toccare. */
 data class Guided(val tonic: Int, val degrees: List<Degree>, val mode: Mode = Mode.MAJOR) : Content
+
+/** Una pagina di teoria, con l'esempio scelto. */
+data class Reading(val topic: Topic, val number: Int = 0, val chosen: Int = topic.pages[number].start) : Content {
+    val page get() = topic.pages[number]
+    val example get() = page.examples[chosen]
+
+    /** La pagina dopo, null se è l'ultima. */
+    val next get() = if (number < topic.pages.lastIndex) Reading(topic, number + 1) else null
+}
 
 /** La tastiera da ascoltare e toccare, con le note che servono all'esercizio. */
 data class GuidedBoard(val exercise: Exercise, val board: Fretboard, val notes: List<BluesNote>, val strings: Int, val leftHanded: Boolean) : Content
@@ -587,6 +599,35 @@ class AppViewModel(
         screen = home()
     }
 
+    /** Rilegge una lezione dal Percorso. */
+    fun openTheory(topic: Topic) = read(Reading(topic))
+
+    private val reading get() = (screen as? TheoryScreen)?.reading ?: lesson?.content as? Reading
+
+    private fun read(reading: Reading) {
+        player.stop()
+        screen = lesson?.copy(content = reading) ?: TheoryScreen(reading)
+        listen(delayMillis = 300)
+    }
+
+    /** Un esempio scelto si sente subito. */
+    fun chooseExample(i: Int) {
+        val reading = reading ?: return
+        screen = reading.copy(chosen = i).let { lesson?.copy(content = it) ?: TheoryScreen(it) }
+        listen()
+    }
+
+    /** Un gradino o un tasto toccato in una pagina di teoria, a [semitones] dal do. */
+    fun playTheoryNote(semitones: Int, cue: Int) = play(Clip.SINGLE to melody(listOf(THEORY_TONIC + semitones), cues = listOf(cue)))
+
+    /** La pagina dopo; finita la teoria la lezione continua, oppure si torna al Percorso. */
+    fun turnPage() {
+        reading?.next?.let { return read(it) }
+        skipTheory()
+    }
+
+    fun skipTheory() = if (screen is TheoryScreen) goHome() else next()
+
     fun next() {
         pending?.cancel()
         stopSinging()
@@ -600,6 +641,7 @@ class AppViewModel(
     private fun show() {
         val step = steps[index]
         val content = when (step) {
+            is Study -> Reading(step.topic)
             is GuidedListening -> guided(step.exercise)
             is Ask -> variation(step.exercise).let { variation ->
                 val question = factory.question(step.exercise, level(step.exercise), step.forced, knownDegrees(), variation?.beyond == true)
@@ -1105,7 +1147,8 @@ class AppViewModel(
     fun listen(delayMillis: Long = 0) {
         if (!visible) return
         stopSinging()
-        val score = when (val content = lesson?.content) {
+        val score = when (val content = reading ?: lesson?.content) {
+            is Reading -> content.example.sound
             is Guided -> guidedScore(content)
             is GuidedBoard -> {
                 val board = content.board

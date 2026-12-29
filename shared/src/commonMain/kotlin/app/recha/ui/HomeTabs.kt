@@ -74,6 +74,7 @@ import app.recha.lesson.Ladder
 import app.recha.lesson.Skill
 import app.recha.lesson.Theme
 import app.recha.lesson.ThemeProgress
+import app.recha.lesson.Topic
 import app.recha.resources.Res
 import app.recha.resources.fennec
 import app.recha.text.label
@@ -186,6 +187,9 @@ fun PathTab(screen: HomeScreen, model: AppViewModel, scroll: ScrollState) {
         Section(scroll, tr("Livello ${i + 1} di 8", "Level ${i + 1} of 8"), name, STAGE_ICONS[i], streak.takeIf { i == 0 && screen.daily == null }) {
             if (screen.testStage == i + 1) {
                 InfoCard(Icons.target, tr("Sai già queste cose?", "Know this already?"), tr("Fai il test: 12 domande per saltare il livello ${i + 1}.", "Take the test: 12 questions to skip level ${i + 1}."), model::startTest)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Topic.entries.filter { it.stage == i + 1 }.forEach { TheoryCard(it, model) }
             }
             StagePath(screen.skills.filter { it.exercise.stage == i + 1 }, screen) { chosen = it }
         }
