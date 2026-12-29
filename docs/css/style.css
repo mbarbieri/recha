@@ -29,7 +29,7 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--ink); color: var(--ink); font: 400 18px/1.55 Figtree, system-ui, sans-serif; }
-h1, h2, h3, p, ol { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, ol, ul { margin: 0; padding: 0; }
 h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.08; text-wrap: balance; }
 p { text-wrap: pretty; }
 button { border: 0; color: var(--ink); font-family: var(--display); font-weight: 600; cursor: pointer; touch-action: manipulation; }
@@ -112,16 +112,19 @@ button { border: 0; color: var(--ink); font-family: var(--display); font-weight:
 .levels li { display: flex; align-items: flex-start; gap: 18px; padding: 18px 0; border-top: 2px solid var(--line); }
 .levels .number { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 15px;
   background: var(--one); font: 600 23px/1 var(--display); }
-.levels li:nth-child(2) .number { background: var(--two); }
-.levels li:nth-child(3) .number { background: var(--three); }
-.levels li:nth-child(4) .number { background: var(--four); }
-.levels li:nth-child(5) .number { background: var(--five); }
-.levels li:nth-child(6) .number { background: var(--six); }
-.levels li:nth-child(7) .number { background: var(--seven); }
+.levels ol li:nth-child(2) .number { background: var(--two); }
+.levels ol li:nth-child(3) .number { background: var(--three); }
+.levels ol li:nth-child(4) .number { background: var(--four); }
+.levels ol li:nth-child(5) .number { background: var(--five); }
+.levels ol li:nth-child(6) .number { background: var(--six); }
+.levels ol li:nth-child(7) .number { background: var(--seven); }
 .levels h3 { font-size: 22px; line-height: 1.2; }
 .levels p { font-size: 17px; line-height: 1.45; color: var(--muted); }
 .levels li p { margin-top: 4px; }
-.levels .guitar { max-width: 640px; font-size: 18px; }
+.levels .more { font-size: clamp(26px, 3vw, 32px); }
+.levels .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; margin-top: 20px; list-style: none; }
+.levels .paths li { display: block; padding: 20px 22px; border: 0; border-radius: 22px; background: var(--background); }
+.levels h4 { font: 600 20px/1.2 var(--display); }
 
 /* Apri la versione web */
 .download { padding: clamp(48px, 6vw, 80px) 0; background: var(--one); }
