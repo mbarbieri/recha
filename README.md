@@ -124,4 +124,4 @@ The code is under the [MIT license](LICENSE). Sounds and fonts are not: each kee
   Files in `app/src/main/assets/piano`. Samples shortened, tuned and brought to the same volume.
 - Electric guitar: [Electric Guitar FSBS (clean)](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) by FreePats, recordings of a real guitar, public domain (CC0, text in `licenze/`).
 - Classical guitar, vibraphone and clarinet: FluidR3 by Frank Wen, MIT license (text in `licenze/`), played with fluidsynth and prepared the same way.
-- Fonts: Fredoka and Figtree, and Noto Music for ♭ and ♯ on the web, SIL Open Font License 1.1 (texts in `licenze/`). The app's copy of Fredoka has its kerning removed, so that IV does not look like an N.
+- Fonts: Fredoka and Figtree, and Noto Music for ♭ and ♯ on the web, SIL Open Font License 1.1 (texts in `licenze/`). The app's copy of Fredoka has its kerning removed, so that IV does not look like an N, and in its copy of Noto Music the two signs are larger and higher, to match the digits.

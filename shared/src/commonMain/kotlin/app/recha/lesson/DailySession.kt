@@ -123,7 +123,7 @@ class SessionPlan(
         val mixed = (rest.filter { Theme.of(it) != theme }.distinctBy(Theme::of) + rest).distinct()
             .take(QUESTIONS - reviews.size - themed.size - real.size - extra.count { it is Ask })
         return reviews.map { Ask(LessonPlan.REVIEW, it) } +
-            spread(themed, random).map { Ask("Tema: ${theme.words.it.midSentence()}" en "Theme: ${theme.words.en.midSentence()}", it) } +
+            spread(themed, random).map { Ask(phase(theme), it) } +
             extra +
             mixed.map { Ask(LessonPlan.MIXED, it) } +
             real.map { Ask(REAL, it) }
@@ -141,6 +141,10 @@ class SessionPlan(
         const val QUESTIONS = 12
         private const val REVIEWS = 4
         private const val THEMED = 4
+
+        /** L'etichetta delle domande su un tema. */
+        fun phase(theme: Theme) = "Tema: ${theme.words.it.midSentence()}" en "Theme: ${theme.words.en.midSentence()}"
+
         val REAL = "Musica vera" en "Real music"
 
         /** Un frammento da trascrivere e un giro di accordi, ogni giorno. */

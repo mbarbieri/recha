@@ -423,7 +423,8 @@ private fun StepQuestion.checkStep(given: Any): Feedback {
     )
 }
 
-private val BEATS get() = listOf(tr("primo", "first"), tr("secondo", "second"), tr("terzo", "third"), tr("quarto", "fourth"))
+/** Per i battiti e per gli accordi di un giro, che nella sessione arrivano a cinque. */
+private val BEATS get() = listOf(tr("primo", "first"), tr("secondo", "second"), tr("terzo", "third"), tr("quarto", "fourth"), tr("quinto", "fifth"))
 
 /** Il primo battito in cui i due ritmi differiscono. */
 private fun rhythmDifference(given: Rhythm, answer: Rhythm): String {
@@ -637,7 +638,7 @@ private fun MissingQuestion.checkMissing(given: Degree): Feedback {
     if (given == answer) return Feedback(true, tr("Giusto, mancava ${names.withArticle(answer)}!", "Correct, ${names.withArticle(answer)} was missing!"), text)
     return Feedback(
         false, tr("Mancava ${names.withArticle(answer)}", "${names.withArticle(answer).cap()} was missing"), tr("$text Senti dove la scala salta un grado.", "$text Listen for where the scale skips a degree."),
-        without(given), without(answer), tr("Senza ${names.withArticle(given)}", "Without ${names.withArticle(given)}"), tr("Senza ${names.withArticle(answer)}", "Without ${names.withArticle(answer)}"),
+        reaching(given).without(given), without(answer), tr("Senza ${names.withArticle(given)}", "Without ${names.withArticle(given)}"), tr("Senza ${names.withArticle(answer)}", "Without ${names.withArticle(answer)}"),
     )
 }
 

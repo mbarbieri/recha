@@ -131,6 +131,14 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
                 Text("Recha", style = display(20.sp, Palette.muted), modifier = Modifier.weight(1f))
                 IconButton(model::openSettings) { Icon(Icons.gear, tr("Impostazioni", "Settings"), tint = Palette.ink) }
             }
+            if (cannotSave()) {
+                Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
+                    InfoCard(
+                        Icons.gear, tr("I progressi non si salvano", "Your progress isn’t being saved"),
+                        tr("Lo spazio del browser è pieno o bloccato. Libera spazio o esci dalla navigazione privata: se chiudi l’app perdi ciò che hai fatto adesso.", "The browser’s storage is full or blocked. Free up space or leave private browsing: if you close the app you’ll lose what you just did."),
+                    )
+                }
+            }
             key(screen.tab) {
                 val scroll = rememberScrollState()
                 Column(

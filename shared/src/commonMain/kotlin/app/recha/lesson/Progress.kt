@@ -50,6 +50,18 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         remove("lezioni_${exercise.name}")
     }
 
+    /**
+     * Chi usa l'app sceglie da che gradino partire. Salire senza aver risposto non deve dare punti:
+     * delle risposte giuste restano solo quelle che valgono altrettanto al gradino nuovo.
+     */
+    fun chooseLevel(exercise: Exercise, level: Int) {
+        val before = minOf(level(exercise), exercise.required)
+        val after = minOf(level, exercise.required)
+        val answers = answers(exercise).let { if (after > before) "1".repeat(it.count { right -> right == '1' } * before / after) else it }
+        store.edit { putString("ultime_${exercise.name}", answers) }
+        setLevel(exercise, level)
+    }
+
     fun skill(exercise: Exercise): Skill {
         val name = exercise.name
         val due = store.getString("ripasso_$name", null)?.let(LocalDate::parse)
@@ -208,12 +220,15 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
      */
     fun acquireFromTest(exercises: List<Exercise>) {
         exercises.filter { !skill(it).acquired }.forEachIndexed { i, exercise ->
+            // Chi era già andato meglio del minimo non perde punti.
+            val answers = answers(exercise)
+            val better = Rating.share(exercise, level(exercise), answers) > Rating.share(exercise, exercise.required, Rating.PASSED)
             setLevel(exercise, maxOf(level(exercise), exercise.required))
             schedule(exercise, 0)
             store.edit {
                 putString("ripasso_${exercise.name}", today().plusDays(1 + i / 2).toString())
                 putBoolean("dal_test_${exercise.name}", true)
-                putString("ultime_${exercise.name}", Rating.PASSED)
+                putString("ultime_${exercise.name}", if (better) answers else Rating.PASSED)
             }
         }
     }

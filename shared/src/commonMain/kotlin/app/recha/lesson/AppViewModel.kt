@@ -324,6 +324,9 @@ class AppViewModel(
     /** Gradino scelto per esercitarsi su un'abilità già acquisita, senza toccare i progressi. */
     private var fixedLevel: Int? = null
 
+    /** Un suono non è partito perché l'app era in secondo piano. */
+    private var missed = false
+
     /** Livello su cui si sta facendo il test, e livelli già saltati in questo test. */
     private var testing: Int? = null
     private var skipped = listOf<Int>()
@@ -547,9 +550,7 @@ class AppViewModel(
 
     fun startPractice(exercise: Exercise, level: Int) {
         val skill = progress.skill(exercise)
-        fixedLevel = level.takeIf { skill.acquired && level != skill.level }
-        if (fixedLevel == null && level != skill.level) progress.setLevel(exercise, level)
-        if (exercise.tapping) progress.skipsTapping = false
+        fixedLevel = level.takeIf { it != skill.level }
         focus = null
         start("${exercise.name}_$level", LessonPlan.practice(exercise, level, skill.introduced))
     }
@@ -594,6 +595,8 @@ class AppViewModel(
         } else if (screen is HomeScreen) {
             // Può essere passata la mezzanotte.
             screen = home()
+        } else if (missed) {
+            listen(delayMillis = 300)
         }
     }
 
@@ -607,6 +610,7 @@ class AppViewModel(
 
     fun goHome() {
         exported = null
+        missed = false
         pending?.cancel()
         stopSinging()
         player.stop()
@@ -1165,7 +1169,8 @@ class AppViewModel(
     }
 
     fun listen(delayMillis: Long = 0) {
-        if (!visible) return
+        missed = !visible
+        if (missed) return
         stopSinging()
         val score = when (val content = reading ?: lesson?.content) {
             is Reading -> content.example.sound
@@ -1375,7 +1380,14 @@ class AppViewModel(
         val feedback = question.check(asking.selection!!)
         singing?.cancel()
         player.stop()
-        if (saving) progress.markIntroduced(question.exercise)
+        if (saving) {
+            // La difficoltà scelta vale dalla prima risposta: aprire un esercizio e uscire non cambia niente.
+            fixedLevel?.takeIf { !progress.skill(question.exercise).acquired }?.let {
+                progress.chooseLevel(question.exercise, it)
+                fixedLevel = null
+            }
+            progress.markIntroduced(question.exercise)
+        }
         if (feedback.correct) {
             right++
             if (question is NumberQuestion) {

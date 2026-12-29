@@ -153,7 +153,7 @@ private fun WeekCard(first: FirstToday) = EndCard {
 @Composable
 private fun Results(screen: EndScreen, withTitle: Boolean) = EndCard {
     if (withTitle) ResultRow(Icons.target, screen.title, null)
-    ResultRow(Icons.check, tr("${screen.right} risposte giuste su ${screen.total}", "${screen.right} of ${screen.total} answers correct"), screen.comparison)
+    ResultRow(Icons.check, tr("${screen.right} ${if (screen.right == 1) "risposta giusta" else "risposte giuste"} su ${screen.total}", "${screen.right} of ${screen.total} answers correct"), screen.comparison)
     if (screen.milestone == null) screen.rating?.let { ResultRow(Icons.ear, points(it), sinceLastTime(it)) }
     screen.extra?.let { ResultRow(Icons.path, points(it), sinceStart(it)) }
     screen.notes.forEach { ResultRow(Icons.target, it, null) }

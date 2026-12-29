@@ -28,6 +28,8 @@ actual fun uptimeMillis() = SystemClock.uptimeMillis()
 
 actual fun installHint(): String? = null
 
+actual fun cannotSave() = false
+
 @Composable
 actual fun ModalDialog(
     onDismiss: () -> Unit,

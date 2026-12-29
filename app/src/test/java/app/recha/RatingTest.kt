@@ -71,6 +71,24 @@ class RatingTest {
         }
     }
 
+    @Test fun `scegliere una difficoltà più alta non dà punti`() {
+        progress.chooseLevel(Exercise.TRANSCRIBE, Exercise.TRANSCRIBE.required)
+        assertEquals(0, points)
+        answer(listOf(Exercise.SAME), 8)
+        assertEquals(2, progress.level(Exercise.SAME))
+        val before = points
+        assertTrue(before > 0)
+        progress.chooseLevel(Exercise.SAME, 4)
+        assertTrue(points in 1..before)
+    }
+
+    @Test fun `saltare un livello con il test non toglie punti`() {
+        answer(listOf(Exercise.SAME), 60)
+        val before = points
+        progress.acquireFromTest(listOf(Exercise.SAME))
+        assertEquals(before, points)
+    }
+
     @Test fun `nella sessione sbagliare una domanda più difficile del percorso non toglie punti`() {
         // Il tema diventa più difficile solo con le abilità imparate, che richiedono due giorni.
         repeat(2) { answer(Exercise.path, 50); day = day.plusDays(1) }

@@ -17,6 +17,9 @@ expect fun uptimeMillis(): Long
 /** Come aggiungere Recha alla schermata Home, se è aperta in un browser che lo richiede. */
 expect fun installHint(): String?
 
+/** Vero se lo spazio del dispositivo non accetta i progressi: si perdono chiudendo l'app. */
+expect fun cannotSave(): Boolean
+
 /** Una finestra di dialogo sopra la schermata. */
 @Composable
 expect fun ModalDialog(

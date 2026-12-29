@@ -36,6 +36,9 @@ external object Bridge : JsAny {
     fun write(key: String, value: String)
     fun remove(key: String)
 
+    /** Vero se qualche valore non si è potuto salvare e resta solo in memoria. */
+    fun cannotSave(): Boolean
+
     /** Accende o spegne le statistiche di Umami, qui e nelle pagine del sito. */
     fun setStatistics(on: Boolean)
 
@@ -54,6 +57,9 @@ external object Bridge : JsAny {
 
     /** Prepara il browser a segnalare il prossimo «indietro» invece di uscire. */
     fun holdBack()
+
+    /** Non c'è più niente da chiudere: il prossimo «indietro» esce dall'app. */
+    fun releaseBack()
 
     /** Vero in Safari su iPhone e iPad, prima di aggiungere Recha alla schermata Home. */
     fun needsInstall(): Boolean
