@@ -283,7 +283,8 @@ globalThis.ponte = (() => {
         },
         bottomInset: () => parseFloat(getComputedStyle(document.documentElement).paddingBottom) || 0,
         ready() {
-            document.getElementById("attesa")?.remove();
+            // Due fotogrammi dopo: la prima schermata è disegnata e sotto non si vede più il bianco.
+            requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("attesa")?.remove()));
             // Chiede al browser di non cancellare i progressi quando lo spazio scarseggia.
             navigator.storage?.persist?.().catch(() => {});
             loadStatistics();
