@@ -89,6 +89,7 @@ import app.recha.lesson.Milestone
 import app.recha.lesson.Progress
 import app.recha.lesson.Tab
 import app.recha.lesson.Theme
+import app.recha.lesson.TrackRating
 import app.recha.music.Bar
 import app.recha.music.BluesNote
 import app.recha.music.Cell
@@ -786,21 +787,14 @@ class AppTest {
         compose.onNodeWithText("Orecchio attento").performClick()
         compose.onNodeWithText("Da dove vengono i punti").assertExists()
         shot("punteggio_livelli")
-        compose.onNodeWithText("Percorso ritmo").performScrollTo()
+        compose.onNodeWithText("Punti extra").performScrollTo()
         shot("punteggio_calcolo")
         compose.onNodeWithContentDescription("Indietro").performClick()
         assertEquals(Tab.PROGRESS, (model.screen as HomeScreen).tab)
 
         // A fine lezione c'è il confronto con l'ultima volta, anche quando il punteggio scende.
-        fun finish(correct: Boolean) {
-            while (model.screen is LessonScreen) {
-                val content = (model.screen as LessonScreen).content
-                if (content is Asking) answer(if (correct) right(content) else wrong(content))
-                model.next()
-            }
-        }
         model.startChallenge()
-        finish(correct = false)
+        finishLesson(correct = false)
         assertTrue(progress.rating().points < before)
         compose.onNodeWithText("in meno dell’ultima volta", substring = true).assertExists()
         shot("punteggio_scende")
@@ -808,12 +802,12 @@ class AppTest {
         Exercise.path.filter { it.stage in 5..6 }.forEach { exercise -> repeat(60) { progress.record(exercise, true) } }
         day = day.plusDays(1)
         model.startChallenge()
-        finish(correct = true)
+        finishLesson(correct = true)
         assertEquals(Milestone.GOOD, (model.screen as EndScreen).milestone)
         compose.onNodeWithText("Buon orecchio").assertExists()
         shot("traguardo")
         model.startLesson()
-        finish(correct = true)
+        finishLesson(correct = true)
         assertNull((model.screen as EndScreen).milestone)
         assertEquals(Milestone.GOOD, (model.screen as EndScreen).rating?.milestone)
         shot("dopo_il_traguardo")
@@ -822,6 +816,71 @@ class AppTest {
         model.show(Tab.PROGRESS)
         model.openRating()
         shot("punteggio_mille")
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun puntiFacoltativiSuSchermoPiccolo() {
+        Exercise.rhythm.forEach { exercise -> repeat(60) { progress.record(exercise, true) } }
+        Exercise.loops.forEach { exercise -> repeat(60) { progress.record(exercise, true) } }
+        firstRhythmLesson()
+        shot("piccolo_fine_ritmo")
+        model.show(Tab.PROGRESS)
+        shot("piccolo_extra_progressi")
+        model.openRating()
+        compose.onNodeWithText("Si aggiungono", substring = true).performScrollTo()
+        shot("piccolo_extra_bravura")
+    }
+
+    @Test fun puntiFacoltativi() {
+        // Una lezione sola vale meno di un punto extra: si parte con qualche esercizio già imparato.
+        Exercise.rhythm.take(6).forEach { exercise -> repeat(60) { progress.record(exercise, it != 58) } }
+        val before = progress.rating().extras.getValue(Track.RHYTHM)
+        firstRhythmLesson()
+        val extra = (model.screen as EndScreen).extra!!
+        assertEquals(TrackRating(Track.RHYTHM, progress.rating().extras.getValue(Track.RHYTHM), before), extra)
+        compose.onNodeWithText("${progress.rating().points} +${extra.points} punti di bravura").assertExists()
+        compose.onNodeWithText("Ritmo: ${extra.points} punti extra su 100").assertExists()
+        shot("fine_ritmo")
+
+        // La lezione dopo tocca al percorso normale: il ritmo non c'entra.
+        model.startLesson()
+        finishLesson()
+        assertNull((model.screen as EndScreen).extra)
+
+        // Un esercizio solo conta come il suo percorso, anche quando va male e il percorso è spento.
+        progress.rhythm = false
+        model.startPractice(Exercise.METER, progress.level(Exercise.METER))
+        finishLesson(correct = false)
+        val practice = (model.screen as EndScreen).extra!!
+        assertTrue(practice.points < practice.before)
+        compose.onNodeWithText("in meno di prima", substring = true).assertExists()
+
+        model.show(Tab.PROGRESS)
+        compose.onNodeWithText("+${practice.points}").assertExists()
+        shot("extra_progressi")
+        model.openRating()
+        compose.onNodeWithText("Si aggiungono", substring = true).performScrollTo()
+        shot("extra_bravura")
+    }
+
+    /** La prima lezione del percorso ritmo, fatta senza errori. */
+    private fun firstRhythmLesson() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 })
+        progress.rhythm = true
+        progress.saveRating()
+        progress.lastTrack = Track.GUITAR
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.startLesson()
+        finishLesson()
+    }
+
+    private fun finishLesson(correct: Boolean = true) {
+        while (model.screen is LessonScreen) {
+            val content = (model.screen as LessonScreen).content
+            if (content is Asking) answer(if (correct) right(content) else wrong(content))
+            model.next()
+        }
     }
 
     @Test
