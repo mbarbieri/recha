@@ -50,6 +50,7 @@ import app.recha.exercise.TranscribeQuestion
 import app.recha.exercise.TwelveBarQuestion
 import app.recha.exercise.WriteLoopQuestion
 import app.recha.exercise.check
+import app.recha.lesson.Curiosity
 import app.recha.lesson.Ladder
 import app.recha.lesson.Theme
 import app.recha.music.BluesNote
@@ -73,13 +74,13 @@ import org.junit.Test
 /** Parole e segni che in un testo inglese dell'app non devono comparire. */
 private val ITALIAN = Regex(
     "[àèéìòù«»]|\\b(il|lo|gli|un|una|di|del|della|che|non|con|sul|sulla|dal|dalla|nel|nella|al|da|tra|e|o|casa|nota|accordo|senti|ascolta|tocca|" +
-        "due(?! for)|tre|quattro|giusto|era|sono|ci|mezzo|tono|terza|quinta|gradino|gradini|battuta|battito|lezione|oggi)\\b|(l|un|c|all|dell|dall|sull|nell)’[a-zè1]",
+        "due(?! for)|tre|quattro|giusto|era|sono|ci|mezzo|tono|terza|quinta|gradino|gradini|battuta|battito|lezione|oggi)\\b|\\b(l|un|c|all|dell|dall|sull|nell)’[a-zè1]",
     RegexOption.IGNORE_CASE,
 )
 
 /** «E» maiuscola è l'accordo o la corda. */
 fun assertEnglish(text: String) {
-    val found = ITALIAN.find(text.replace("Frère", "").replace(Regex("\\bE\\b"), ""))
+    val found = ITALIAN.find(text.replace("Frère", "").replace("Boléro", "").replace("Sweet Child o’ Mine", "").replace(Regex("\\bE\\b"), ""))
     assertTrue("«${found?.value}» in: $text", found == null)
 }
 
@@ -160,6 +161,16 @@ class LanguageTest {
             Interval.entries.flatMap { listOf(it.label, it.definite, it.indefinite, it.hint(true), it.hint(false)) }
         // Il titolo francese resta francese.
         (names - "Au clair de la lune").forEach(::assertEnglish)
+    }
+
+    @Test fun `le curiosita sono nelle due lingue`() {
+        val italian = Curiosity.entries.map { it.text }
+        Language.current = Language.ENGLISH
+        val english = Curiosity.entries.map { it.text }
+        assertEquals(italian.size, (italian + english).toSet().size / 2)
+        english.forEach(::assertEnglish)
+        // Devono stare in poche righe.
+        (italian + english).forEach { assertTrue(it, it.length <= 175 && it.last() == '.' && "  " !in it) }
     }
 
     @Test fun `la lingua del telefono sceglie quella dell'app`() {
