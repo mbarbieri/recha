@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.recha.exercise.Exercise
 import app.recha.exercise.Track
 import app.recha.lesson.AndroidStore
+import app.recha.lesson.Appearance
 import app.recha.lesson.Backup
 import app.recha.lesson.Progress
 import app.recha.lesson.Summary
@@ -62,6 +63,7 @@ class BackupTest {
         lastTrack = Track.RHYTHM
         languageChoice = LanguageChoice.ENGLISH
         statistics = false
+        appearance = Appearance.DARK
     }
 
     private fun Progress.all() = listOf(
@@ -79,6 +81,7 @@ class BackupTest {
         other.restore(Backup.parse(text)!!)
         assertEquals(progress.all(), other.all())
         assertEquals(LanguageChoice.PHONE, other.languageChoice)
+        assertEquals(Appearance.PHONE, other.appearance)
         assertEquals(text, other.backup().text)
 
         val before = progress.all()
@@ -92,7 +95,7 @@ class BackupTest {
         progress.markToday()
     }
 
-    @Test fun `importare sostituisce e azzerare cancella tutto tranne la lingua`() {
+    @Test fun `importare sostituisce e azzerare cancella tutto tranne le scelte del dispositivo`() {
         practise()
         assertEquals(9, progress.summary().days)
         progress.restore(Backup.parse("Recha 1\ngiorni=2027-01-01\nincontrato_SAME=true\nfine")!!)
@@ -103,6 +106,7 @@ class BackupTest {
         assertEquals(Progress.DEVICE, android.keys())
         assertFalse(progress.statistics)
         assertEquals(LanguageChoice.ENGLISH, progress.languageChoice)
+        assertEquals(Appearance.DARK, progress.appearance)
     }
 
     @Test fun `un file sbagliato non si importa`() {

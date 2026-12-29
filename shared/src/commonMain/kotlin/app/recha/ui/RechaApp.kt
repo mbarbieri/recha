@@ -82,7 +82,7 @@ private fun Welcome(model: AppViewModel, files: Files) {
                     style = body(14.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(files::import, Modifier.fillMaxWidth()) {
-                    Text(tr("Importa i miei progressi", "Import my progress"), style = body(15.sp, Palette.blue, FontWeight.SemiBold), textAlign = TextAlign.Center)
+                    Text(tr("Importa i miei progressi", "Import my progress"), style = body(15.sp, Palette.link, FontWeight.SemiBold), textAlign = TextAlign.Center)
                 }
             }
         },
@@ -150,7 +150,7 @@ private fun Tabs(selected: Tab, onSelect: (Tab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Color.White)
+            .background(Palette.card)
             .drawBehind { drawLine(Palette.line, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
             .bottomInsetPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -162,12 +162,12 @@ private fun Tabs(selected: Tab, onSelect: (Tab) -> Unit) {
             Triple(Tab.PROGRESS, tr("Progressi", "Progress"), Icons.bars),
         ).forEach { (tab, name, icon) ->
             val on = tab == selected
-            val color = if (on) Palette.blue else Palette.muted
+            val color = if (on) Palette.link else Palette.muted
             Column(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (on) Color(0xFFE3EAFD) else Color.White)
+                    .background(if (on) Palette.selected else Palette.card)
                     .selectable(on, role = Role.Tab) { onSelect(tab) }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -188,7 +188,7 @@ fun InfoCard(icon: ImageVector, title: String, subtitle: String?, onClick: (() -
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color.White)
+            .background(Palette.card)
             .border(2.dp, Palette.line, shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(16.dp, 14.dp),
@@ -200,7 +200,7 @@ fun InfoCard(icon: ImageVector, title: String, subtitle: String?, onClick: (() -
                 Icon(icon, null, Modifier.size(26.dp), tint = Color.White)
             }
         } else {
-            Icon(icon, null, Modifier.size(28.dp), tint = Palette.blue)
+            Icon(icon, null, Modifier.size(28.dp), tint = Palette.link)
         }
         Column {
             Text(title, style = body(17.sp, weight = FontWeight.Bold))
@@ -230,7 +230,7 @@ private fun End(screen: EndScreen, model: AppViewModel) {
                 painterResource(reached?.fennec ?: Res.drawable.fennec_felice), tr("Il fennec, la mascotte", "The fennec, our mascot"),
                 Modifier.size(if (milestone != null) 280.dp else 210.dp),
             )
-            if (milestone != null) Text("${milestone.points}", style = display(72.sp, Palette.blue))
+            if (milestone != null) Text("${milestone.points}", style = display(72.sp, Palette.link))
             Text(
                 milestone?.title ?: screen.title, style = display(30.sp), textAlign = TextAlign.Center,
                 modifier = Modifier.padding(bottom = if (milestone != null) 0.dp else 16.dp).semantics { heading() },

@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,15 +59,15 @@ private fun ModeTile(mode: GuitarMode, asking: Asking, question: GuitarModeQuest
     val note = question.note(mode)
     Column(
         modifier.heightIn(min = if (question.byNote) 100.dp else 76.dp).clip(corner)
-            .then(if (question.byNote) Modifier.background(note.brush) else Modifier.background(Color.White))
-            .border(4.dp, optionBorder(mode, asking, if (question.byNote) Color.Transparent else Palette.line), corner)
+            .then(if (question.byNote) Modifier.background(note.brush) else Modifier.background(Palette.card))
+            .tileBorder(4.dp, if (question.byNote) tileOptionBorder(mode, asking) else optionBorder(mode, asking, Palette.line), corner)
             .selectable(mode == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(mode) }
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(if (question.byNote) note.label else mode.label, style = display(if (question.byNote) 34.sp else 21.sp), maxLines = 1)
+        Text(if (question.byNote) note.label else mode.label, style = display(if (question.byNote) 34.sp else 21.sp, if (question.byNote) Palette.onTile else Palette.ink), maxLines = 1)
         val small = if (question.byNote) mode.label.midSentence() else tr("con ", "with ") + mode.signature { it.label }
-        Text(small, style = body(15.sp, if (question.byNote) Palette.ink else Palette.muted, FontWeight.SemiBold), maxLines = 1)
+        Text(small, style = body(15.sp, if (question.byNote) Palette.onTile else Palette.muted, FontWeight.SemiBold), maxLines = 1)
     }
 }

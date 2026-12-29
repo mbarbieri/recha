@@ -83,7 +83,7 @@ private fun ChordDiagram(chord: GuitarChord, leftHanded: Boolean, modifier: Modi
 @Composable
 private fun Numeral(harmony: Harmony) = Box(
     Modifier.clip(RoundedCornerShape(8.dp)).background(harmony.fill).padding(horizontal = if (harmony.label.length > 3) 4.dp else 7.dp, vertical = 2.dp), contentAlignment = Alignment.Center,
-) { Text(harmony.label, style = display(if (harmony.label.length > 3) 12.sp else 14.sp), maxLines = 1, softWrap = false) }
+) { Text(harmony.label, style = display(if (harmony.label.length > 3) 12.sp else 14.sp, Palette.onTile), maxLines = 1, softWrap = false) }
 
 /** Gli accordi tra cui scegliere, tre per riga, con il disegno delle dita. Con [numerals] si legge anche il numero. */
 @Composable
@@ -119,7 +119,7 @@ internal fun GuitarChordContent(asking: Asking, question: GuitarChordQuestion, p
     Listen(tr("Tonalità e accordo", "Key and chord"), playing, model)
     AidText(tr("Siamo in ${key.label()}: il I è ${key.chord(Harmony.TONIC).name}.", "We’re in ${key.label()}: the I is ${key.chord(Harmony.TONIC).name}."))
     ChordGrid(key, question.choices, asking.aidVisible || answered, asking.leftHanded) { harmony, corner ->
-        Modifier.clip(corner).background(Color.White).border(3.dp, optionBorder(harmony, asking, Palette.line), corner)
+        Modifier.clip(corner).background(Palette.card).border(3.dp, optionBorder(harmony, asking, Palette.line), corner)
             .selectable(harmony == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(harmony) }
     }
 }
@@ -141,7 +141,7 @@ internal fun GuitarLoopContent(asking: Asking, question: GuitarLoopQuestion, pla
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         question.answer.forEachIndexed { i, right ->
             val chord = shown.getOrNull(i)
-            val edge = if (!answered || comparing) null else if (chord == right) Palette.good else Palette.bad
+            val edge = if (!answered || comparing) null else if (chord == right) Palette.goodOnTile else Palette.badOnTile
             ChordSlot(
                 chord, i == active, edge, tr("Accordo ${i + 1}", "Chord ${i + 1}"), Modifier.weight(1f), height = 60.dp, size = 24.sp, label = chord?.let { key.chord(it).label },
                 onClick = if (!answered && placed.isNotEmpty()) model::removeTile else null,
@@ -149,7 +149,7 @@ internal fun GuitarLoopContent(asking: Asking, question: GuitarLoopQuestion, pla
         }
     }
     ChordGrid(key, Harmony.MAJOR_KEY, asking.aidVisible || answered, asking.leftHanded) { harmony, corner ->
-        Modifier.clip(corner).raised(Color.White, Palette.lineStrong, 20.dp, 5.dp).clickable(role = Role.Button) { model.addTile(harmony) }
+        Modifier.clip(corner).raised(Palette.card, Palette.lineStrong, 20.dp, 5.dp).clickable(role = Role.Button) { model.addTile(harmony) }
     }
     if (!answered) Hint(tr("Tocca il giro per togliere l’ultimo.", "Tap the loop to remove the last one."))
 }
@@ -170,17 +170,17 @@ internal fun PowerChordContent(asking: Asking, question: PowerChordQuestion, pla
             val corner = RoundedCornerShape(18.dp)
             val edge = when {
                 i == active -> Palette.ink
-                answered && shown === placed -> if (root == right) Palette.good else Palette.bad
+                answered && shown === placed -> if (root == right) Palette.goodOnTile else Palette.badOnTile
                 note != null -> Color.Transparent
-                i == placed.size -> Palette.blue
+                i == placed.size -> Palette.link
                 else -> Palette.lineStrong
             }
             Box(
-                Modifier.weight(1f).height(60.dp).clip(corner).then(if (note != null) Modifier.background(note.brush) else Modifier.background(Color.White)).border(3.dp, edge, corner)
+                Modifier.weight(1f).height(60.dp).clip(corner).then(if (note != null) Modifier.background(note.brush) else Modifier.background(Palette.card)).tileBorder(3.dp, edge, corner)
                     .clickable(!answered && placed.size > question.given.size, role = Role.Button, onClick = model::removeTile)
                     .semantics { contentDescription = tr("Accordo ${i + 1}: ${note?.label ?: "vuoto"}", "Chord ${i + 1}: ${note?.label ?: "empty"}") },
                 contentAlignment = Alignment.Center,
-            ) { if (note != null) Text(note.label, style = display(24.sp)) }
+            ) { if (note != null) Text(note.label, style = display(24.sp, Palette.onTile)) }
         }
     }
     // La fondamentale che suona si accende solo dopo la risposta: prima direbbe dove toccare.
@@ -202,7 +202,7 @@ internal fun GuitarCard(key: GuitarKey, harmony: Harmony, leftHanded: Boolean, l
     val corner = RoundedCornerShape(22.dp)
     val chord = key.chord(harmony)
     Row(
-        Modifier.fillMaxWidth().clip(corner).background(Color.White).border(3.dp, if (lit) Palette.yellowDark else Palette.line, corner)
+        Modifier.fillMaxWidth().clip(corner).background(Palette.card).border(3.dp, if (lit) Palette.yellowDark else Palette.line, corner)
             .clickable(role = Role.Button, onClick = onClick).padding(14.dp, 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -211,6 +211,6 @@ internal fun GuitarCard(key: GuitarKey, harmony: Harmony, leftHanded: Boolean, l
             Text(chord.name, style = display(20.sp))
             Numeral(harmony)
         }
-        Icon(Icons.sound, null, Modifier.size(24.dp), tint = Palette.blue)
+        Icon(Icons.sound, null, Modifier.size(24.dp), tint = Palette.link)
     }
 }

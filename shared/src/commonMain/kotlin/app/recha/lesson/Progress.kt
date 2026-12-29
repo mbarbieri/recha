@@ -324,6 +324,11 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         get() = LanguageChoice.valueOf(store.getString(LANGUAGE, LanguageChoice.PHONE.name)!!)
         set(value) = store.edit { putString(LANGUAGE, value.name) }
 
+    /** Tema chiaro o scuro. Finché non lo si sceglie è quello del telefono. */
+    var appearance: Appearance
+        get() = Appearance.valueOf(store.getString(APPEARANCE, Appearance.PHONE.name)!!)
+        set(value) = store.edit { putString(APPEARANCE, value.name) }
+
     /** Le statistiche anonime si inviano. Chi le spegne non le ritrova accese dopo aver azzerato o importato i progressi. */
     var statistics: Boolean
         get() = store.getBoolean(STATISTICS, true)
@@ -398,9 +403,10 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     companion object {
         const val LANGUAGE = "lingua"
         const val STATISTICS = "statistiche"
+        const val APPEARANCE = "aspetto"
 
         /** Scelte del dispositivo: non sono progressi, quindi non si esportano, non si importano e non si azzerano. */
-        val DEVICE = setOf(LANGUAGE, STATISTICS)
+        val DEVICE = setOf(LANGUAGE, STATISTICS, APPEARANCE)
         private const val MILESTONE = "bravura_massima"
         private const val RATING_DAY = "bravura_"
         val INTERVALS = listOf(1, 3, 7, 14, 30)

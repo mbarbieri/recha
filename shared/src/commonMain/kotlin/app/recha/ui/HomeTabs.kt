@@ -198,14 +198,14 @@ fun PathTab(screen: HomeScreen, model: AppViewModel) {
 @Composable
 private fun StageHeader(label: String, name: String, icon: ImageVector, streak: Int?) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.ink).padding(16.dp, 14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.band).padding(16.dp, 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Palette.yellow),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, Modifier.size(30.dp), tint = Palette.ink) }
+        ) { Icon(icon, null, Modifier.size(30.dp), tint = Palette.onTile) }
         Column(Modifier.weight(1f)) {
             Text(label, style = body(14.sp, Color(0xFFC9D3EA)))
             Text(name, style = display(24.sp, Color.White), modifier = Modifier.semantics { heading() })
@@ -326,11 +326,11 @@ private fun ChoiceDialog(title: String, text: String, choices: List<String>, sel
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text, style = body(16.sp, Palette.muted))
                 choices.forEachIndexed { i, name ->
-                    SecondaryButton(name, { onChoose(i) }, Modifier.fillMaxWidth(), edge = if (selected == i) Palette.blue else Palette.line)
+                    SecondaryButton(name, { onChoose(i) }, Modifier.fillMaxWidth(), edge = if (selected == i) Palette.link else Palette.line)
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.blue)) } },
+        confirmButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.link)) } },
     )
 }
 
@@ -393,19 +393,19 @@ private fun Node(skill: Skill, focus: Boolean) {
     val (color, edge) = when {
         skill.acquired -> Palette.yellow to Palette.yellowDark
         focus -> Palette.blue to Palette.blueDark
-        else -> Color.White to Palette.lineStrong
+        else -> Palette.card to Palette.lineStrong
     }
     Box(
         Modifier.size(NODE).clip(CircleShape).raised(color, edge, NODE / 2, 5.dp)
-            .border(2.dp, if (color == Color.White) Palette.lineStrong else Color.Transparent, CircleShape),
+            .border(2.dp, if (color == Palette.card) Palette.lineStrong else Color.Transparent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             if (skill.acquired) Icons.check else skill.exercise.icon, null, Modifier.size(28.dp),
             tint = when {
-                skill.acquired -> Palette.ink
+                skill.acquired -> Palette.onTile
                 focus -> Color.White
-                skill.introduced -> Palette.blue
+                skill.introduced -> Palette.link
                 else -> Palette.muted
             },
         )
@@ -425,7 +425,7 @@ private fun NodeLabel(skill: Skill, screen: HomeScreen, focus: Boolean, align: T
     Column(modifier) {
         Text(exercise.title, style = body(16.sp, weight = FontWeight.Bold), textAlign = align, modifier = Modifier.fillMaxWidth(), maxLines = 2)
         Text(
-            status, style = body(14.sp, if (focus) Palette.blue else Palette.muted, if (focus) FontWeight.SemiBold else FontWeight.Normal),
+            status, style = body(14.sp, if (focus) Palette.link else Palette.muted, if (focus) FontWeight.SemiBold else FontWeight.Normal),
             textAlign = align, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -458,12 +458,12 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
                 exercise.levels.forEachIndexed { i, name ->
                     SecondaryButton(
                         "${i + 1}. $name", { start(i + 1) }, Modifier.fillMaxWidth(),
-                        edge = if (skill.level == i + 1) Palette.blue else Palette.line,
+                        edge = if (skill.level == i + 1) Palette.link else Palette.line,
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.blue)) } },
+        confirmButton = { TextButton(onDismiss) { Text(tr("Annulla", "Cancel"), style = display(16.sp, Palette.link)) } },
     )
 }
 
@@ -474,7 +474,7 @@ fun PageTitle(text: String) = Text(text, style = display(30.sp), modifier = Modi
 internal fun Card(content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Palette.line, shape).padding(18.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Palette.card).border(2.dp, Palette.line, shape).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) { content() }
 }
@@ -549,7 +549,7 @@ private fun ChallengeColumn(day: LocalDate, right: Int?, isToday: Boolean, state
             }
         }
         Text(
-            name, style = body(13.sp, if (isToday) Palette.blue else Palette.muted, if (isToday) FontWeight.Bold else FontWeight.Normal),
+            name, style = body(13.sp, if (isToday) Palette.link else Palette.muted, if (isToday) FontWeight.Bold else FontWeight.Normal),
             maxLines = 1, softWrap = false,
         )
     }
@@ -571,7 +571,7 @@ private fun Dot(filled: Boolean, dashed: Boolean) {
             val radius = size.minDimension / 2 - line / 2
             if (filled) drawCircle(Palette.yellow, radius)
             drawCircle(
-                if (filled) Palette.yellowDark else if (dashed) Palette.blue else Palette.lineStrong, radius,
+                if (filled) Palette.yellowDark else if (dashed) Palette.link else Palette.lineStrong, radius,
                 style = Stroke(line, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null),
             )
         },
@@ -654,9 +654,9 @@ private fun WeekDay(day: LocalDate, state: DayState, isToday: Boolean, modifier:
                 val line = 2.dp.toPx()
                 when (state) {
                     DayState.PRACTISED -> drawCircle(Palette.yellow)
-                    DayState.REST -> drawCircle(Color(0xFFE3EAFD))
+                    DayState.REST -> drawCircle(Palette.selected)
                     DayState.EMPTY -> drawCircle(
-                        if (isToday) Palette.blue else Palette.line, size.minDimension / 2 - line / 2,
+                        if (isToday) Palette.link else Palette.line, size.minDimension / 2 - line / 2,
                         style = Stroke(line, pathEffect = if (isToday) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null),
                     )
                 }
@@ -664,7 +664,7 @@ private fun WeekDay(day: LocalDate, state: DayState, isToday: Boolean, modifier:
             contentAlignment = Alignment.Center,
         ) {
             when (state) {
-                DayState.PRACTISED -> Icon(Icons.check, null, Modifier.size(20.dp), tint = Palette.ink)
+                DayState.PRACTISED -> Icon(Icons.check, null, Modifier.size(20.dp), tint = Palette.onTile)
                 DayState.REST -> Icon(Icons.moon, null, Modifier.size(18.dp), tint = Palette.ink)
                 DayState.EMPTY -> {}
             }
@@ -740,6 +740,6 @@ private fun Credits(onClose: () -> Unit) {
                 style = body(16.sp),
             )
         },
-        confirmButton = { TextButton(onClose) { Text(tr("Chiudi", "Close"), style = display(16.sp, Palette.blue)) } },
+        confirmButton = { TextButton(onClose) { Text(tr("Chiudi", "Close"), style = display(16.sp, Palette.link)) } },
     )
 }

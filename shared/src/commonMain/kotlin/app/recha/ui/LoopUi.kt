@@ -67,7 +67,7 @@ private fun Chips(chips: List<Pair<String, Brush>>, active: Int?, modifier: Modi
                 Modifier.weight(1f).height(height).clip(corner).background(fill)
                     .border(3.dp, if (i == active) SolidColor(Palette.ink) else fill, corner),
                 contentAlignment = Alignment.Center,
-            ) { Text(label, style = display(if (chips.size > 2) fitted(label, size) else size), maxLines = 1, softWrap = false) }
+            ) { Text(label, style = display(if (chips.size > 2) fitted(label, size) else size, Palette.onTile), maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -99,7 +99,7 @@ internal fun LoopContent(asking: Asking, question: LoopQuestion, playing: Playin
             ChordChips(
                 loop, null,
                 Modifier.fillMaxWidth().clip(corner)
-                    .background(if (loop == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .background(if (loop == asking.selection) Palette.selected else Palette.card)
                     .border(3.dp, optionBorder(loop, asking, Palette.line), corner)
                     .selectable(loop == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(loop) }
                     .padding(12.dp),
@@ -136,14 +136,14 @@ internal fun LoopStartContent(asking: Asking, question: LoopStartQuestion, playi
 @Composable
 internal fun ChordSlot(chord: Harmony?, lit: Boolean, edge: Color?, name: String, modifier: Modifier, hidden: String = "", height: Dp = 72.dp, size: TextUnit = 28.sp, label: String? = chord?.label, onClick: (() -> Unit)? = null) {
     val corner = RoundedCornerShape(18.dp)
-    val fill = chord?.fill ?: SolidColor(Color.White)
+    val fill = chord?.fill ?: SolidColor(Palette.card)
     Box(
         modifier.height(height).clip(corner).background(fill)
-            .border(if (lit) 5.dp else 3.dp, (if (lit) Palette.ink else edge ?: Palette.lineStrong.takeIf { chord == null })?.let(::SolidColor) ?: fill, corner)
+            .tileBorder(if (lit) 5.dp else 3.dp, if (lit) Palette.ink else edge ?: if (chord == null) Palette.lineStrong else Color.Transparent, corner)
             .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .semantics(mergeDescendants = true) { contentDescription = "$name: ${label ?: if (hidden == "") tr("vuoto", "empty") else tr("da trovare", "to find")}" },
         contentAlignment = Alignment.Center,
-    ) { Text(label ?: hidden, style = display(fitted(label ?: hidden, size), if (chord == null) Palette.muted else Palette.ink), maxLines = 1, softWrap = false) }
+    ) { Text(label ?: hidden, style = display(fitted(label ?: hidden, size), if (chord == null) Palette.muted else Palette.onTile), maxLines = 1, softWrap = false) }
 }
 
 @Composable
@@ -167,7 +167,7 @@ internal fun WriteLoopContent(asking: Asking, question: WriteLoopQuestion, playi
                         bar.forEach { _ ->
                             val i = next++
                             val chord = shown.getOrNull(i)
-                            val edge = if (!answered || comparing || i < given) null else if (chord == question.answer[i]) Palette.good else Palette.bad
+                            val edge = if (!answered || comparing || i < given) null else if (chord == question.answer[i]) Palette.goodOnTile else Palette.badOnTile
                             // Il posto della dominante, finché è vuoto.
                             val marked = i == question.marked && chord == null
                             ChordSlot(
@@ -189,7 +189,7 @@ internal fun WriteLoopContent(asking: Asking, question: WriteLoopQuestion, playi
                         Modifier.weight(1f).height(if (question.tiles.size > 1) 68.dp else 80.dp).clip(RoundedCornerShape(22.dp))
                             .raised(chord.root.color, chord.root.darkColor, 22.dp, 5.dp).clickable(role = Role.Button) { model.addTile(chord) },
                         contentAlignment = Alignment.Center,
-                    ) { Text(chord.label, style = display(chord.fitted(30.sp)), maxLines = 1, softWrap = false) }
+                    ) { Text(chord.label, style = display(chord.fitted(30.sp), Palette.onTile), maxLines = 1, softWrap = false) }
                 }
             }
         }
@@ -273,19 +273,19 @@ internal fun ArrivalContent(asking: Asking, question: ArrivalQuestion, playing: 
 internal fun ChordCard(chord: Harmony, name: String, lit: Boolean, onClick: () -> Unit) {
     val corner = RoundedCornerShape(22.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 100.dp).clip(corner).background(Color.White)
+        Modifier.fillMaxWidth().heightIn(min = 100.dp).clip(corner).background(Palette.card)
             .border(3.dp, if (lit) Palette.yellowDark else Palette.line, corner)
             .clickable(role = Role.Button, onClick = onClick).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(76.dp).height(64.dp).clip(RoundedCornerShape(16.dp)).background(chord.fill).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-            Text(chord.label, style = display(chord.fitted(28.sp)), maxLines = 1, softWrap = false)
+            Text(chord.label, style = display(chord.fitted(28.sp), Palette.onTile), maxLines = 1, softWrap = false)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = display(19.sp))
             Text(tr("${chord.effect.cap()}.", "It ${chord.effect}."), style = body(16.sp, Palette.muted))
         }
-        Icon(Icons.sound, null, Modifier.size(24.dp), tint = Palette.blue)
+        Icon(Icons.sound, null, Modifier.size(24.dp), tint = Palette.link)
     }
 }
 
@@ -294,11 +294,11 @@ internal fun ChordCard(chord: Harmony, name: String, lit: Boolean, onClick: () -
 internal fun ChordsButton(label: String, chips: List<Pair<String, Brush>>, active: Int?, edge: Color, onClick: () -> Unit) {
     val corner = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(corner).background(Color.White).border(2.dp, edge, corner)
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(corner).background(Palette.card).border(2.dp, edge, corner)
             .clickable(role = Role.Button, onClick = onClick).padding(12.dp, 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.sound, null, Modifier.size(22.dp), tint = Palette.blue)
+        Icon(Icons.sound, null, Modifier.size(22.dp), tint = Palette.link)
         Text(label, style = display(16.sp), modifier = Modifier.width(56.dp), maxLines = 1)
         Chips(chips, active, Modifier.weight(1f), height = 32.dp, size = 16.sp)
     }
