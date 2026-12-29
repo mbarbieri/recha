@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import app.recha.audio.Clip
 import app.recha.audio.Player
@@ -296,6 +299,34 @@ class AppTest {
     @Test fun primaLezione() {
         lesson("prima")
         assertEquals(setOf(Exercise.SAME, Exercise.DIRECTION), progress.skills().filter { it.introduced }.map { it.exercise }.toSet())
+    }
+
+    @Test fun ilLivelloRestaInAltoNelPercorso() {
+        progress.markWelcomed()
+        model.show(Tab.PATH)
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        fun top(level: Int) = compose.onNodeWithText("Livello $level di 8").fetchSemanticsNode().positionInRoot.y
+        val list = compose.onNode(hasScrollAction())
+        fun scrollBy(dp: Int) {
+            list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, dp * context.resources.displayMetrics.density) }
+            compose.waitForIdle()
+        }
+        val pinned = top(1)
+        scrollBy(200)
+        assertEquals(pinned, top(1), 1f)
+        shot("percorso_livello_1_fermo")
+        // Il riquadro fermo copre gli esercizi: toccarlo non ne apre uno.
+        compose.onNodeWithText("Livello 1 di 8").performClick()
+        compose.onNodeWithText("Annulla").assertDoesNotExist()
+        // Il riquadro del livello 2 spinge via il primo, poi prende il suo posto.
+        val distance = (top(2) - pinned) / context.resources.displayMetrics.density
+        scrollBy(distance.toInt() - 40)
+        assertTrue(top(1) < pinned)
+        assertTrue(top(2) > pinned)
+        shot("percorso_livello_2_arriva")
+        scrollBy(140)
+        assertEquals(pinned, top(2), 1f)
+        shot("percorso_livello_2_fermo")
     }
 
     /** I progressi salvati dalla 0.2 restano validi. */
