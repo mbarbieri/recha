@@ -51,6 +51,9 @@ external object Bridge : JsAny {
     /** Le lingue del browser, separate da virgole. */
     fun languages(): String
     fun setLanguage(code: String)
+
+    /** Il colore della pagina intorno all'app e della barra del browser. */
+    fun setDark(dark: Boolean)
     fun uptimeMillis(): Double
     fun onVisible(changed: (Boolean) -> Unit)
     fun onBack(pressed: () -> Unit)

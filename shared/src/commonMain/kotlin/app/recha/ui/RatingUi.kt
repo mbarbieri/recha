@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.semantics.Role
@@ -126,7 +125,7 @@ private fun note(rating: Rating): String {
 internal fun RatingCard(rating: Rating, onOpen: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White).border(2.dp, Palette.line, shape).clickable(role = Role.Button, onClick = onOpen).padding(18.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Palette.card).border(2.dp, Palette.line, shape).clickable(role = Role.Button, onClick = onOpen).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +148,7 @@ private fun Total(rating: Rating) = FlowRow(horizontalArrangement = Arrangement.
     Text("${rating.points}", style = display(46.sp), modifier = Modifier.alignByBaseline())
     if (rating.extra > 0) {
         val description = tr("più ${rating.extra} extra", "plus ${rating.extra} extra")
-        Text("+${rating.extra}", style = display(30.sp, Palette.blue), modifier = Modifier.alignByBaseline().semantics { contentDescription = description })
+        Text("+${rating.extra}", style = display(30.sp, Palette.link), modifier = Modifier.alignByBaseline().semantics { contentDescription = description })
     } else {
         Text(tr("su ${Rating.MAX}", "out of ${Rating.MAX}"), style = body(16.sp, Palette.muted), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
     }

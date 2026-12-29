@@ -200,7 +200,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
             Column(Modifier.statusBarsPadding().verticalScroll(scroll).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 TopBar(screen) { leaving = true }
                 Text(
-                    screen.phase, style = body(14.sp, Palette.blue, FontWeight.Bold),
+                    screen.phase, style = body(14.sp, Palette.link, FontWeight.Bold),
                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
                 )
                 when (content) {
@@ -253,7 +253,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                 }
                 if (content is Asking && content.aidAvailable && !content.aidVisible && content.feedback == null) {
                     TextButton(model::showAid, Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(tr("Mostrami un aiuto", "Give me a hint"), style = body(16.sp, Palette.blue, FontWeight.SemiBold))
+                        Text(tr("Mostrami un aiuto", "Give me a hint"), style = body(16.sp, Palette.link, FontWeight.SemiBold))
                     }
                 }
             }
@@ -264,8 +264,8 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
             onDismiss = { leaving = false },
             title = { Text(tr("Vuoi uscire?", "Do you want to leave?"), style = display(24.sp)) },
             text = { Text(screen.leavingNote, style = body()) },
-            confirmButton = { TextButton(model::goHome) { Text(tr("Esci", "Leave"), style = display(16.sp, Palette.blue)) } },
-            dismissButton = { TextButton({ leaving = false }) { Text(tr("Resta", "Stay"), style = display(16.sp, Palette.blue)) } },
+            confirmButton = { TextButton(model::goHome) { Text(tr("Esci", "Leave"), style = display(16.sp, Palette.link)) } },
+            dismissButton = { TextButton({ leaving = false }) { Text(tr("Resta", "Stay"), style = display(16.sp, Palette.link)) } },
         )
     }
 }
@@ -479,7 +479,7 @@ private fun ExamplesContent(examples: Examples, playing: Playing?, model: AppVie
 private fun CellCard(cell: Cell, lit: Boolean, onClick: () -> Unit) {
     val corner = RoundedCornerShape(22.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 100.dp).clip(corner).background(Color.White)
+        Modifier.fillMaxWidth().heightIn(min = 100.dp).clip(corner).background(Palette.card)
             .border(3.dp, if (lit) Palette.yellowDark else Palette.line, corner)
             .clickable(role = Role.Button, onClick = onClick).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
@@ -489,7 +489,7 @@ private fun CellCard(cell: Cell, lit: Boolean, onClick: () -> Unit) {
             Text(cell.label, style = display(19.sp))
             Text(cell.explanation, style = body(16.sp, Palette.muted))
         }
-        Icon(Icons.sound, null, Modifier.size(24.dp), tint = Palette.blue)
+        Icon(Icons.sound, null, Modifier.size(24.dp), tint = Palette.link)
     }
 }
 
@@ -579,14 +579,14 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
                     .weight(if (question.options.size > 2 && option.label.length > LONG_LABEL) 1.5f else 1f)
                     .heightIn(min = 112.dp)
                     .clip(corner)
-                    .background(if (option == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .background(if (option == asking.selection) Palette.selected else Palette.card)
                     .border(3.dp, optionBorder(option, asking, Palette.line), corner)
                     .selectable(option == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(option) }
                     .padding(horizontal = if (question.options.size > 2) 4.dp else 10.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {
-                Icon(option.icon, null, Modifier.size(32.dp), tint = Palette.blue)
+                Icon(option.icon, null, Modifier.size(32.dp), tint = Palette.link)
                 if (question.options.size > 2) {
                     // Una parola sola in poco spazio: se non ci sta si rimpicciolisce, invece di spezzarsi.
                     BasicText(option.label, style = display(19.sp), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(10.sp, 19.sp, 1.sp))
@@ -707,7 +707,7 @@ private fun TapContent(asking: Asking, playing: Playing?, model: AppViewModel) {
     TapArea(if (answered) 180.dp else 320.dp, tr("Batti qui a ogni pulsazione", "Tap here on every beat"), model) {
         // Senza aiuto il cerchio resta fermo.
         Pulse(playing.takeIf { asking.aidVisible || answered }, 150.dp) {
-            Text(if (taps == 0) tr("Batti qui", "Tap here") else "$taps", style = display(if (taps == 0) 24.sp else 44.sp))
+            Text(if (taps == 0) tr("Batti qui", "Tap here") else "$taps", style = display(if (taps == 0) 24.sp else 44.sp, if (playing.takeIf { asking.aidVisible || answered }?.cue != null) Palette.onTile else Palette.ink))
         }
     }
     if (!answered) {
@@ -738,7 +738,7 @@ private fun TapArea(height: Dp, description: String, model: AppViewModel, conten
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(28.dp))
-            .background(Color.White)
+            .background(Palette.card)
             .border(3.dp, Palette.line, RoundedCornerShape(28.dp))
             .semantics(mergeDescendants = true) {
                 contentDescription = description
@@ -786,7 +786,7 @@ private fun TapRhythmContent(asking: Asking, question: RepeatQuestion, playing: 
         ) {
             Text(
                 if (taps > 0) "$taps" else if (listening) tr("Ascolta", "Listen") else tr("Batti qui", "Tap here"),
-                style = display(if (taps > 0) 40.sp else 22.sp),
+                style = display(if (taps > 0) 40.sp else 22.sp, if (ready) Palette.onTile else Palette.ink),
             )
         }
     }
@@ -800,7 +800,7 @@ private fun TapRhythmContent(asking: Asking, question: RepeatQuestion, playing: 
 @Composable
 private fun RhythmCard(content: @Composable () -> Unit) {
     val corner = RoundedCornerShape(22.dp)
-    Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(corner).background(Color.White).border(3.dp, Palette.line, corner).padding(8.dp)) { content() }
+    Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(corner).background(Palette.card).border(3.dp, Palette.line, corner).padding(8.dp)) { content() }
 }
 
 @Composable
@@ -822,7 +822,7 @@ private fun RhythmContent(asking: Asking, question: RhythmQuestion, playing: Pla
                 Modifier
                     .fillMaxWidth()
                     .clip(corner)
-                    .background(if (rhythm == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .background(if (rhythm == asking.selection) Palette.selected else Palette.card)
                     .border(3.dp, optionBorder(rhythm, asking, Palette.line), corner)
                     .selectable(rhythm == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(rhythm) }
                     .padding(8.dp),
@@ -855,12 +855,12 @@ private fun ComposeContent(asking: Asking, question: ComposeQuestion, playing: P
                     .weight(1f)
                     .height(88.dp)
                     .clip(corner)
-                    .background(if (lit) Palette.yellow else Color.White)
+                    .background(if (lit) Palette.yellow else Palette.card)
                     .border(3.dp, border, corner)
                     .clickable(enabled = !answered && placed.isNotEmpty(), role = Role.Button, onClick = model::removeTile)
                     .semantics { contentDescription = tr("Battito ${i + 1}: $name", "Beat ${i + 1}: $name") }
                     .padding(8.dp, 16.dp),
-            ) { if (figure != null) FigureDrawing(figure, Modifier.fillMaxWidth().fillMaxHeight()) }
+            ) { if (figure != null) FigureDrawing(figure, Modifier.fillMaxWidth().fillMaxHeight(), if (lit) Palette.onTile else Palette.ink) }
         }
     }
     Row(Modifier.padding(top = 28.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -869,7 +869,7 @@ private fun ComposeContent(asking: Asking, question: ComposeQuestion, playing: P
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(22.dp))
-                    .raised(Color.White, Palette.lineStrong, 22.dp, 5.dp)
+                    .raised(Palette.card, Palette.lineStrong, 22.dp, 5.dp)
                     .clickable(role = Role.Button) { model.addTile(figure) }
                     .padding(top = 14.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -896,10 +896,10 @@ private fun BeatRow(beats: Int, modifier: Modifier = Modifier, numbered: Boolean
         repeat(beats) { i ->
             val corner = RoundedCornerShape(14.dp)
             Box(
-                Modifier.weight(1f).height(if (numbered) 52.dp else 28.dp).clip(corner).background(if (lit(i)) Palette.yellow else Color.White)
+                Modifier.weight(1f).height(if (numbered) 52.dp else 28.dp).clip(corner).background(if (lit(i)) Palette.yellow else Palette.card)
                     .border(3.dp, if (lit(i)) Palette.yellowDark else Palette.line, corner),
                 contentAlignment = Alignment.Center,
-            ) { if (numbered) Text("${i + 1}", style = display(22.sp)) }
+            ) { if (numbered) Text("${i + 1}", style = display(22.sp, if (lit(i)) Palette.onTile else Palette.ink)) }
         }
     }
 }
@@ -921,7 +921,7 @@ private fun LengthContent(asking: Asking, question: LengthQuestion, playing: Pla
             val count = if (beats == 1) tr("1 battito", "1 beat") else tr("$beats battiti", "$beats beats")
             Column(
                 Modifier.weight(1f).clip(corner)
-                    .background(if (beats == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .background(if (beats == asking.selection) Palette.selected else Palette.card)
                     .border(3.dp, optionBorder(beats, asking, Palette.line), corner)
                     .selectable(beats == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(beats) }
                     .semantics(mergeDescendants = true) { contentDescription = "$count, ${cell.label.midSentence()}" }
@@ -929,7 +929,7 @@ private fun LengthContent(asking: Asking, question: LengthQuestion, playing: Pla
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text("$beats", style = display(34.sp))
-                CellDrawing(cell, Modifier.fillMaxWidth().height(44.dp), Palette.blue)
+                CellDrawing(cell, Modifier.fillMaxWidth().height(44.dp), Palette.link)
             }
         }
     }
@@ -964,16 +964,16 @@ private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playi
                 else -> Palette.lineStrong
             }
             Box(
-                Modifier.weight(cell.beats.toFloat()).height(88.dp).clip(corner).background(if (lit) Palette.yellow else Color.White).border(3.dp, border, corner)
+                Modifier.weight(cell.beats.toFloat()).height(88.dp).clip(corner).background(if (lit) Palette.yellow else Palette.card).border(3.dp, border, corner)
                     .clickable(enabled = !answered, role = Role.Button, onClick = model::removeTile)
                     .semantics { contentDescription = tr("Battito ${from + 1}: ${cell.inSentence}", "Beat ${from + 1}: ${cell.inSentence}") }
                     .padding(8.dp, 14.dp),
-            ) { CellDrawing(cell, Modifier.fillMaxSize()) }
+            ) { CellDrawing(cell, Modifier.fillMaxSize(), if (lit) Palette.onTile else Palette.ink) }
         }
         for (i in start until total) {
             if (meter != null && i == meter.beats) BarLine()
             Box(
-                Modifier.weight(1f).height(88.dp).clip(corner).background(if (beat == i) Palette.yellow else Color.White)
+                Modifier.weight(1f).height(88.dp).clip(corner).background(if (beat == i) Palette.yellow else Palette.card)
                     .border(3.dp, if (beat == i) Palette.yellowDark else Palette.lineStrong, corner)
                     .semantics { contentDescription = tr("Battito ${i + 1}: vuoto", "Beat ${i + 1}: empty") },
             )
@@ -986,7 +986,7 @@ private fun RestsContent(asking: Asking, question: CellsQuestion, playing: Playi
                 row.forEach { cell ->
                     val fits = placed.beats + cell.beats <= total || answered
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().alpha(if (fits) 1f else 0.4f).clip(corner).raised(Color.White, Palette.lineStrong, 22.dp, 5.dp)
+                        Modifier.weight(1f).fillMaxHeight().alpha(if (fits) 1f else 0.4f).clip(corner).raised(Palette.card, Palette.lineStrong, 22.dp, 5.dp)
                             .clickable(enabled = fits, role = Role.Button) { model.addTile(cell) }
                             .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -1022,7 +1022,7 @@ private fun CellRow(cells: List<Cell>, active: Int?, modifier: Modifier = Modifi
             start += cell.beats
             Box(
                 Modifier.weight(cell.beats.toFloat()).height(60.dp).clip(RoundedCornerShape(14.dp)).background(if (lit) Palette.yellow else Color.Transparent).padding(4.dp, 9.dp),
-            ) { CellDrawing(cell, Modifier.fillMaxSize()) }
+            ) { CellDrawing(cell, Modifier.fillMaxSize(), if (lit) Palette.onTile else Palette.ink) }
         }
     }
 }
@@ -1044,7 +1044,7 @@ private fun SyncopationContent(asking: Asking, question: SyncopationQuestion, pl
             CellRow(
                 cells, playing?.cue?.takeIf { lit },
                 Modifier.fillMaxWidth().clip(corner)
-                    .background(if (cells == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .background(if (cells == asking.selection) Palette.selected else Palette.card)
                     .border(3.dp, optionBorder(cells, asking, Palette.line), corner)
                     .selectable(cells == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(cells) }
                     .padding(8.dp),
@@ -1107,14 +1107,14 @@ private fun HiddenBeat(asking: Asking, question: GroupQuestion, playing: Playing
             val lit = playing?.cue == i
             val corner = RoundedCornerShape(20.dp)
             Box(
-                Modifier.weight(1f).height(80.dp).clip(corner).background(if (lit) Palette.yellow else Color.White)
-                    .border(3.dp, if (lit) Palette.yellowDark else if (i == question.at) Palette.blue else Palette.line, corner)
+                Modifier.weight(1f).height(80.dp).clip(corner).background(if (lit) Palette.yellow else Palette.card)
+                    .border(3.dp, if (lit) Palette.yellowDark else if (i == question.at) Palette.link else Palette.line, corner)
                     .semantics(mergeDescendants = true) {
                         contentDescription = if (hidden) tr("Battito ${i + 1}: da riconoscere", "Beat ${i + 1}: the one to recognize") else tr("Battito ${i + 1}: ${cell.inSentence}", "Beat ${i + 1}: ${cell.inSentence}")
                     }
                     .padding(6.dp, 16.dp),
                 contentAlignment = Alignment.Center,
-            ) { if (hidden) Text("?", style = display(32.sp, Palette.blue)) else CellDrawing(cell, Modifier.fillMaxSize()) }
+            ) { if (hidden) Text("?", style = display(32.sp, Palette.link)) else CellDrawing(cell, Modifier.fillMaxSize(), if (lit) Palette.onTile else Palette.ink) }
         }
     }
 }
@@ -1125,7 +1125,7 @@ private fun GroupButton(cell: Cell, asking: Asking, modifier: Modifier, number: 
     val corner = RoundedCornerShape(22.dp)
     Column(
         modifier.clip(corner)
-            .background(if (cell == asking.selection) Color(0xFFE3EAFD) else Color.White)
+            .background(if (cell == asking.selection) Palette.selected else Palette.card)
             .border(3.dp, optionBorder(cell, asking, Palette.line), corner)
             .selectable(cell == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(cell) }
             .semantics(mergeDescendants = true) { contentDescription = if (number == null) cell.label else "$number, ${cell.label.midSentence()}" }
@@ -1133,7 +1133,7 @@ private fun GroupButton(cell: Cell, asking: Asking, modifier: Modifier, number: 
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (number != null) Text("$number", style = display(34.sp))
-        CellDrawing(cell, Modifier.fillMaxWidth().height(if (number == null) 54.dp else 44.dp), if (number == null) Palette.ink else Palette.blue)
+        CellDrawing(cell, Modifier.fillMaxWidth().height(if (number == null) 54.dp else 44.dp), if (number == null) Palette.ink else Palette.link)
         if (number == null) Text(cell.label, style = display(16.sp), textAlign = TextAlign.Center)
     }
 }
@@ -1162,7 +1162,7 @@ private fun ThreeChoices(labels: List<String>, asking: Asking, playing: Playing?
                     .weight(1f)
                     .heightIn(min = 120.dp)
                     .clip(corner)
-                    .background(if (lit) Palette.yellow else Color.White)
+                    .background(if (lit) Palette.yellow else Palette.card)
                     .border(3.dp, optionBorder(i, asking, if (lit) Palette.yellowDark else Palette.line), corner)
                     .selectable(i == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(i) }
                     .padding(6.dp),
@@ -1170,8 +1170,8 @@ private fun ThreeChoices(labels: List<String>, asking: Asking, playing: Playing?
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {
                 val right = asking.feedback != null && i == asking.question.answer
-                Icon(if (right) rightIcon else Icons.note, null, Modifier.size(32.dp), tint = if (lit) Palette.ink else Palette.blue)
-                Text(label, style = display(17.sp), textAlign = TextAlign.Center, maxLines = 1)
+                Icon(if (right) rightIcon else Icons.note, null, Modifier.size(32.dp), tint = if (lit) Palette.onTile else Palette.link)
+                Text(label, style = display(17.sp, if (lit) Palette.onTile else Palette.ink), textAlign = TextAlign.Center, maxLines = 1)
             }
         }
     }
@@ -1191,29 +1191,34 @@ private fun SingContent(asking: Asking, playing: Playing?, model: AppViewModel) 
         style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
     Box(
-        Modifier.padding(top = 14.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)
-            .border(3.dp, if (voice.listening && asking.feedback == null) Palette.blue else Palette.line, RoundedCornerShape(22.dp))
+        Modifier.padding(top = 14.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(22.dp)).background(Palette.card)
+            .border(3.dp, if (voice.listening && asking.feedback == null) Palette.link else Palette.line, RoundedCornerShape(22.dp))
             .semantics { contentDescription = tr("Altezza della voce rispetto alla nota di casa", "Height of your voice compared to home") }
             .drawBehind {
                 fun y(semitones: Double) = (size.height / 2 - semitones / 7 * size.height / 2).toFloat()
                 // La fascia chiara è la tolleranza di mezzo semitono.
-                drawRect(Color(0xFFFFF0D2), Offset(0f, y(0.5)), Size(size.width, y(-0.5) - y(0.5)))
+                drawRect(Palette.target, Offset(0f, y(0.5)), Size(size.width, y(-0.5) - y(0.5)))
                 drawLine(Palette.yellow, Offset(0f, y(0.0)), Offset(size.width, y(0.0)), 3.dp.toPx())
                 val step = size.width / 130
                 voice.distances.forEachIndexed { i, distance ->
-                    if (distance != null) drawCircle(Palette.blue, 3.5.dp.toPx(), Offset(i * step, y(distance)))
+                    if (distance != null) drawCircle(Palette.link, 3.5.dp.toPx(), Offset(i * step, y(distance)))
                 }
             },
     )
     if (asking.feedback == null) {
-        TextButton(model::skip, Modifier.fillMaxWidth()) { Text(tr("Salta", "Skip"), style = body(16.sp, Palette.blue, FontWeight.SemiBold)) }
+        TextButton(model::skip, Modifier.fillMaxWidth()) { Text(tr("Salta", "Skip"), style = body(16.sp, Palette.link, FontWeight.SemiBold)) }
     }
 }
 
 /** Bordo di un'opzione: scelta, giusta o sbagliata. */
-internal fun optionBorder(option: Any, asking: Asking, idle: Color): Color = when {
-    asking.feedback != null && option == asking.question.answer -> Palette.good
-    asking.feedback != null && option == asking.selection -> Palette.bad
+internal fun optionBorder(option: Any, asking: Asking, idle: Color): Color = outcomeBorder(option, asking, idle, Palette.good, Palette.bad)
+
+/** Lo stesso per una tessera colorata, da usare con [tileBorder]. */
+internal fun tileOptionBorder(option: Any, asking: Asking, idle: Color = Color.Transparent): Color = outcomeBorder(option, asking, idle, Palette.goodOnTile, Palette.badOnTile)
+
+private fun outcomeBorder(option: Any, asking: Asking, idle: Color, good: Color, bad: Color) = when {
+    asking.feedback != null && option == asking.question.answer -> good
+    asking.feedback != null && option == asking.selection -> bad
     asking.feedback == null && option == asking.selection -> Palette.ink
     else -> idle
 }
@@ -1257,7 +1262,7 @@ private fun ShapeContent(asking: Asking, question: ShapeQuestion, playing: Playi
                         Modifier
                             .weight(1f)
                             .clip(corner)
-                            .background(if (shape == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                            .background(if (shape == asking.selection) Palette.selected else Palette.card)
                             .border(3.dp, optionBorder(shape, asking, Palette.line), corner)
                             .selectable(shape == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) {
                                 model.select(shape)
@@ -1301,7 +1306,7 @@ internal fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppView
                 .height(if (choices.size > 5) 72.dp else 84.dp)
                 .clip(corner)
                 .background(degree.color)
-                .border(4.dp, optionBorder(degree, asking, degree.color), corner)
+                .tileBorder(4.dp, tileOptionBorder(degree, asking, degree.color), corner)
                 .selectable(degree == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(degree) },
             horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
@@ -1348,14 +1353,14 @@ internal fun PositionChoices(count: Int, name: String, cue: Int?, asking: Asking
                     .weight(1f)
                     .height(96.dp)
                     .clip(corner)
-                    .background(if (lit) Palette.yellow else Color.White)
+                    .background(if (lit) Palette.yellow else Palette.card)
                     .border(3.dp, optionBorder(i, asking, if (lit) Palette.yellowDark else Palette.line), corner)
                     .selectable(i == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(i) }
                     .semantics { contentDescription = "$name ${i + 1}" },
                 contentAlignment = Alignment.Center,
             ) {
-                if (numbered) Text("${i + 1}", style = display(34.sp))
-                else Icon(Icons.note, null, Modifier.size(34.dp), tint = if (lit) Palette.ink else Palette.blue)
+                if (numbered) Text("${i + 1}", style = display(34.sp, if (lit) Palette.onTile else Palette.ink))
+                else Icon(Icons.note, null, Modifier.size(34.dp), tint = if (lit) Palette.onTile else Palette.link)
             }
         }
     }
@@ -1407,7 +1412,7 @@ private fun IntervalChoices(choices: List<Interval>, asking: Asking, model: AppV
                             .weight(1f)
                             .heightIn(min = 76.dp)
                             .clip(corner)
-                            .background(if (interval == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                            .background(if (interval == asking.selection) Palette.selected else Palette.card)
                             .border(3.dp, optionBorder(interval, asking, Palette.line), corner)
                             .selectable(interval == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(interval) }
                             .padding(horizontal = 4.dp, vertical = 8.dp),
@@ -1494,7 +1499,7 @@ internal fun DegreeSequence(
                     val corner = RoundedCornerShape(22.dp)
                     val border = when {
                         lit -> Palette.ink
-                        asking.feedback != null && shown === placed -> if (degree == answer[i]) Palette.good else Palette.bad
+                        asking.feedback != null && shown === placed -> if (degree == answer[i]) Palette.goodOnTile else Palette.badOnTile
                         else -> degree?.color ?: Palette.lineStrong
                     }
                     Row(
@@ -1502,13 +1507,13 @@ internal fun DegreeSequence(
                             .weight(1f)
                             .height(height)
                             .clip(corner)
-                            .background(degree?.color ?: Color.White)
-                            .border(if (lit) 5.dp else 3.dp, border, corner)
+                            .background(degree?.color ?: Palette.card)
+                            .tileBorder(if (lit) 5.dp else 3.dp, border, corner)
                             .clickable(enabled = asking.feedback == null && placed.isNotEmpty(), role = Role.Button, onClick = model::removeTile)
                             .semantics { contentDescription = tr("Casella ${i + 1}: ${degree?.let(::name) ?: "vuota"}", "Box ${i + 1}: ${degree?.let(::name) ?: "empty"}") },
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
-                    ) { if (degree != null) Text(name(degree), style = display(if (answer.size > 5) 30.sp else 38.sp)) }
+                    ) { if (degree != null) Text(name(degree), style = display(if (answer.size > 5) 30.sp else 38.sp, Palette.onTile)) }
                 }
                 repeat(perRow - row.size) { Box(Modifier.weight(1f)) }
             }
@@ -1525,7 +1530,7 @@ internal fun DegreeSequence(
                 .clickable(role = Role.Button) { model.addTile(tiles[degrees.indexOf(degree)]) },
             horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
-        ) { if (roman) Text(name(degree), style = display(34.sp)) else DegreeLabel(degree, if (many) 25 else 34) }
+        ) { if (roman) Text(name(degree), style = display(34.sp, Palette.onTile)) else DegreeLabel(degree, if (many) 25 else 34) }
     }
     if (asking.feedback == null) {
         Text(
@@ -1558,22 +1563,22 @@ internal fun HarmonyChoices(choices: List<Harmony>, asking: Asking, model: AppVi
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(if (many) 8.dp else 12.dp)) {
         choices.forEach { harmony ->
             val corner = RoundedCornerShape(22.dp)
-            val edge = optionBorder(harmony, asking, Color.Transparent)
+            val edge = tileOptionBorder(harmony, asking)
             Column(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 104.dp)
                     .clip(corner)
                     .background(harmony.fill)
-                    .border(4.dp, edge, corner)
+                    .tileBorder(4.dp, edge, corner)
                     .selectable(harmony == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(harmony) }
                     .padding(if (many) 2.dp else 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(harmony.label, style = display(if (many) 28.sp else 36.sp), maxLines = 1)
+                Text(harmony.label, style = display(if (many) 28.sp else 36.sp, Palette.onTile), maxLines = 1)
                 val kind = if (harmony.target == null) tr("minore", "minor") else tr("dominante", "dominant")
-                if (bass) Text(if (sameRoot) kind else tr("basso ${harmony.rootLabel}", "bass ${harmony.rootLabel}"), style = body(14.sp, weight = FontWeight.SemiBold), maxLines = 1)
+                if (bass) Text(if (sameRoot) kind else tr("basso ${harmony.rootLabel}", "bass ${harmony.rootLabel}"), style = body(14.sp, Palette.onTile, FontWeight.SemiBold), maxLines = 1)
             }
         }
     }
@@ -1624,11 +1629,11 @@ private fun FeedbackPanel(feedback: Feedback, playing: Playing?, model: AppViewM
 private fun StripButton(label: String, strip: Strip, active: Int?, color: Color, edge: Color, onClick: () -> Unit) {
     val corner = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(corner).background(Color.White).border(2.dp, edge, corner)
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(corner).background(Palette.card).border(2.dp, edge, corner)
             .clickable(role = Role.Button, onClick = onClick).padding(12.dp, 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.sound, null, Modifier.size(22.dp), tint = Palette.blue)
+        Icon(Icons.sound, null, Modifier.size(22.dp), tint = Palette.link)
         Text(label, style = display(16.sp), modifier = Modifier.width(104.dp))
         StripDrawing(strip, active, color, Modifier.weight(1f))
     }

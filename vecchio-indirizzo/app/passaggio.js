@@ -4,7 +4,7 @@
     const PREFIX = "recha.";
     const MOVED = "recha-passato";
     // Le scelte del dispositivo: passano, ma non sono progressi.
-    const CHOICES = ["lingua", "statistiche"];
+    const CHOICES = ["lingua", "aspetto", "statistiche"];
 
     const read = (key) => localStorage.getItem(PREFIX + key);
     const italian = { ITALIAN: true, ENGLISH: false }[read("lingua")]

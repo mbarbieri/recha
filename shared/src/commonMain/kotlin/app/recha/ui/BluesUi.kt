@@ -54,7 +54,6 @@ import app.recha.text.joined
 import app.recha.text.midSentence
 import app.recha.text.tr
 
-private val WRONG = Color(0xFFB23A12)
 
 /**
  * Il colore del grado. Le note alterate sono metà del grado sotto e metà di quello sopra, come nel livello 8.
@@ -120,11 +119,11 @@ private fun BoardDot(note: BluesNote, mark: Mark, lit: Boolean) {
         Box(
             Modifier.size(40.dp).clip(CircleShape).background(note.brush).border(4.dp, if (ringed) Color.White else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Text(note.label, style = display(18.sp), maxLines = 1, softWrap = false) }
+        ) { Text(note.label, style = display(18.sp, Palette.onTile), maxLines = 1, softWrap = false) }
         if (mark == Mark.RIGHT || mark == Mark.WRONG) {
             Box(
                 Modifier.align(Alignment.TopEnd).offset(4.dp, (-2).dp).size(20.dp).clip(CircleShape)
-                    .background(if (mark == Mark.RIGHT) Palette.good else WRONG).border(1.5.dp, Color.White, CircleShape),
+                    .background(if (mark == Mark.RIGHT) Palette.goodBadge else Palette.badBadge).border(1.5.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icon(if (mark == Mark.RIGHT) Icons.check else Icons.close, null, Modifier.size(14.dp), tint = Color.White) }
         }
@@ -201,19 +200,19 @@ internal fun LickContent(asking: Asking, question: LickQuestion, playing: Playin
             val note = shown.getOrNull(i)?.let(board::note)
             val corner = RoundedCornerShape(18.dp)
             val edge = when {
-                answered && shown === placed -> if (isRight(i)) Palette.good else WRONG
+                answered && shown === placed -> if (isRight(i)) Palette.goodOnTile else Palette.badOnTile
                 note != null -> Color.Transparent
-                i == placed.size -> Palette.blue
+                i == placed.size -> Palette.link
                 else -> Palette.lineStrong
             }
             Box(
                 Modifier.weight(1f).height(56.dp).clip(corner)
-                    .then(if (note != null) Modifier.background(note.brush) else Modifier.background(Color.White))
-                    .border(3.dp, edge, corner)
+                    .then(if (note != null) Modifier.background(note.brush) else Modifier.background(Palette.card))
+                    .tileBorder(3.dp, edge, corner)
                     .clickable(!answered && placed.size > question.given.size, role = Role.Button, onClick = model::removeTile)
                     .semantics { contentDescription = tr("Nota ${i + 1}: ${note?.label ?: "vuota"}", "Note ${i + 1}: ${note?.label ?: "empty"}") },
                 contentAlignment = Alignment.Center,
-            ) { if (note != null) Text(note.label, style = display(24.sp)) }
+            ) { if (note != null) Text(note.label, style = display(24.sp, Palette.onTile)) }
         }
     }
     Board(board, litPoint(playing), asking.leftHanded, { answered || it in question.marked }, model::touch) { position ->
@@ -240,10 +239,10 @@ internal fun BluesChordContent(asking: Asking, question: BluesChordQuestion, pla
             val corner = RoundedCornerShape(22.dp)
             Box(
                 Modifier.weight(1f).height(92.dp).clip(corner).background(chord.root.color)
-                    .border(4.dp, optionBorder(chord, asking, Color.Transparent), corner)
+                    .tileBorder(4.dp, tileOptionBorder(chord, asking), corner)
                     .selectable(chord == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(chord) },
                 contentAlignment = Alignment.Center,
-            ) { Text(chord.label, style = display(32.sp), maxLines = 1) }
+            ) { Text(chord.label, style = display(32.sp, Palette.onTile), maxLines = 1) }
         }
     }
     if (answered) Stairs(BluesChord.entries.map { it.root }, playing?.cue, 150.dp, Modifier.padding(top = 18.dp))
@@ -270,21 +269,21 @@ internal fun TwelveBarContent(asking: Asking, question: TwelveBarQuestion, playi
                 row.forEach { bar ->
                     val chord = TWELVE_BARS[bar - 1]
                     val corner = RoundedCornerShape(20.dp)
-                    val edge = if (lit == bar) Palette.ink else optionBorder(answerOf(bar), asking, Color.Transparent)
+                    val edge = if (lit == bar) Palette.ink else tileOptionBorder(answerOf(bar), asking)
                     val start = !question.rows && bar == question.from
                     Box(
-                        Modifier.weight(1f).height(76.dp).clip(corner).background(chord.root.color).border(4.dp, edge, corner)
+                        Modifier.weight(1f).height(76.dp).clip(corner).background(chord.root.color).tileBorder(4.dp, edge, corner)
                             .selectable(answerOf(bar) == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(answerOf(bar)) }
                             .semantics { contentDescription = tr("Battuta $bar, accordo ${chord.roman}", "Bar $bar, ${chord.roman} chord") + if (start) tr(", partenza", ", start") else "" },
                         contentAlignment = Alignment.Center,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(chord.roman, style = display(24.sp), maxLines = 1)
-                            Text("$bar", style = body(13.sp, weight = FontWeight.SemiBold))
+                            Text(chord.roman, style = display(24.sp, Palette.onTile), maxLines = 1)
+                            Text("$bar", style = body(13.sp, Palette.onTile, FontWeight.SemiBold))
                         }
                         if (start) {
                             Box(
-                                Modifier.align(Alignment.TopStart).padding(6.dp).size(20.dp).clip(CircleShape).background(Palette.ink),
+                                Modifier.align(Alignment.TopStart).padding(6.dp).size(20.dp).clip(CircleShape).background(Palette.onTile),
                                 contentAlignment = Alignment.Center,
                             ) { Icon(Icons.play, tr("Partenza", "Start"), Modifier.size(14.dp), tint = Color.White) }
                         }

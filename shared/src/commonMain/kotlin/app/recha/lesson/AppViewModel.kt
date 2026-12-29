@@ -270,6 +270,7 @@ class AppViewModel(
 
     init {
         Language.current = progress.language()
+        Appearance.current = progress.appearance
         progress.startRating()
         statistics?.turn(progress.statistics)
     }
@@ -347,6 +348,11 @@ class AppViewModel(
 
     fun openSettings() {
         screen = SettingsScreen(guitar(), rhythm(), loops(), pathFinished(), !progress.skipsTapping, progress.languageChoice, progress.statistics.takeIf { statistics != null })
+    }
+
+    fun setAppearance(choice: Appearance) {
+        progress.appearance = choice
+        Appearance.current = choice
     }
 
     fun setLanguage(choice: LanguageChoice) {

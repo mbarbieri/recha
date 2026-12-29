@@ -26,6 +26,7 @@ globalThis.ponte = (() => {
             return true;
         };
         choice("lingua", ["PHONE", "ITALIAN", "ENGLISH"]);
+        choice("aspetto", ["PHONE", "LIGHT", "DARK"]);
         if (choice("statistiche", ["false"])) localStorage.setItem("umami.disabled", "1");
         return { text, print };
     }
@@ -258,6 +259,7 @@ globalThis.ponte = (() => {
 
         languages: () => navigator.languages.join(","),
         setLanguage: (code) => { document.documentElement.lang = code; },
+        setDark: (dark) => globalThis.tema.setDark(dark),
         uptimeMillis: () => performance.now(),
         onVisible(changed) {
             document.addEventListener("visibilitychange", () => changed(!document.hidden));

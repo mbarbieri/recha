@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -146,6 +147,15 @@ fun Modifier.raised(color: Color, edge: Color, radius: Dp, depth: Dp = 4.dp) = d
     drawRoundRect(color, size = Size(size.width, size.height - depth.toPx()), cornerRadius = corner)
 }
 
+/**
+ * Il bordo di una tessera colorata. Sul fondo scuro il verde e il rosso di una risposta si confonderebbero con il colore della tessera:
+ * tra i due resta visibile una riga di fondo.
+ */
+fun Modifier.tileBorder(width: Dp, color: Color, shape: Shape): Modifier {
+    val outcome = Palette.dark && (color == Palette.goodOnTile || color == Palette.badOnTile)
+    return border(width, color, shape).then(if (outcome) Modifier.border(width + 3.dp, Palette.background, shape) else Modifier)
+}
+
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Box(
@@ -172,7 +182,7 @@ fun SecondaryButton(
         modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
+            .background(Palette.card)
             .border(2.dp, edge, RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -191,8 +201,8 @@ fun ListenButton(text: String, playing: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 72.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(Palette.ink)
-            .border(4.dp, if (playing) Palette.yellow else Palette.ink, RoundedCornerShape(24.dp))
+            .background(Palette.band)
+            .border(4.dp, if (playing) Palette.yellow else Palette.band, RoundedCornerShape(24.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
@@ -206,8 +216,8 @@ fun ListenButton(text: String, playing: Boolean, onClick: () -> Unit) {
 /** Numero del grado; accanto all'1 c'è una casa. */
 @Composable
 fun RowScope.DegreeLabel(degree: Degree, size: Int) {
-    Text(DegreeNames.current.short(degree), style = display(size.sp))
-    if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size((size * 0.7f).dp), tint = Palette.ink)
+    Text(DegreeNames.current.short(degree), style = display(size.sp, Palette.onTile))
+    if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size((size * 0.7f).dp), tint = Palette.onTile)
 }
 
 /**
@@ -252,8 +262,8 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
                 if (degree != null && whole) {
                     // I gradini sono stretti: la casa sta sotto il numero.
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(flat?.label ?: DegreeNames.current.short(degree), style = display(22.sp), maxLines = 1)
-                        if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = Palette.ink)
+                        Text(flat?.label ?: DegreeNames.current.short(degree), style = display(22.sp, Palette.onTile), maxLines = 1)
+                        if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = Palette.onTile)
                     }
                 } else if (degree != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -288,7 +298,7 @@ fun MelodyLine(
                 )
             }
             val visible = points.take(drawnUpTo + 1)
-            if (connected) visible.zipWithNext { a, b -> drawLine(Palette.blue, a, b, 5.dp.toPx(), StrokeCap.Round) }
+            if (connected) visible.zipWithNext { a, b -> drawLine(Palette.link, a, b, 5.dp.toPx(), StrokeCap.Round) }
             visible.forEachIndexed { i, point ->
                 if (i == active) {
                     drawCircle(Palette.yellow, radius * 1.4f, point)
@@ -338,7 +348,7 @@ fun RhythmDrawing(rhythm: Rhythm, active: Int?, modifier: Modifier = Modifier, h
             Box(
                 Modifier.weight(1f).height(height).clip(RoundedCornerShape(14.dp))
                     .background(if (i == active) Palette.yellow else Color.Transparent).padding(vertical = 9.dp),
-            ) { FigureDrawing(figure, Modifier.fillMaxSize()) }
+            ) { FigureDrawing(figure, Modifier.fillMaxSize(), if (i == active) Palette.onTile else Palette.ink) }
         }
     }
 }

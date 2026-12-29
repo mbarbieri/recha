@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +50,7 @@ internal fun ChordTypeContent(asking: Asking, question: ChordTypeQuestion, playi
                     .fillMaxWidth()
                     .heightIn(min = if (question.choices.size > 3) 58.dp else 72.dp)
                     .clip(corner)
-                    .background(if (type == asking.selection) Color(0xFFE3EAFD) else Color.White)
+                    .background(if (type == asking.selection) Palette.selected else Palette.card)
                     .border(3.dp, optionBorder(type, asking, Palette.line), corner)
                     .selectable(type == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(type) }
                     .padding(8.dp),
@@ -78,11 +77,11 @@ internal fun CompleteContent(asking: Asking, question: CompleteQuestion, playing
                     .weight(1f)
                     .height(80.dp)
                     .clip(corner)
-                    .background(if (hidden) Color.White else chord.harmony.root.color)
+                    .background(if (hidden) Palette.card else chord.harmony.root.color)
                     .border(if (lit) 5.dp else 3.dp, if (lit) Palette.ink else if (hidden) Palette.lineStrong else chord.harmony.root.color, corner)
                     .semantics(mergeDescendants = true) { contentDescription = tr("Accordo ${i + 1}: ${if (hidden) "da trovare" else chord.harmony.label}", "Chord ${i + 1}: ${if (hidden) "to find" else chord.harmony.label}") },
                 contentAlignment = Alignment.Center,
-            ) { Text(if (hidden) "?" else chord.harmony.label, style = display(30.sp), maxLines = 1) }
+            ) { Text(if (hidden) "?" else chord.harmony.label, style = display(30.sp, if (!hidden) Palette.onTile else Palette.ink), maxLines = 1) }
         }
     }
     HarmonyChoices(question.choices, asking, model)
@@ -107,10 +106,10 @@ internal fun ChromaticContent(asking: Asking, question: ChromaticQuestion, playi
                     .height(92.dp)
                     .clip(corner)
                     .background(chromatic.halves)
-                    .border(4.dp, optionBorder(chromatic, asking, Color.Transparent), corner)
+                    .tileBorder(4.dp, tileOptionBorder(chromatic, asking), corner)
                     .selectable(chromatic == asking.selection, enabled = !answered, role = Role.RadioButton) { model.select(chromatic) },
                 contentAlignment = Alignment.Center,
-            ) { Text(chromatic.label, style = display(if (question.choices.size > 3) 28.sp else 34.sp), maxLines = 1) }
+            ) { Text(chromatic.label, style = display(if (question.choices.size > 3) 28.sp else 34.sp, Palette.onTile), maxLines = 1) }
         }
     }
 }

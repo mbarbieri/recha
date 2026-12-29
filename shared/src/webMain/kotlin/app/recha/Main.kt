@@ -22,6 +22,7 @@ import app.recha.resources.fredoka_600
 import app.recha.resources.noto_music
 import app.recha.text.Language
 import app.recha.ui.DialogHost
+import app.recha.ui.Palette
 import app.recha.ui.RechaApp
 import app.recha.ui.RechaTheme
 import app.recha.ui.listenForBack
@@ -50,6 +51,7 @@ fun main() {
         }
         if (ready && null !in fonts) {
             RechaTheme { DialogHost { RechaApp(model, files) } }
+            LaunchedEffect(Palette.dark) { Bridge.setDark(Palette.dark) }
             LaunchedEffect(Unit) { Bridge.ready() }
         }
     }

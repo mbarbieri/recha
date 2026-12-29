@@ -12,7 +12,25 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="fennec.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icone/apple-180.png">
+    <script>
+        // Il tema scelto nell'app, o quello del telefono: si applica subito, prima che l'app sia pronta.
+        globalThis.tema = {
+            setDark(dark) {
+                document.documentElement.classList.toggle("scuro", dark);
+                document.querySelector("meta[name=theme-color]").content = dark ? "#0F172B" : "#F2F5FC";
+            },
+        };
+        {
+            let choice = null;
+            try { choice = localStorage.getItem("recha.aspetto"); } catch {}
+            tema.setDark(choice === "DARK" || choice !== "LIGHT" && matchMedia("(prefers-color-scheme: dark)").matches);
+        }
+    </script>
     <style>
+        html { color-scheme: light; }
+        html.scuro { color-scheme: dark; }
+        html.scuro, html.scuro body { background: #0F172B; }
+        html.scuro #attesa { color: #A6B2CE; }
         html, body { margin: 0; height: 100%; overflow: hidden; background: #F2F5FC; overscroll-behavior: none; }
         /* Da qui il programma legge lo spazio della barra in fondo allo schermo. */
         html { padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
