@@ -98,12 +98,32 @@ class RatingTest {
         assertEquals(1000, points)
     }
 
-    @Test fun `i percorsi facoltativi hanno un punteggio a parte`() {
-        answer(Exercise.rhythm, 80)
-        assertEquals(0, points)
+    @Test fun `ogni percorso facoltativo dà fino a cento punti extra, che non contano nei mille`() {
         assertTrue(progress.rating().extras.isEmpty())
         progress.rhythm = true
-        assertEquals(mapOf(Track.RHYTHM to 1000), progress.rating().extras)
+        assertEquals(mapOf(Track.RHYTHM to 0), progress.rating().extras)
+        answer(Exercise.rhythm + Exercise.guitar, 80)
+        assertEquals(0, points)
+        assertNull(progress.saveRating())
+        assertEquals(mapOf(Track.GUITAR to 100, Track.RHYTHM to 100), progress.rating().extras)
+        assertEquals(200, progress.rating().extra)
+    }
+
+    @Test fun `accendere o spegnere un percorso non toglie punti extra`() {
+        answer(Exercise.loops.filter { !it.needsGuitar }, 80)
+        answer(Exercise.path.take(5), 60)
+        val before = progress.rating()
+        assertEquals(100, before.extra)
+        progress.loops = true
+        progress.guitar = true
+        assertEquals(before.extra, progress.rating().extra)
+        assertEquals(before.points, points)
+        progress.loops = false
+        progress.guitar = false
+        assertEquals(before.extras, progress.rating().extras)
+        // Gli esercizi dei giri alla chitarra compensano gli errori negli altri, ma non si passa il massimo.
+        answer(Exercise.loops, 80)
+        assertEquals(100, progress.rating().extras[Track.LOOPS])
     }
 
     @Test fun `un traguardo si festeggia una volta e resta`() {

@@ -227,9 +227,16 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         return if (level(exercise) > 1 || skill(exercise).acquired) Rating.PASSED.drop(known.length) + known else known
     }
 
-    private fun points(max: Int, exercises: List<Exercise>) =
-        // Chi non può battere il tempo deve poter arrivare comunque al massimo.
-        Rating.points(max, exercises.filter { !(skipsTapping && it.tapping) }.map { Rating.share(it, level(it), answers(it)) })
+    private fun points(max: Int, all: List<Exercise>): Int {
+        // Chi non può battere il tempo deve poter arrivare comunque al massimo, e così chi non suona la chitarra.
+        val exercises = all.filter { !(skipsTapping && it.tapping) }
+        return Rating.points(max, exercises.map { Rating.share(it, level(it), answers(it)) }, exercises.count { !it.needsGuitar })
+    }
+
+    /** I punti extra dei percorsi facoltativi accesi o già cominciati: accenderne o spegnerne uno non ne toglie. */
+    private fun extras() = (Track.entries - Track.MAIN)
+        .associateWith { track -> points(Rating.EXTRA_MAX, Exercise.entries.filter { it.track == track }) }
+        .filter { (track, points) -> points > 0 || track in extraTracks }
 
     /** Il punteggio di bravura. I giorni di pausa non lo cambiano. */
     fun rating(): Rating {
@@ -241,7 +248,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
             Milestone.of(maxOf(stages.sumOf { it.points }, store.getInt(MILESTONE, 0))),
             past(days.filter { it < today() }.maxOrNull()),
             past(days.filter { it.daysUntil(today()) in 30..60 }.maxOrNull()),
-            extraTracks.associateWith { track -> points(Rating.MAX, Exercise.entries.filter { it.track == track && (guitar || !it.needsGuitar) }) },
+            extras(),
         )
     }
 
