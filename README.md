@@ -1,10 +1,10 @@
 # Recha
 
-**[Try a question and download the app](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the web version](https://matteo.barbieri.xyz/recha/app/)**
+**[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear, for Android and for the web (iPhone included). Version 0.41 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.41 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
-The web version has the same exercises and screens. On iPhone, open it in Safari and add it to the Home Screen: it then opens like an app and works offline.
+There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
 The app is in English and Italian. It follows the phone's language, and you can change it in Settings.
 
@@ -31,7 +31,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
   The third part is about secondary dominants (V7/V, V7/vi, V7/ii, V7/IV): tell a minor chord from a dominant with the same root, tell which chord a dominant pulls toward, write a loop that contains one or two of them.
   The fourth and last part puts the same loops on the guitar: name a chord from its sound, with fingering diagrams, write a strummed loop, also with a capo, follow the roots of power chords on the two low strings. It joins the lessons only if the guitar path is on too.
 - **Settings:** from the gear at the top. Language, light or dark theme (or the same as the phone), guitar in lessons, rhythm path in lessons, chord loops in lessons, left-handed fretboard, tapping the beat, your progress.
-- **Your progress is yours:** from Settings you can export it to a text file, import it on another device (from Android to the web version and back too) or reset everything. The language and the theme stay as they are on each device.
+- **Your progress is yours:** from Settings you can export it to a text file, import it on another device or reset everything. The language and the theme stay as they are on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
   Old mistakes can be won back, days off cost nothing, and 1000 takes all eight levels without a recent mistake. In the daily session, missing a question harder than the path costs nothing.
   At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. Each optional path adds up to 100 extra points, shown next to the score (850 +100): they do not count towards the 1000, and turning a path off keeps them.
@@ -67,6 +67,8 @@ The modes, in two parts, always over a drone:
 - **Phrygian, Lydian and Locrian:** the other notes that change (2 or ♭2, 4 or ♯4, 5 or ♭5); all the modes; repeat the phrase.
 
 ## Building
+
+The app is released only on the web. The same code still builds an Android app, which is also where the tests run.
 
 You need JDK 17 or later and Android SDK 36. Android Studio opens this folder directly.
 
