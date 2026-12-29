@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.recha.audio.Clip
 import app.recha.audio.Playing
 import app.recha.lesson.AppViewModel
+import app.recha.lesson.Dots
 import app.recha.lesson.Key
 import app.recha.lesson.LessonScreen
 import app.recha.lesson.Line
@@ -66,8 +67,9 @@ import app.recha.lesson.Reading
 import app.recha.lesson.THEORY
 import app.recha.lesson.TheoryExample
 import app.recha.lesson.Topic
-import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Degree
+import app.recha.music.Fretboard
+import app.recha.music.TWELVE_BARS
 import app.recha.music.scale
 import app.recha.text.tr
 
@@ -165,7 +167,9 @@ private fun PagePicture(reading: Reading, cue: Int?, model: AppViewModel) {
             Steps(example.steps, cue, model::chooseExample)
         }
         Picture.KEYS -> Keyboard(example.keys, reading.page.examples.flatMap { it.keys }.maxOf { it.semitones }, cue) { model.playTheoryNote(it, it) }
-        Picture.BEATS -> BeatRow(BEATS_PER_BAR, numbered = true) { it == cue }
+        Picture.BEATS -> BeatRow(example.beats, numbered = true) { it == cue }
+        Picture.BOARD -> TheoryBoard(example.dots!!, reading.page.examples.mapNotNull { it.dots }, cue, model)
+        Picture.TWELVE_BARS -> TwelveBars(cue)
     }
 }
 
@@ -221,6 +225,37 @@ private fun Keyboard(keys: List<Key>, last: Int, cue: Int?, onTap: (Int) -> Unit
     }
 }
 
+/** Solo le corde e i tasti che servono alla pagina; se un esempio sposta la mano, i tasti sono i suoi. */
+@Composable
+private fun TheoryBoard(dots: Dots, all: List<Dots>, cue: Int?, model: AppViewModel) {
+    val shown = all.flatMap { it.positions }
+    val frets = all.filter { it.home == dots.home }.flatMap { it.positions }.map { it.fret }
+    Board(
+        Fretboard(dots.home, dots.mode), cue, model.leftHanded, { it in dots.positions }, model::playTheoryString,
+        strings = (shown.minOf { it.string }..shown.maxOf { it.string }).toList(), frets = (frets.min()..maxOf(frets.max(), frets.min() + 3)).toList(),
+    ) { if (it in dots.positions) Mark.NUMBER else Mark.NOTHING }
+}
+
+/** Le 12 battute del blues, con i colori degli accordi. */
+@Composable
+private fun TwelveBars(cue: Int?) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TWELVE_BARS.withIndex().chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (i, chord) ->
+                    val shape = RoundedCornerShape(16.dp)
+                    val name = tr("Battuta ${i + 1}, accordo ${chord.roman}", "Bar ${i + 1}, ${chord.roman} chord")
+                    Box(
+                        Modifier.weight(1f).height(60.dp).clip(shape).background(chord.root.color).border(4.dp, if (cue == i + 1) Palette.ink else Color.Transparent, shape)
+                            .clearAndSetSemantics { contentDescription = name },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(chord.roman, style = display(22.sp, Palette.onTile), maxLines = 1) }
+                }
+            }
+        }
+    }
+}
+
 /** I tasti hanno i loro colori anche nel tema scuro. */
 private val KEY_BLACK = Color(0xFF17233F)
 private val KEY_EDGE = Color(0xFFC3CEE4)
@@ -230,7 +265,7 @@ private val KEY_CUE = Color(0xFF2F4FDB)
 private fun ExampleChoices(reading: Reading, playing: Playing?, model: AppViewModel) {
     val examples = reading.page.examples
     if (examples.size == 1) return Listen(examples.single().label.text, playing, model)
-    val drawn = examples.any { it.line != null || it.rhythm != null }
+    val drawn = examples.any { it.drawn }
     val short = !drawn && examples.maxOf { it.label.text.length } <= (if (examples.size == 2) 16 else 11) && LocalDensity.current.fontScale <= 1.2f
     if (short) {
         Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -258,6 +293,9 @@ private fun Choice(example: TheoryExample, reading: Reading, i: Int, cue: Int?, 
         }
         example.line?.let { line -> LineDrawing(line, reading.page.examples.mapNotNull { it.line }, cue, Modifier.fillMaxWidth().height(if (reading.page.examples.size > 2) 58.dp else 88.dp)) }
         example.rhythm?.let { RhythmDrawing(it, cue, Modifier.fillMaxWidth()) }
+        example.cells?.let { CellRow(it.cells, cue, Modifier.fillMaxWidth(), it.bar) }
+        if (example.chords.isNotEmpty()) ChordChips(example.chords, cue, Modifier.fillMaxWidth(), 52.dp, 22.sp)
+        example.guitar?.let { GuitarShapesRow(it.key, it.chords, cue, model.leftHanded) }
     }
 }
 

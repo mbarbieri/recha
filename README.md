@@ -2,7 +2,7 @@
 
 **[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.40 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.41 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -10,7 +10,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 
 - **Today's lesson:** 12 questions chosen from your progress. First a review, then a new exercise, then mixed questions.
 - **A bit of theory:** when a new topic arrives, two or three short pages explain it before its first exercise, one idea and one sound at a time: what home is and why it's called the tonic, half steps, intervals, chords, keys.
-  There are 14 short lessons across the eight levels. You can skip them, and read them again from the Path, under the name of the level.
+  There are 14 short lessons across the eight levels, and 17 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
 - **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
@@ -96,7 +96,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `audio/`: `SampleRenderer` builds the audio from samples; `AndroidPlayer` and `WebPlayer` play it and report which note is sounding.
 - `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`), question generation and explanations of mistakes.
 - `lesson/`: `LessonPlan` chooses what to do today, `Progress` saves stages, reviews and days.
-- `lesson/Theory.kt` and `ui/TheoryUi.kt`: the short theory lessons, their pages and drawings. Each one is tied to the exercise it introduces.
+- `lesson/Theory.kt`, `lesson/OptionalTheory.kt` (guitar, rhythm and chord loops) and `ui/TheoryUi.kt`: the short theory lessons, their pages and drawings. Each one is tied to the exercise it introduces.
 - `lesson/Backup.kt`: the progress file, one value per line. Every new value saved by `Progress` must be listed there too, or it would be left out; `BackupTest` checks it.
 - `lesson/DailySession.kt`: themes, difficulty and questions of the daily session.
 - `audio/Microphone.kt`, with `AndroidMicrophone` and `WebMicrophone`: the pitch of the voice for "Sing home". The audio is not saved.
