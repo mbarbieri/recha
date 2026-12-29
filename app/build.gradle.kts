@@ -15,8 +15,8 @@ android {
         applicationId = "app.recha"
         minSdk = 26
         targetSdk = 36
-        versionCode = 45
-        versionName = "0.45"
+        versionCode = 46
+        versionName = "0.46"
     }
 
     // La chiave privata sta fuori dal repository. firma.properties contiene storeFile (relativo a quel file),

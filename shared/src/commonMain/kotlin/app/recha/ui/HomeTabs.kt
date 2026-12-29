@@ -474,16 +474,23 @@ private fun Node(skill: Skill, focus: Boolean) {
 @Composable
 private fun NodeLabel(skill: Skill, screen: HomeScreen, focus: Boolean, align: TextAlign, modifier: Modifier) {
     val exercise = skill.exercise
+    // Imparata e ancora da cominciare si capiscono dall'icona: lì lo stato lo sentono solo i lettori di schermo.
+    val later = !skill.acquired && !focus && !exercise.optional && !skill.introduced
+    val learned = skill.acquired && (exercise.optional || skill.due!! > screen.today)
     val status = when {
-        skill.acquired -> if (exercise.optional || skill.due!! > screen.today) tr("Imparata", "Acquired") else tr("Da ripassare", "Due for review")
+        skill.acquired -> if (learned) tr("Imparata", "Acquired") else tr("Da ripassare", "Due for review")
         focus -> if (skill.introduced) tr("Oggi: ${exercise.levels[skill.level - 1].midSentence()}", "Today: ${exercise.levels[skill.level - 1].midSentence()}") else tr("Oggi, per la prima volta", "Today, for the first time")
         exercise.optional -> tr("Facoltativo", "Optional")
         skill.introduced -> tr("Difficoltà ${skill.level} di ${exercise.levels.size}", "Stage ${skill.level} of ${exercise.levels.size}")
         else -> tr("Dopo", "Later")
     }
     Column(modifier) {
-        Text(exercise.title, style = body(16.sp, weight = FontWeight.Bold), textAlign = align, modifier = Modifier.fillMaxWidth(), maxLines = 2)
+        val iconOnly = learned || later
         Text(
+            exercise.title, style = body(16.sp, weight = FontWeight.Bold), textAlign = align, maxLines = 2,
+            modifier = Modifier.fillMaxWidth().then(if (iconOnly) Modifier.semantics { contentDescription = "${exercise.title}, $status" } else Modifier),
+        )
+        if (!iconOnly) Text(
             status, style = body(14.sp, if (focus) Palette.link else Palette.muted, if (focus) FontWeight.SemiBold else FontWeight.Normal),
             textAlign = align, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
