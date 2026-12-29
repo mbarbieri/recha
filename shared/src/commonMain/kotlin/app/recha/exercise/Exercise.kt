@@ -514,7 +514,12 @@ enum class Exercise(
 }
 
 /** Il percorso di tutti e quelli facoltativi, nell'ordine in cui si danno il turno. Il nome si salva nei progressi: non va cambiato. */
-enum class Track { MAIN, GUITAR, RHYTHM, LOOPS }
+enum class Track {
+    MAIN, GUITAR, RHYTHM, LOOPS;
+
+    /** I suoi livelli, o le sue tappe. */
+    val stages get() = Exercise.entries.filter { it.track == this }.let { it.first().stage..it.last().stage }
+}
 
 /** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
 private val INTERVAL_LEVELS = listOf("Tre intervalli" en "Three intervals", "Cinque intervalli" en "Five intervals", "Intervalli stretti" en "Narrow intervals", "Intervalli ampi" en "Wide intervals")

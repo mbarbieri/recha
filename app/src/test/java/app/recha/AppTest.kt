@@ -168,6 +168,12 @@ class AppTest {
         if ((model.screen as LessonScreen).content is Reading) model.skipTheory()
     }
 
+    /** Tutti i livelli aperti: ogni esercizio si salva. */
+    private fun openAll() {
+        progress.startStages()
+        Track.entries.forEach { progress.reach(it, it.stages.last) }
+    }
+
     private fun asking() = (model.screen as LessonScreen).content as Asking
     private fun wrong(asking: Asking): Any = when (val question = asking.question) {
         is OptionQuestion -> question.options.first { it != question.answer }
@@ -354,11 +360,14 @@ class AppTest {
         model.show(Tab.PATH)
         assertEquals(Exercise.SAME, (model.screen as HomeScreen).focus)
         lesson("piccolo")
+        // Il livello 2 torna com'era quando ci si arriva.
+        progress.reach(Track.MAIN, 2)
         assertEquals(2, progress.level(Exercise.NUMBER))
     }
 
     /** Ogni esercizio, a ogni gradino, con risposta giusta e sbagliata. */
     @Test fun tuttiGliEsercizi() {
+        openAll()
         compose.setContent { RechaTheme { RechaApp(model) } }
         for (exercise in Exercise.entries) for (level in exercise.levels.indices.map { it + 1 }) {
             val name = "es_${exercise.ordinal.toString().padStart(2, '0')}_${exercise.name}_$level"
@@ -381,6 +390,24 @@ class AppTest {
             if (level == 1) shot("${name}_3_giusto")
             model.goHome()
         }
+    }
+
+    @Test fun provaOltreIlLivello() {
+        progress.markWelcomed()
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.show(Tab.PATH)
+        compose.onNodeWithText("Uguale o diverso?").performScrollTo().performClick()
+        compose.onNodeWithText("È oltre il tuo livello.", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Annulla").performClick()
+        compose.onNodeWithText("Quale accordo è?").performScrollTo().performClick()
+        compose.onNodeWithText("È oltre il tuo livello.", substring = true).assertExists()
+        shot("oltre_il_livello_scelta")
+        compose.onNodeWithText("1. ", substring = true).performClick()
+        finishLesson()
+        compose.onNodeWithText("È oltre il tuo livello", substring = true).assertExists()
+        shot("oltre_il_livello_fine")
+        model.goHome()
+        assertTrue(progress.skills().none { it.introduced })
     }
 
     @Test fun percorsoChitarra() {
@@ -906,6 +933,7 @@ class AppTest {
         compose.onNodeWithText("in meno dell’ultima volta", substring = true).assertExists()
         shot("punteggio_scende")
 
+        progress.reach(Track.MAIN, 6)
         Exercise.path.filter { it.stage in 5..6 }.forEach { exercise -> repeat(60) { progress.record(exercise, true) } }
         day = day.plusDays(1)
         model.startChallenge()
@@ -919,6 +947,7 @@ class AppTest {
         assertEquals(Milestone.GOOD, (model.screen as EndScreen).rating?.milestone)
         shot("dopo_il_traguardo")
 
+        progress.reach(Track.MAIN, 8)
         Exercise.path.forEach { exercise -> repeat(80) { progress.record(exercise, true) } }
         model.show(Tab.PROGRESS)
         model.openRating()
@@ -1308,6 +1337,7 @@ class AppTest {
 
     @Test fun ricostruisciConLeTessere() {
         compose.setContent { RechaTheme { RechaApp(model) } }
+        openAll()
         progress.markIntroduced(Exercise.REBUILD)
         model.show(Tab.PATH)
         compose.onNodeWithText("Ricostruisci").performScrollTo().performClick()
@@ -1361,6 +1391,7 @@ class AppTest {
 
     @Test fun laDifficoltaSceltaValeDallaPrimaRisposta() {
         val store = context.getSharedPreferences("progressi", Context.MODE_PRIVATE)
+        openAll()
         val before = store.all
         practice(Exercise.PULL, 2)
         practice(Exercise.TAP, 2)
@@ -1523,8 +1554,8 @@ class AppTest {
         repeat(20) { progress.record(Exercise.SAME, true) }
         day = day.plusDays(1); progress.record(Exercise.SAME, true)
         progress.setLevel(Exercise.DIRECTION, 2); progress.record(Exercise.DIRECTION, false)
-        val before = progress.skills()
         model.show(Tab.PATH)
+        val before = progress.skills()
         compose.setContent { RechaTheme { RechaApp(model) } }
         shot("test_percorso_prima")
         compose.onNodeWithText("Sai già queste cose?").performScrollTo().performClick()
