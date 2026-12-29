@@ -130,12 +130,13 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
                 IconButton(model::openSettings) { Icon(Icons.gear, tr("Impostazioni", "Settings"), tint = Palette.ink) }
             }
             key(screen.tab) {
+                val scroll = rememberScrollState()
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
+                    Modifier.weight(1f).verticalScroll(scroll).padding(start = 24.dp, end = 24.dp, top = PATH_TOP, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     when (screen.tab) {
-                        Tab.PATH -> PathTab(screen, model)
+                        Tab.PATH -> PathTab(screen, model, scroll)
                         Tab.CHALLENGE -> ChallengeTab(screen)
                         Tab.PROGRESS -> ProgressTab(screen, model)
                     }
