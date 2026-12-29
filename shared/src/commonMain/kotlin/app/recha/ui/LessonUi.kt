@@ -152,6 +152,7 @@ import app.recha.lesson.Examples
 import app.recha.lesson.Guided
 import app.recha.lesson.GuidedBoard
 import app.recha.lesson.LessonScreen
+import app.recha.lesson.Reading
 import app.recha.music.Bar
 import app.recha.music.Cell
 import app.recha.music.Degree
@@ -204,6 +205,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
                 )
                 when (content) {
+                    is Reading -> error("La teoria ha la sua schermata")
                     is Guided -> GuidedContent(content, playing, model)
                     is GuidedBoard -> GuidedBoardContent(content, playing, model)
                     is Examples -> ExamplesContent(content, playing, model)
@@ -259,16 +261,17 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
             }
         }
     }
-    if (leaving) {
-        ModalDialog(
-            onDismiss = { leaving = false },
-            title = { Text(tr("Vuoi uscire?", "Do you want to leave?"), style = display(24.sp)) },
-            text = { Text(screen.leavingNote, style = body()) },
-            confirmButton = { TextButton(model::goHome) { Text(tr("Esci", "Leave"), style = display(16.sp, Palette.link)) } },
-            dismissButton = { TextButton({ leaving = false }) { Text(tr("Resta", "Stay"), style = display(16.sp, Palette.link)) } },
-        )
-    }
+    if (leaving) LeaveDialog(screen, model) { leaving = false }
 }
+
+@Composable
+internal fun LeaveDialog(screen: LessonScreen, model: AppViewModel, onStay: () -> Unit) = ModalDialog(
+    onDismiss = onStay,
+    title = { Text(tr("Vuoi uscire?", "Do you want to leave?"), style = display(24.sp)) },
+    text = { Text(screen.leavingNote, style = body()) },
+    confirmButton = { TextButton(model::goHome) { Text(tr("Esci", "Leave"), style = display(16.sp, Palette.link)) } },
+    dismissButton = { TextButton(onStay) { Text(tr("Resta", "Stay"), style = display(16.sp, Palette.link)) } },
+)
 
 @Composable
 private fun TopBar(screen: LessonScreen, onClose: () -> Unit) {
@@ -332,33 +335,33 @@ private val Examples.explanation
         Exercise.SHAPE -> tr("Tre note disegnano una forma: conta solo se il suono sale o scende.", "Three notes draw a shape: all that matters is whether the sound goes up or down.")
         Exercise.MEMORY -> tr("Senti una breve melodia, poi una nota da sola. A volte era nella melodia, a volte no.", "You’ll hear a short melody, then a single note. Sometimes it was in the melody, sometimes not.")
         Exercise.MELODY -> tr("Senti due brevi melodie. Sono identiche, oppure cambia una nota.", "You’ll hear two short melodies. They’re identical, or one note changes.")
-        Exercise.ON_BEAT -> tr("Un clic accompagna la musica. A tempo cade insieme alla pulsazione, fuori tempo arriva prima o dopo.", "A click goes along with the music. On the beat it lands together with the pulse, off the beat it comes before or after.")
+        Exercise.ON_BEAT -> tr("Un clic accompagna la musica. Nel primo esempio va a tempo, nel secondo no.", "A click goes along with the music. In the first example it’s on the beat, in the second it isn’t.")
         Exercise.TAP -> tr("La pulsazione è il battito regolare che fa muovere il piede. Nel primo esempio la segna il clic.", "The pulse is the regular beat that makes your foot move. In the first example the click marks it.")
-        Exercise.RESOLVED -> tr("La nota di casa, o tonica, è quella su cui la melodia si riposa. Se si ferma altrove resta sospesa, come una frase a metà.", "Home is the note where the melody rests. If it stops anywhere else it’s left hanging, like half a sentence.")
-        Exercise.FIND_HOME -> tr("Ogni melodia ha una nota di riposo, la sua nota di casa. Ascolta la melodia, poi la nota.", "Every melody has a note of rest, its home. Listen to the melody, then the note.")
+        Exercise.RESOLVED -> tr("La prima melodia finisce sulla tonica. La seconda si ferma altrove e resta sospesa, come una frase a metà.", "The first melody ends at home. The second stops somewhere else and is left hanging, like half a sentence.")
+        Exercise.FIND_HOME -> tr("Ascolta una melodia, poi la sua nota di casa.", "Listen to a melody, then to its home note.")
         Exercise.HOME_OR_NOT -> tr("Gli accordi fanno sentire qual è la nota di casa. L’ultima nota può essere quella, oppure volerci arrivare.", "The chords let you hear where home is. The last note can be home, or want to get there.")
         Exercise.SING -> tr("Prima ascolta dove si riposa una melodia. Poi sentirai melodie sospese e canterai tu la nota di casa.", "First listen to where a melody rests. Then you’ll hear melodies left hanging and sing the home note yourself.")
         // Hanno il loro ascolto guidato, con i gradini della scala.
         Exercise.NUMBER, Exercise.REBUILD, Exercise.DEGREES, Exercise.DEGREE_MELODY,
         Exercise.SCALE_DEGREES, Exercise.MISSING, Exercise.SCALE_MELODY,
         -> ""
-        Exercise.PULL -> tr("Alcune note non sono di riposo e tendono verso quella accanto. Dopo ogni nota senti dove si ferma.", "Some notes aren’t restful and pull toward the one next to them. After each note you’ll hear where it settles.")
+        Exercise.PULL -> tr("Dopo ogni nota senti dove si ferma: su quella sopra o su quella sotto.", "After each note you’ll hear where it settles: on the one above or the one below.")
         Exercise.CHANGED -> tr("Senti due volte la stessa melodia, ma la seconda volta una nota è diversa. Conta in che punto si trova.", "You’ll hear the same melody twice, but the second time one note is different. Count where it is.")
-        Exercise.WIDER -> tr("Un intervallo è la distanza tra due note. Più le note sono lontane, più l’intervallo è ampio.", "An interval is the distance between two notes. The farther apart the notes, the wider the interval.")
+        Exercise.WIDER -> tr("Tre intervalli dalla stessa nota, dal più stretto al più ampio.", "Three intervals from the same note, from the narrowest to the widest.")
         Exercise.INTERVALS_UP -> tr("Ogni intervallo ha un nome. Una canzone che contiene quel salto aiuta a ricordarlo.", "Every interval has a name. A song that contains that leap helps you remember it.")
         Exercise.INTERVALS_DOWN -> tr("Gli stessi intervalli, ma dalla nota alta a quella bassa. In discesa cambiano anche le canzoni.", "The same intervals, but from the high note to the low one. Going down, the songs change too.")
         Exercise.INTERVALS_IN_KEY -> tr("Il nome dice quanti gradi si contano, compresi i due estremi: dall’1 al 5 è una quinta.", "The name tells you how many degrees you count, including both ends: from 1 to 5 is a fifth.")
         Exercise.FIND_INTERVAL -> tr("Senti tre coppie che partono dalla stessa nota. Una sola contiene l’intervallo che cerchi: ripassa come suonano.", "You’ll hear three pairs that start from the same note. Only one contains the interval you’re looking for: refresh how they sound.")
         Exercise.INTERVALS_TOGETHER -> tr("Le due note suonano insieme. Dopo ogni coppia le senti anche una alla volta.", "The two notes play together. After each pair you’ll also hear them one at a time.")
-        Exercise.CHORD_QUALITY -> tr("Un accordo è formato da più note suonate insieme. Quello maggiore ha un suono più luminoso, quello minore più scuro: cambia solo la nota in mezzo.", "A chord is several notes together. Major sounds brighter, minor darker: only the middle note changes.")
+        Exercise.CHORD_QUALITY -> tr("Due accordi dalla stessa fondamentale: cambia solo la terza, la nota in mezzo.", "Two chords on the same root: only the third changes, the note in the middle.")
         Exercise.TOP_VOICE -> tr("Quando un accordo segue l’altro, la nota più alta disegna una melodia. Dopo gli accordi la senti da sola.", "When one chord follows another, the highest notes draw a melody. After the chords you’ll hear it on its own.")
         Exercise.BASS_VOICE -> tr("Il basso è la nota più grave, quella che regge l’accordo. Dopo gli accordi lo senti da solo.", "The bass is the lowest note, the one that holds up the chord. After the chords you’ll hear it on its own.")
-        Exercise.CHORDS -> tr("Ogni accordo prende il numero dal grado su cui sta il basso, scritto in cifre romane. Il I è riposo, il V vuole tornarci", "Each chord takes its number from the degree the bass is on, written in Roman numerals. The I is rest, the V wants to go back to it") +
-            if (items.size > 2) tr(", il IV se ne allontana.", ", the IV moves away from it.") else "."
-        Exercise.MODE -> tr("Una tonalità può essere maggiore, più luminosa, o minore, più scura. La tonica, cioè la nota di casa, resta la stessa: cambia soprattutto il 3.", "A key can be major, brighter, or minor, darker. Home stays the same: what changes most is the 3.")
+        Exercise.CHORDS -> tr("Qui al basso c’è sempre la fondamentale: è lei a dirti che accordo è.", "Here the root is always in the bass: it tells you which chord it is.") +
+            if (items.size > 2) tr(" La novità è il IV, che si allontana dal I.", " What’s new is the IV, which moves away from the I.") else ""
+        Exercise.MODE -> tr("La stessa musica, prima in maggiore e poi in minore. Cambia soprattutto il 3.", "The same music, first in major and then in minor. What changes most is the 3.")
         Exercise.MINOR_DEGREES -> ""
-        Exercise.CHORD_TYPES -> tr("A un accordo si può aggiungere una quarta nota, la settima, che ne cambia il colore. Senti le note una alla volta e poi insieme.", "You can add a fourth note to a chord, the seventh, which changes its color. You’ll hear the notes one at a time and then together.")
-        Exercise.INVERSIONS -> tr("Al basso non c’è sempre la fondamentale, la nota che dà il nome all’accordo. Se c’è la terza o la quinta, è un rivolto.", "The bass isn’t always the root, the note that names the chord. If it’s the third or the fifth, it’s an inversion.")
+        Exercise.CHORD_TYPES -> tr("Dalla stessa fondamentale, senti le note una alla volta e poi insieme.", "From the same root, you’ll hear the notes one at a time and then together.")
+        Exercise.INVERSIONS -> tr("Lo stesso accordo, ogni volta con un’altra sua nota al basso.", "The same chord, each time with another of its notes in the bass.")
         Exercise.COLOR_CHORDS -> tr("Le cifre minuscole indicano accordi minori. ", "Lowercase numerals mean minor chords. ") +
             (if (items.size > 3) tr("Il ii prepara il V, il vi somiglia al I.", "The ii leads to the V, the vi resembles home.") else if (items.first().first.startsWith("ii")) tr("Il ii somiglia al IV e di solito prepara il V.", "The ii resembles the IV and usually leads to the V.") else tr("Il vi somiglia al I, ma è più scuro.", "The vi resembles the I, but it’s darker."))
         Exercise.COMPLETE -> tr("Questi giri si trovano in moltissime canzoni. Nelle domande manca un accordo: segui il basso per trovarlo.", "You’ll find these progressions in countless songs. In the questions one chord is missing: follow the bass to find it.") +
@@ -391,7 +394,7 @@ private val Examples.explanation
         }
         Exercise.OUTSIDE -> tr("La musica vera a volte tocca note che non stanno nella scala. Dopo la nota senti tutta la scala: c’era o no?", "Real music sometimes touches notes that aren’t in the scale. After the note you’ll hear the whole scale: was it there or not?")
         Exercise.CHROMATIC -> tr("Tra due gradi a volte c’è una nota in più. ♭ vuol dire mezzo tono più bassa del numero, ♯ mezzo tono più alta.", "Between two degrees there’s sometimes an extra note. ♭ means a half step lower than the number, ♯ a half step higher.")
-        Exercise.KEY_CHANGE -> tr("A metà strada la musica può cambiare tonalità: la nota di casa, la tonica, diventa un’altra. Alla fine senti la tonica dell’inizio e poi quella d’arrivo.", "Halfway through, the music may find a new home. At the end you’ll hear the home it started from, then the one it reached.")
+        Exercise.KEY_CHANGE -> tr("Dopo la musica senti la tonica dell’inizio e poi quella d’arrivo.", "After the music you’ll hear the home it started from, then the one it reached.")
         Exercise.NEW_KEY -> tr("Quando cambia la tonalità, la nuova tonica era già un grado della scala. Dopo la musica sali dalla vecchia tonica fino alla nuova.", "When home moves, the new note was already a degree of the scale. After the music you’ll climb from the old home to the new one.")
         Exercise.CHANGED_BAR -> tr("Una frase è divisa in battute da quattro battiti. La seconda volta cambia una nota: conta in quale battuta.", "A phrase is divided into bars of four beats. The second time one note changes: count which bar it’s in.")
         Exercise.TRANSCRIBE -> tr("Ora scrivi melodie celebri con i numeri. Il ritmo non conta e un numero vale in ogni ottava.", "Now you’ll write famous melodies in numbers. The rhythm doesn’t matter, and a number counts in any octave.")
@@ -413,7 +416,7 @@ private val Examples.explanation
         Exercise.PROGRESSION -> tr("Un giro è una fila di accordi. Questi tre reggono moltissime canzoni: segui il basso per riconoscerli.", "A progression is a series of chords. These three hold up countless songs: follow the bass to recognize them.")
         Exercise.STEP -> tr("Un passo porta al grado accanto della scala. Un salto ne scavalca almeno uno.", "A step goes to the next degree of the scale. A leap skips over at least one.")
         Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM ->
-            tr("Quattro clic danno il tempo, poi arrivano le note. Una semiminima dura un battito; due crome si dividono un battito.", "Four clicks set the tempo, then the notes come. A quarter note lasts one beat; two eighth notes share a beat.")
+            tr("Quattro clic danno il tempo, poi arrivano le note.", "Four clicks set the tempo, then the notes come.")
         Exercise.METER -> tr("I battiti si raggruppano in battute, e il primo di ogni battuta pesa di più: è l’1. Conta quanti battiti passano prima che torni.", "Beats come in groups called bars, and the first of each bar is the heaviest: it’s the 1. Count how many beats go by before it comes back.")
         Exercise.LENGTH -> tr("Ogni figura dice quanto dura una nota. La nota comincia su un clic: conta i clic finché smette.", "Each kind of note tells you how long it lasts. The note starts on a click: count the clicks until it stops.")
         Exercise.RESTS -> when (cells.last()) {
@@ -891,7 +894,7 @@ private fun ComposeContent(asking: Asking, question: ComposeQuestion, playing: P
 
 /** I battiti in fila; [lit] dice quali sono accesi. */
 @Composable
-private fun BeatRow(beats: Int, modifier: Modifier = Modifier, numbered: Boolean = false, lit: (Int) -> Boolean) {
+internal fun BeatRow(beats: Int, modifier: Modifier = Modifier, numbered: Boolean = false, lit: (Int) -> Boolean) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         repeat(beats) { i ->
             val corner = RoundedCornerShape(14.dp)

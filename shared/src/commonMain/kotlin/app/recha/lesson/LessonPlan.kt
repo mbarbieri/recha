@@ -17,6 +17,11 @@ data class GuidedListening(val exercise: Exercise) : Step {
     override val phase = "Ascolto guidato" en "Guided listening"
 }
 
+/** Le pagine di teoria su un argomento, prima del suo primo esercizio. */
+data class Study(val topic: Topic) : Step {
+    override val phase = THEORY
+}
+
 /** Una domanda ancora da generare. [forced] ripropone la risposta di un errore precedente. */
 data class Ask(
     override val phase: Words,
@@ -24,6 +29,8 @@ data class Ask(
     val aidVisible: Boolean = false,
     val forced: Any? = null,
 ) : Step
+
+internal val THEORY = "Teoria" en "Theory"
 
 /** Mescola evitando, se si può, due domande uguali di seguito. */
 internal fun spread(exercises: List<Exercise>, random: Random): List<Exercise> {
@@ -115,11 +122,11 @@ class LessonPlan(
      * Con gli intervalli, i modi, gli accordi nuovi dei giri e «Componi con le pause» resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
      */
     private fun novelty(exercise: Exercise): List<Step> {
-        val level = skills.first { it.exercise == exercise }.level
+        val (_, level, introduced) = skills.first { it.exercise == exercise }
         if (level > 1 && !(level == 2 && exercise in NEW_DEGREE_AT_TWO)) {
             return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel }) + List(3) { Ask(TODAY, exercise) }
         }
-        return listOf(GuidedListening(exercise)) + List(3) { Ask("Novità" en "New", exercise, aidVisible = hasAid(exercise)) }
+        return study(exercise, introduced) + GuidedListening(exercise) + List(3) { Ask("Novità" en "New", exercise, aidVisible = hasAid(exercise)) }
     }
 
     /** Prima i ripassi in scadenza, poi gli ultimi errori, poi il resto. */
@@ -220,13 +227,17 @@ class LessonPlan(
             Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE, Exercise.POWER_CHORDS,
         )
 
+        /** La teoria arriva una volta sola, quando si incontra l'esercizio; poi si rilegge dal Percorso. */
+        private fun study(exercise: Exercise, introduced: Boolean): List<Step> =
+            listOfNotNull(Topic.introducing(exercise)?.takeIf { !introduced }?.let(::Study))
+
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */
         fun practice(exercise: Exercise, level: Int, introduced: Boolean): List<Step> {
             val count = if (exercise == Exercise.TAP || exercise == Exercise.SING) 5 else 10
             val questions = List(count) { i ->
                 Ask(exercise.levelWords[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
             }
-            return if (introduced && !exercise.listensAtEveryLevel) questions else listOf(GuidedListening(exercise)) + questions
+            return if (introduced && !exercise.listensAtEveryLevel) questions else study(exercise, introduced) + GuidedListening(exercise) + questions
         }
 
         /**
