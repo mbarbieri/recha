@@ -80,6 +80,7 @@ import app.recha.lesson.AppViewModel
 import app.recha.lesson.Appearance
 import app.recha.lesson.Ask
 import app.recha.lesson.Asking
+import app.recha.lesson.Backup
 import app.recha.lesson.DayState
 import app.recha.lesson.EndScreen
 import app.recha.lesson.Examples
@@ -814,6 +815,68 @@ class AppTest {
         shot("progressi")
         model.show(Tab.PATH)
         shot("percorso")
+    }
+
+    @Test fun statistiche() {
+        // Un file dei progressi con tre mesi di punteggi.
+        val first = LocalDate(2026, 12, 28)
+        day = LocalDate(2027, 4, 5)
+        val days = (0..98).filter { it % 9 != 4 }.map(first::plusDays)
+        val ratings = days.mapIndexed { i, day -> "bravura_$day=${50 + i * 5 / 2 - i % 5 * 3}" }
+        progress.restore(Backup.parse((listOf("Recha 1", "giorni=" + days.joinToString(",")) + ratings + "bravura_massima=300" + "lezioni_fatte=97" + "fine").joinToString("\n"))!!)
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 })
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.show(Tab.PROGRESS)
+        compose.onNodeWithText("Il tuo punteggio nel tempo").performScrollTo()
+        compose.onNodeWithText("97").assertExists()
+        compose.onNodeWithText("Qui vedrai quali gradi", substring = true).assertExists()
+        shot("statistiche_grafico")
+
+        listOf(Degree.ONE to 20, Degree.TWO to 17, Degree.THREE to 18, Degree.FOUR to 14).forEach { (degree, right) ->
+            repeat(20) { progress.recordDegree(degree, if (it < right) degree else Degree.at(degree.step - 1)) }
+        }
+        repeat(12) { progress.recordDegree(Degree.FIVE, Degree.FIVE) }
+        model.show(Tab.PROGRESS)
+        compose.onNodeWithText("Il 6 e il 7 arrivano con il livello 4", substring = true).assertExists()
+        compose.onNodeWithText("Il 3 e il 4").performScrollTo()
+        shot("statistiche_gradi")
+        model.setAppearance(Appearance.DARK)
+        compose.onNodeWithText("Il tuo punteggio nel tempo").performScrollTo()
+        shot("statistiche_scuro")
+        model.setAppearance(Appearance.PHONE)
+    }
+
+    /** Quasi due anni di punteggi, fino a 1000. */
+    @Test
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun statisticheSuSchermoPiccolo() {
+        val ratings = (0..650 step 3).map { "bravura_${day.plusDays(it - 650)}=${40 + it * 960 / 650}" }
+        progress.restore(Backup.parse((listOf("Recha 1", "giorni=$day") + ratings + "bravura_massima=1000" + "fine").joinToString("\n"))!!)
+        progress.languageChoice = LanguageChoice.ENGLISH
+        Exercise.path.forEach { exercise -> repeat(60) { progress.record(exercise, true) } }
+        Degree.entries.forEach { degree -> repeat(15) { progress.recordDegree(degree, if (it % 5 == 0) Degree.SIX else degree) } }
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.setLanguage(LanguageChoice.ENGLISH)
+        model.show(Tab.PROGRESS)
+        compose.onNodeWithText("days of practice", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Your score over time").performScrollTo()
+        shot("piccolo_statistiche_grafico")
+        compose.onNodeWithText("The ones you mix up most").performScrollTo()
+        shot("piccolo_statistiche_gradi")
+    }
+
+    @Test fun rispondereAggiornaLeStatistiche() {
+        practice(Exercise.NUMBER, 2)
+        val lessons = progress.stats().lessons
+        assertEquals(0, lessons)
+        finishLesson(correct = true)
+        val stats = progress.stats()
+        assertEquals(1, stats.lessons)
+        assertTrue(stats.degrees.isNotEmpty())
+        assertTrue(stats.degrees.all { it.right == it.given.size })
+        model.startChallenge()
+        finishLesson(correct = true)
+        assertEquals(1, progress.stats().lessons)
     }
 
     @Test fun punteggio() {
