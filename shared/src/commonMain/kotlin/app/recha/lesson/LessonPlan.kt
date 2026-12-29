@@ -75,9 +75,11 @@ class LessonPlan(
         return (next ?: waiting ?: started.minWithOrNull(compareBy({ it.stuck }, { it.level.toDouble() / it.exercise.required }, { it.mastery })))?.exercise
     }
 
-    private val mainFocus = focus(main, openStage(main))
+    /** Il livello, o la tappa, a cui si è arrivati in ogni percorso acceso. */
+    val openStages: Map<Track, Int> = extraSkills.mapValues { (_, track) -> openExtraStage(track) } + (Track.MAIN to openStage(main))
 
-    private val focuses = extraSkills.mapValues { (_, track) -> focus(track, openExtraStage(track)) } + (Track.MAIN to mainFocus)
+    private val focuses = (extraSkills + (Track.MAIN to main)).mapValues { (track, skills) -> focus(skills, openStages.getValue(track)) }
+    private val mainFocus = focuses[Track.MAIN]
 
     /** I percorsi nell'ordine in cui tocca a loro. */
     private val turns = Track.entries.let { it.drop(last.ordinal + 1) + it.take(last.ordinal + 1) }

@@ -514,6 +514,12 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text, style = body(16.sp, Palette.muted))
+                if (skill.ahead) {
+                    Text(
+                        tr("È oltre il tuo livello. Provalo quando vuoi: lezioni e punti non cambiano.", "This is beyond your level. Try it whenever you like: your lessons and points won’t change."),
+                        style = body(16.sp, Palette.muted),
+                    )
+                }
                 exercise.levels.forEachIndexed { i, name ->
                     SecondaryButton(
                         "${i + 1}. $name", { start(i + 1) }, Modifier.fillMaxWidth(),

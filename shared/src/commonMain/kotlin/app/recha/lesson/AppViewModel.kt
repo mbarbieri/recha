@@ -298,6 +298,7 @@ class AppViewModel(
     init {
         Language.current = progress.language()
         Appearance.current = progress.appearance
+        if (!progress.isNew()) openStages()
         progress.startRating()
         statistics?.turn(progress.statistics)
     }
@@ -354,7 +355,16 @@ class AppViewModel(
         return progress.pathFinished
     }
 
+    /** Apre i livelli a cui si è arrivati. Di un percorso spento, ma che si può accendere, vale solo la prima tappa. */
+    private fun openStages() {
+        progress.startStages()
+        plan().openStages.forEach { (track, stage) -> progress.reach(track, stage) }
+        val available = mapOf(Track.GUITAR to guitar().available, Track.RHYTHM to rhythm().available, Track.LOOPS to loops().available)
+        available.filterValues { it }.keys.forEach { progress.reach(it, it.stages.first) }
+    }
+
     private fun home(): HomeScreen {
+        openStages()
         val finished = pathFinished()
         return HomeScreen(
             tab, progress.skills(), plan().let { if (finished) it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
@@ -470,6 +480,7 @@ class AppViewModel(
     fun import(backup: Backup) {
         closeImport()
         progress.restore(backup)
+        openStages()
         progress.startRating()
         show(Tab.PROGRESS)
     }
@@ -558,6 +569,9 @@ class AppViewModel(
 
     /** Test e prove non toccano i progressi. */
     private val saving get() = mode != TEST && mode != TRIAL
+
+    /** Un esercizio scelto dal Percorso oltre il proprio livello. */
+    private val trying get() = mode !in MIXED_MODES && steps.any { it is Ask && progress.isAhead(it.exercise) }
 
     private fun ladder(theme: Theme) = if (mode == TRIAL) trialLadders.getValue(theme) else progress.ladder(theme)
 
@@ -686,7 +700,7 @@ class AppViewModel(
             },
             content = content,
             leavingNote = when {
-                mode == TRIAL -> tr("È solo una prova: i tuoi progressi restano come prima.", "This is only a trial: your progress stays as it was.")
+                mode == TRIAL || trying -> tr("È solo una prova: i tuoi progressi restano come prima.", "This is only a trial: your progress stays as it was.")
                 mode != TEST -> tr("Le risposte date restano valide, ma la prossima volta riparti dalla prima domanda.", "The answers you gave still count, but next time you’ll start from the first question.")
                 skipped.isEmpty() -> tr("Il test si interrompe e i tuoi progressi restano come prima.", "The test will stop and your progress stays as it was.")
                 else -> tr("Il livello ${skipped.last()} resta superato. Il livello $testing lo farai con le lezioni.", "Level ${skipped.last()} stays passed. You’ll do level $testing in the lessons.")
@@ -1381,7 +1395,7 @@ class AppViewModel(
         val feedback = question.check(asking.selection!!)
         singing?.cancel()
         player.stop()
-        if (saving) {
+        if (saving && !progress.isAhead(question.exercise)) {
             // La difficoltà scelta vale dalla prima risposta: aprire un esercizio e uscire non cambia niente.
             fixedLevel?.takeIf { !progress.skill(question.exercise).acquired }?.let {
                 progress.chooseLevel(question.exercise, it)
@@ -1417,7 +1431,7 @@ class AppViewModel(
         if (!asking.aidVisible) {
             record(question.exercise, feedback.correct)
             // In minore il 3, il 6 e il 7 hanno un altro suono.
-            if (saving && question is NumberQuestion && question.mode == Mode.MAJOR) progress.recordDegree(question.answer, asking.selection as Degree)
+            if (saving && !progress.isAhead(question.exercise) && question is NumberQuestion && question.mode == Mode.MAJOR) progress.recordDegree(question.answer, asking.selection as Degree)
         }
         update(asking.copy(feedback = feedback))
         if (feedback.correct) {
@@ -1432,6 +1446,7 @@ class AppViewModel(
     private fun record(exercise: Exercise, correct: Boolean) {
         when {
             mode == TRIAL -> Theme.of(exercise)?.let { theme -> trialLadders = trialLadders + (theme to ladder(theme).after(correct)) }
+            progress.isAhead(exercise) -> {}
             mode == SESSION -> progress.recordSession(exercise, correct)?.let { changes += exercise to it }
             saving && fixedLevel == null -> progress.record(exercise, correct)?.let { changes += exercise to it }
         }
@@ -1519,6 +1534,7 @@ class AppViewModel(
                     },
                 )
             }
+            if (trying) add(tr("È oltre il tuo livello: lezioni e punti restano come prima", "It’s beyond your level: your lessons and points stay as they were"))
             if (mode == SESSION) addAll(themeNotes())
             if (mode == LESSON && pathFinished()) add(PATH_FINISHED)
         }

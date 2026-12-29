@@ -52,6 +52,7 @@ class Backup private constructor(private val values: Map<String, String>) {
 
         private const val DAY = "\\d{4}-\\d\\d-\\d\\d"
         private val EXERCISE = Exercise.entries.joinToString("|", "(", ")") { it.name }
+        private val TRACK = Track.entries.joinToString("|", "(", ")") { it.name }
         private val DEGREE = Degree.entries.joinToString("|", "(", ")") { it.name }
         private val THEME = Theme.entries.joinToString("|", "(", ")") { it.name }
 
@@ -63,6 +64,7 @@ class Backup private constructor(private val values: Map<String, String>) {
         /** Ogni valore che [Progress] salva, tranne [Progress.DEVICE], deve stare qui, altrimenti non passa sull'altro dispositivo. */
         private val KINDS = listOf(
             Kind(Type.INT, Regex("(gradino|lezioni)_$EXERCISE"), ::isCount),
+            Kind(Type.INT, Regex("arrivato_$TRACK")) { it.toIntOrNull() in 0..Exercise.entries.maxOf(Exercise::stage) },
             Kind(Type.INT, Regex("intervallo_$EXERCISE")) { it.toIntOrNull() in Progress.INTERVALS.indices },
             Kind(Type.INT, Regex("sfida_$DAY|risultato_\\w+|lezioni_fatte"), ::isCount),
             Kind(Type.INT, Regex("bravura_($DAY|massima)")) { it.toIntOrNull() in 0..Rating.MAX },

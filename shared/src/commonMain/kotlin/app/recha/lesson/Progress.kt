@@ -30,6 +30,8 @@ data class Skill(
     val fromTest: Boolean,
     /** L'ultimo giorno in cui si è risposto senza aiuti. */
     val lastHeard: LocalDate? = null,
+    /** Oltre il livello a cui si è arrivati: si può provare, ma non cambia niente. */
+    val ahead: Boolean = false,
 )
 
 /** Il tema di questa settimana, suggerito dai punti deboli o [chosen] da chi usa l'app. */
@@ -43,7 +45,31 @@ enum class DayState { PRACTISED, REST, EMPTY }
 /** Gradini raggiunti, ripassi, giorni di esercizio e risultati, salvati solo sul dispositivo. */
 class Progress(private val store: Store, val today: () -> LocalDate = ::currentDay) {
 
-    fun level(exercise: Exercise) = store.getInt("gradino_${exercise.name}", 1).coerceIn(1, exercise.levels.size)
+    /** Il livello, o la tappa, a cui si è arrivati in un percorso. Non torna indietro se un'abilità cala. Null finché non si chiama [startStages]. */
+    private fun reached(track: Track) = store.getInt("$REACHED${track.name}", -1).takeIf { it >= 0 }
+
+    /** Un esercizio oltre il proprio livello si può provare, ma non si salva e non dà punti: per saltare avanti c'è il test. */
+    fun isAhead(exercise: Exercise) = reached(exercise.track).let { it != null && exercise.stage > it }
+
+    /**
+     * Fino alla 0.44 una prova valeva come un esercizio cominciato. Le lezioni li presentano in ordine: ciò che viene dopo il primo
+     * mai incontrato è solo una prova. Le risposte già salvate restano, e tornano a valere quando ci si arriva.
+     */
+    fun startStages() = Track.entries.filter { reached(it) == null }.forEach { track ->
+        // Chi ha riacceso gli esercizi da battere può non averli mai incontrati.
+        val met = Exercise.entries.filter { it.track == track && !it.optional && !it.tapping }.takeWhile(::isMet)
+        val stage = if (track == Track.MAIN && pathFinished) track.stages.last else met.lastOrNull()?.stage ?: (track.stages.first - 1)
+        store.edit { putInt("$REACHED${track.name}", stage) }
+    }
+
+    /** Un percorso è arrivato almeno a [stage]. */
+    fun reach(track: Track, stage: Int) {
+        val now = reached(track) ?: return
+        val next = stage.coerceAtMost(track.stages.last)
+        if (next > now) store.edit { putInt("$REACHED${track.name}", next) }
+    }
+
+    fun level(exercise: Exercise) = if (isAhead(exercise)) 1 else store.getInt("gradino_${exercise.name}", 1).coerceIn(1, exercise.levels.size)
 
     fun setLevel(exercise: Exercise, level: Int) = store.edit {
         putInt("gradino_${exercise.name}", level)
@@ -63,16 +89,18 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         setLevel(exercise, level)
     }
 
+    /** Le chiavi «gradino» e «risposte» esistono già nei progressi salvati dalla versione 0.2. */
+    private fun isMet(exercise: Exercise) = listOf("incontrato", "gradino", "risposte").any { store.contains("${it}_${exercise.name}") }
+
     fun skill(exercise: Exercise): Skill {
+        if (isAhead(exercise)) return Skill(exercise, 1, introduced = false, mastery = 0, acquired = false, due = null, stuck = false, lastWrong = false, fromTest = false, ahead = true)
         val name = exercise.name
         val due = store.getString("ripasso_$name", null)?.let(LocalDate::parse)
-        // Le chiavi «gradino» e «risposte» esistono già nei progressi salvati dalla versione 0.2.
-        val introduced = store.contains("incontrato_$name") || store.contains("gradino_$name") || store.contains("risposte_$name")
         val history = history(exercise)
         return Skill(
             exercise = exercise,
             level = level(exercise),
-            introduced = introduced,
+            introduced = isMet(exercise),
             mastery = history.count { it.second },
             acquired = due != null,
             due = due,
@@ -220,6 +248,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
      * I ripassi partono da domani, due al giorno e nell'ordine dato: chi è passato per fortuna torna indietro da lì.
      */
     fun acquireFromTest(exercises: List<Exercise>) {
+        exercises.forEach { reach(it.track, it.stage) }
         exercises.filter { !skill(it).acquired }.forEachIndexed { i, exercise ->
             // Chi era già andato meglio del minimo non perde punti.
             val answers = answers(exercise)
@@ -247,7 +276,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     private fun points(max: Int, all: List<Exercise>): Int {
         // Chi non può battere il tempo deve poter arrivare comunque al massimo, e così chi non suona la chitarra.
         val exercises = all.filter { !(skipsTapping && it.tapping) }
-        return Rating.points(max, exercises.map { Rating.share(it, level(it), answers(it)) }, exercises.count { !it.needsGuitar })
+        return Rating.points(max, exercises.map { if (isAhead(it)) 0.0 else Rating.share(it, level(it), answers(it)) }, exercises.count { !it.needsGuitar })
     }
 
     /** I punti extra dei percorsi facoltativi accesi o già cominciati: accenderne o spegnerne uno non ne toglie. */
@@ -475,6 +504,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         /** Scelte del dispositivo: non sono progressi, quindi non si esportano, non si importano e non si azzerano. */
         val DEVICE = setOf(LANGUAGE, STATISTICS, APPEARANCE)
         private const val MILESTONE = "bravura_massima"
+        private const val REACHED = "arrivato_"
         private const val LESSONS = "lezioni_fatte"
         private const val RATING_DAY = "bravura_"
         val INTERVALS = listOf(1, 3, 7, 14, 30)
