@@ -150,6 +150,7 @@ data class HomeScreen(
     val rhythm: OptionalPath,
     val loops: OptionalPath,
     val rating: Rating,
+    val stats: Stats,
 ) : Screen {
     val challengeToday get() = challenges.last().second
 
@@ -359,7 +360,7 @@ class AppViewModel(
             tab, progress.skills(), plan().let { if (finished) it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
-            guitar(), rhythm(), loops(), progress.rating(),
+            guitar(), rhythm(), loops(), progress.rating(), progress.stats(),
         )
     }
 
@@ -1413,7 +1414,11 @@ class AppViewModel(
             // La sfida è di cinque domande diverse: gli errori tornano nelle lezioni.
             if (mode != CHALLENGE && mode != TEST) steps = LessonPlan.requeue(steps, index, question.exercise, question.answer)
         }
-        if (!asking.aidVisible) record(question.exercise, feedback.correct)
+        if (!asking.aidVisible) {
+            record(question.exercise, feedback.correct)
+            // In minore il 3, il 6 e il 7 hanno un altro suono.
+            if (saving && question is NumberQuestion && question.mode == Mode.MAJOR) progress.recordDegree(question.answer, asking.selection as Degree)
+        }
         update(asking.copy(feedback = feedback))
         if (feedback.correct) {
             val arrival = feedback.arrival?.takeIf { visible }
@@ -1491,7 +1496,7 @@ class AppViewModel(
         val firstToday = markToday()
         val total = steps.count { it is Ask }
         val previous = progress.saveResult(mode, right)
-        if (mode == CHALLENGE) progress.saveChallenge(right)
+        if (mode == CHALLENGE) progress.saveChallenge(right) else progress.countFinished()
         // Conta solo l'ultimo cambio di ogni esercizio.
         val lastChanges = changes.associate { it }
         focus?.let {

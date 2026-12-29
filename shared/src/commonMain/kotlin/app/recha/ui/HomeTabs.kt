@@ -642,6 +642,7 @@ fun ProgressTab(screen: HomeScreen, model: AppViewModel) {
     var credits by rememberSaveable { mutableStateOf(false) }
     PageTitle(tr("Progressi", "Progress"))
     RatingCard(screen.rating, model::openRating)
+    RatingChartCard(screen)
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.flame, null, Modifier.size(24.dp), tint = Palette.yellowDark)
@@ -666,7 +667,9 @@ fun ProgressTab(screen: HomeScreen, model: AppViewModel) {
             },
             style = body(15.sp, Palette.muted),
         )
+        if (screen.stats.days > 0) PracticeNumbers(screen.stats)
     }
+    DegreesCard(screen.stats)
     screen.daily?.let { daily ->
         Card {
             Text(tr("I temi della sessione", "Session themes"), style = display(21.sp))

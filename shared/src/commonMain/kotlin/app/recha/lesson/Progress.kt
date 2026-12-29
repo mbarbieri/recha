@@ -2,6 +2,7 @@ package app.recha.lesson
 
 import app.recha.exercise.Exercise
 import app.recha.exercise.Track
+import app.recha.music.Degree
 import app.recha.text.Language
 import app.recha.text.LanguageChoice
 import app.recha.text.currentDay
@@ -254,10 +255,12 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         .associateWith { track -> points(Rating.EXTRA_MAX, Exercise.entries.filter { it.track == track }) }
         .filter { (track, points) -> points > 0 || track in extraTracks }
 
+    private fun ratingDays() = store.keys().filter { it.startsWith(RATING_DAY) && it != MILESTONE }.map { LocalDate.parse(it.removePrefix(RATING_DAY)) }
+
     /** Il punteggio di bravura. I giorni di pausa non lo cambiano. */
     fun rating(): Rating {
         val stages = Rating.STAGE_POINTS.mapIndexed { i, max -> StageRating(i + 1, points(max, Exercise.path.filter { it.stage == i + 1 }), max) }
-        val days = store.keys().filter { it.startsWith(RATING_DAY) && it != MILESTONE }.map { LocalDate.parse(it.removePrefix(RATING_DAY)) }
+        val days = ratingDays()
         fun past(day: LocalDate?) = day?.let { PastRating(it, store.getInt("$RATING_DAY$it", 0)) }
         return Rating(
             today(), stages,
@@ -354,8 +357,34 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     fun language(): Language = languageChoice.language ?: Language.of(store.phoneLanguages())
 
     fun markToday() {
+        // Prima di aggiungere oggi: vedi [lessons].
+        val lessons = lessons()
         val days = days() + today()
-        store.edit { putStringSet("giorni", days.map { it.toString() }.toSet()) }
+        store.edit {
+            putInt(LESSONS, lessons)
+            putStringSet("giorni", days.map { it.toString() }.toSet())
+        }
+    }
+
+    /** Le lezioni finite. Fino alla 0.42 non si contavano: di quelle si sa solo che ce n'è stata circa una per ogni giorno di esercizio. */
+    private fun lessons() = store.getInt(LESSONS, days().size)
+
+    /** Una lezione finita, dopo [markToday]. */
+    fun countFinished() = store.edit { putInt(LESSONS, lessons() + 1) }
+
+    /** A quale grado si è risposto quando si sentiva [asked]. */
+    fun recordDegree(asked: Degree, given: Degree) =
+        store.edit { putString("grado_${asked.name}", (store.getString("grado_${asked.name}", "") + (given.step + 1)).takeLast(DegreeStats.ANSWERS)) }
+
+    fun stats(): Stats {
+        val given = Degree.entries.map { degree -> DegreeStats(degree, store.getString("grado_${degree.name}", "")!!.map { Degree.at(it.digitToInt() - 1) }) }
+            .filter { it.given.isNotEmpty() }
+        val known = given.map { it.degree }.toSet()
+        return Stats(
+            ratingDays().sorted().map { PastRating(it, store.getInt("$RATING_DAY$it", 0)) },
+            lessons(), days().size, Stats.longestStreak(days()), given,
+            Degree.entries.filter { it !in known && !skill(Stats.first(it)).introduced }.groupBy { Stats.first(it).stage },
+        )
     }
 
     private data class Streak(val count: Int, val rests: Set<LocalDate>)
@@ -446,6 +475,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         /** Scelte del dispositivo: non sono progressi, quindi non si esportano, non si importano e non si azzerano. */
         val DEVICE = setOf(LANGUAGE, STATISTICS, APPEARANCE)
         private const val MILESTONE = "bravura_massima"
+        private const val LESSONS = "lezioni_fatte"
         private const val RATING_DAY = "bravura_"
         val INTERVALS = listOf(1, 3, 7, 14, 30)
         private const val WINDOW = 10
