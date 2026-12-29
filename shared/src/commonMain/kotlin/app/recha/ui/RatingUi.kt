@@ -73,10 +73,14 @@ internal val Milestone.description
     get() = if (this == Milestone.GOLDEN) {
         tr("Hai finito gli 8 livelli e in ogni esercizio le ultime 20 risposte sono giuste.", "You’ve finished all 8 levels, and your last 20 answers in every exercise are correct.")
     } else {
-        tr("Hai superato i $points punti di bravura. Il fennec ha una chitarra nuova.", "You’ve passed $points skill points. The fennec has a new guitar.")
+        tr("Hai superato i $points punti di bravura negli 8 livelli. Il fennec ha una chitarra nuova.", "You’ve passed $points skill points in the 8 levels. The fennec has a new guitar.")
     }
 
-internal fun points(points: Int) = if (points == 1) tr("1 punto di bravura", "1 skill point") else tr("$points punti di bravura", "$points skill points")
+/** «850 +100 punti di bravura»: gli extra stanno di fianco, non si sommano. */
+internal fun points(rating: Rating): String {
+    val points = "${rating.points}" + if (rating.extra > 0) " +${rating.extra}" else ""
+    return if (points == "1") tr("1 punto di bravura", "1 skill point") else tr("$points punti di bravura", "$points skill points")
+}
 
 /** Il confronto con l'ultimo giorno di esercizio prima di oggi, se c'è. */
 internal fun sinceLastTime(rating: Rating): String? {
@@ -93,15 +97,8 @@ internal fun sinceLastTime(rating: Rating): String? {
     }
 }
 
-internal fun points(extra: TrackRating): String {
-    val points = if (extra.points == 1) tr("1 punto", "1 point") else tr("${extra.points} punti", "${extra.points} points")
-    return points + when (extra.track) {
-        Track.MAIN -> ""
-        Track.GUITAR -> tr(" nel percorso chitarra", " on the guitar path")
-        Track.RHYTHM -> tr(" nel percorso ritmo", " on the rhythm path")
-        Track.LOOPS -> tr(" nei giri di accordi", " on chord loops")
-    }
-}
+internal fun points(extra: TrackRating) =
+    tr("${extra.track.label}: ${extra.points} punti extra su ${Rating.EXTRA_MAX}", "${extra.track.label}: ${extra.points} of ${Rating.EXTRA_MAX} extra points")
 
 internal fun sinceStart(extra: TrackRating): String {
     val change = extra.points - extra.before
@@ -145,12 +142,17 @@ internal fun RatingCard(rating: Rating, onOpen: () -> Unit) {
     }
 }
 
-/** Su uno schermo stretto «su 1000» va a capo intero. */
+/** I punti degli 8 livelli e di fianco gli extra. Su uno schermo stretto «su 1000» va a capo intero. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Total(rating: Rating) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Text("${rating.points}", style = display(46.sp), modifier = Modifier.alignByBaseline())
-    Text(tr("su ${Rating.MAX}", "out of ${Rating.MAX}"), style = body(16.sp, Palette.muted), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+    if (rating.extra > 0) {
+        val description = tr("più ${rating.extra} extra", "plus ${rating.extra} extra")
+        Text("+${rating.extra}", style = display(30.sp, Palette.blue), modifier = Modifier.alignByBaseline().semantics { contentDescription = description })
+    } else {
+        Text(tr("su ${Rating.MAX}", "out of ${Rating.MAX}"), style = body(16.sp, Palette.muted), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+    }
 }
 
 /** Un tratto per ogni traguardo, lungo quanto i punti che servono. */
@@ -200,15 +202,19 @@ internal fun RatingDetail(screen: RatingScreen, model: AppViewModel) {
                 }
                 Card {
                     Text(tr("Da dove vengono i punti", "Where the points come from"), style = display(21.sp))
-                    rating.stages.forEach { (stage, points, max) ->
-                        val color = if (points > 0) Palette.ink else Palette.muted
-                        Row(
-                            Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(Exercise.stages[stage - 1], style = body(15.sp, color, FontWeight.SemiBold), modifier = Modifier.weight(1.3f))
-                            Bar(points.toFloat() / max, Modifier.weight(0.7f))
-                            Text(tr("$points su $max", "$points of $max"), style = body(14.sp, color, FontWeight.SemiBold), textAlign = TextAlign.End, modifier = Modifier.weight(1.15f))
-                        }
+                    rating.stages.forEach { (stage, points, max) -> PointsRow(Exercise.stages[stage - 1], points, max) }
+                }
+                if (rating.extras.isNotEmpty()) {
+                    Card {
+                        Text(tr("Punti extra", "Extra points"), style = display(21.sp))
+                        rating.extras.forEach { (track, points) -> PointsRow(track.label, points, Rating.EXTRA_MAX) }
+                        Text(
+                            tr(
+                                "Si aggiungono di fianco ai punti degli 8 livelli. Se spegni un percorso, i suoi punti restano.",
+                                "They sit next to the points from the 8 levels. If you turn a path off, you keep its points.",
+                            ),
+                            style = body(15.sp, Palette.muted),
+                        )
                     }
                 }
                 Card {
@@ -221,25 +227,26 @@ internal fun RatingDetail(screen: RatingScreen, model: AppViewModel) {
                         style = body(15.sp, Palette.muted),
                     )
                 }
-                rating.extras.forEach { (track, points) ->
-                    Card {
-                        Row {
-                            Text(track.label, style = display(21.sp), modifier = Modifier.weight(1f).alignByBaseline())
-                            Text(tr("$points su ${Rating.MAX}", "$points of ${Rating.MAX}"), style = body(16.sp, weight = FontWeight.SemiBold), modifier = Modifier.alignByBaseline())
-                        }
-                        Text(tr("È facoltativo e ha un punteggio a parte.", "It’s optional and has its own score."), style = body(15.sp, Palette.muted))
-                    }
-                }
             }
         }
+    }
+}
+
+@Composable
+private fun PointsRow(name: String, points: Int, max: Int) {
+    val color = if (points > 0) Palette.ink else Palette.muted
+    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = body(15.sp, color, FontWeight.SemiBold), modifier = Modifier.weight(1.3f))
+        Bar(points.toFloat() / max, Modifier.weight(0.7f))
+        Text(tr("$points su $max", "$points of $max"), style = body(14.sp, color, FontWeight.SemiBold), textAlign = TextAlign.End, modifier = Modifier.weight(1.15f))
     }
 }
 
 private val Track.label
     get() = when (this) {
         Track.MAIN -> ""
-        Track.GUITAR -> tr("Percorso chitarra", "Guitar path")
-        Track.RHYTHM -> tr("Percorso ritmo", "Rhythm path")
+        Track.GUITAR -> tr("Chitarra", "Guitar")
+        Track.RHYTHM -> tr("Ritmo", "Rhythm")
         Track.LOOPS -> tr("Giri di accordi", "Chord loops")
     }
 

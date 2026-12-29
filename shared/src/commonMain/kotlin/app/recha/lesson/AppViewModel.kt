@@ -254,7 +254,7 @@ data class EndScreen(
     val rating: Rating? = null,
     /** Il traguardo appena raggiunto. */
     val milestone: Milestone? = null,
-    /** Il percorso facoltativo che era al centro, se è acceso. */
+    /** Il percorso facoltativo che era al centro. */
     val extra: TrackRating? = null,
 ) : Screen
 
@@ -291,7 +291,7 @@ class AppViewModel(
     private var focus: Exercise? = null
     private var sessionTrack: Track? = null
 
-    /** I punti dei percorsi facoltativi all'inizio della lezione. */
+    /** I punti extra dei percorsi facoltativi all'inizio della lezione. */
     private var extrasBefore = emptyMap<Track, Int>()
 
     /** Gradino scelto per esercitarsi su un'abilità già acquisita, senza toccare i progressi. */
@@ -1426,7 +1426,7 @@ class AppViewModel(
         screen = EndScreen(title(names), right, total, comparison, notes, progress.streak(), rating, milestone, extra(rating))
     }
 
-    /** Nel punteggio di bravura una lezione su un percorso facoltativo si vede appena: conta quello del percorso. */
+    /** I punti del percorso facoltativo che era al centro: negli 8 livelli questa lezione si vede appena. */
     private fun extra(rating: Rating): TrackRating? {
         val track = when (mode) {
             LESSON -> focus?.track
@@ -1434,7 +1434,7 @@ class AppViewModel(
             CHALLENGE -> null
             else -> steps.firstNotNullOfOrNull { (it as? Ask)?.exercise?.track }
         } ?: return null
-        return rating.extras[track]?.let { TrackRating(track, it, extrasBefore[track] ?: it) }
+        return rating.extras[track]?.let { TrackRating(track, it, extrasBefore[track] ?: 0) }
     }
 
     private fun finishTrial() {

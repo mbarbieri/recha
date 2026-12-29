@@ -244,8 +244,8 @@ private fun End(screen: EndScreen, model: AppViewModel) {
                 Icons.check, tr("${screen.right} risposte giuste su ${screen.total}", "${screen.right} of ${screen.total} answers correct"),
                 screen.comparison,
             )
+            if (milestone == null) screen.rating?.let { InfoCard(Icons.ear, points(it), sinceLastTime(it)) }
             screen.extra?.let { InfoCard(Icons.path, points(it), sinceStart(it)) }
-            if (milestone == null) screen.rating?.let { InfoCard(Icons.ear, points(it.points), sinceLastTime(it)) }
             screen.notes.forEach { InfoCard(Icons.target, it, null) }
             if (screen.streak != null) {
                 InfoCard(Icons.flame, if (screen.streak == 1) tr("Primo giorno di esercizio", "First day of practice") else tr("${screen.streak} giorni di fila", "${screen.streak} days in a row"), tr("Per oggi sei a posto", "You’re all set for today"))

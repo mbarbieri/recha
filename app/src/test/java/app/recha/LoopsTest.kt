@@ -452,12 +452,12 @@ class LoopsTest {
         progress.acquireFromTest(Exercise.path + Exercise.loops.filter { !it.needsGuitar } + Exercise.guitar)
         assertNull(plan(Track.LOOPS).focus)
         assertEquals(21, plan(Track.LOOPS, Track.GUITAR).focus!!.stage)
-        // Nemmeno il punteggio dei giri la conta, per chi non suona la chitarra.
+        // Per avere tutti i punti extra non serve, e accendere la chitarra non ne toglie.
         repeat(80) { Exercise.loops.filter { !it.needsGuitar }.forEach { exercise -> progress.record(exercise, true) } }
         progress.loops = true
-        assertEquals(1000, progress.rating().extras[Track.LOOPS])
+        assertEquals(100, progress.rating().extras[Track.LOOPS])
         progress.guitar = true
-        assertEquals(750, progress.rating().extras[Track.LOOPS])
+        assertEquals(100, progress.rating().extras[Track.LOOPS])
     }
 
     private fun plan(vararg extra: Track, last: Track = Track.MAIN, seed: Int = 1) =
@@ -487,11 +487,9 @@ class LoopsTest {
         }
     }
 
-    @Test fun `il punteggio dei giri e a parte`() {
+    @Test fun `i giri danno solo punti extra`() {
         repeat(80) { Exercise.loops.forEach { exercise -> progress.record(exercise, true) } }
         assertEquals(0, progress.rating().points)
-        assertTrue(progress.rating().extras.isEmpty())
-        progress.loops = true
-        assertEquals(mapOf(Track.LOOPS to 1000), progress.rating().extras)
+        assertEquals(mapOf(Track.LOOPS to 100), progress.rating().extras)
     }
 }

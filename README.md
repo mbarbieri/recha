@@ -32,7 +32,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **Your progress is yours:** from Settings you can export it to a text file, import it on another device (from Android to the web version and back too) or reset everything. The language stays as it is on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
   Old mistakes can be won back, days off cost nothing, and 1000 takes all eight levels without a recent mistake. In the daily session, missing a question harder than the path costs nothing.
-  At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. The optional paths have their own scores, shown at the end of their lessons too.
+  At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. Each optional path adds up to 100 extra points, shown next to the score (850 +100): they do not count towards the 1000, and turning a path off keeps them.
 - **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it.
 
 Some of the exercises:
