@@ -40,15 +40,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recha.resources.Res
 import app.recha.resources.fennec
-import app.recha.resources.fennec_felice
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.EndScreen
 import app.recha.lesson.Files
 import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonScreen
 import app.recha.lesson.RatingScreen
+import app.recha.lesson.Reading
 import app.recha.lesson.SettingsScreen
 import app.recha.lesson.Tab
+import app.recha.lesson.TheoryScreen
 import app.recha.lesson.WelcomeScreen
 import app.recha.text.tr
 import org.jetbrains.compose.resources.painterResource
@@ -60,7 +61,8 @@ fun RechaApp(model: AppViewModel, files: Files = Files.none) {
         is HomeScreen -> Home(screen, model)
         is SettingsScreen -> Settings(screen, model, files)
         is RatingScreen -> RatingDetail(screen, model)
-        is LessonScreen -> Lesson(screen, model)
+        is LessonScreen -> (screen.content as? Reading).let { if (it != null) TheoryLesson(it, screen, model) else Lesson(screen, model) }
+        is TheoryScreen -> TheoryAgain(screen.reading, model)
         is EndScreen -> End(screen, model)
     }
     ImportDialogs(model)
@@ -206,51 +208,6 @@ fun InfoCard(icon: ImageVector, title: String, subtitle: String?, onClick: (() -
         Column {
             Text(title, style = body(17.sp, weight = FontWeight.Bold))
             if (subtitle != null) Text(subtitle, style = body(15.sp, Palette.muted))
-        }
-    }
-}
-
-@Composable
-private fun End(screen: EndScreen, model: AppViewModel) {
-    BackHandler(onBack = model::goHome)
-    ScreenLayout(
-        bottom = {
-            Column(Modifier.bottomInsetPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
-                PrimaryButton(tr("Fine", "Done"), model::goHome)
-            }
-        },
-    ) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 24.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val milestone = screen.milestone
-            val reached = screen.rating?.milestone
-            Image(
-                painterResource(reached?.fennec ?: Res.drawable.fennec_felice), tr("Il fennec, la mascotte", "The fennec, our mascot"),
-                Modifier.size(if (milestone != null) 280.dp else 210.dp),
-            )
-            if (milestone != null) Text("${milestone.points}", style = display(72.sp, Palette.link))
-            Text(
-                milestone?.title ?: screen.title, style = display(30.sp), textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = if (milestone != null) 0.dp else 16.dp).semantics { heading() },
-            )
-            if (milestone != null) {
-                Text(milestone.description, style = body(17.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 16.dp))
-                // Dopo un test o una lezione il titolo dice com'è andata: il traguardo non deve nasconderlo.
-                InfoCard(Icons.target, screen.title, null)
-            }
-            InfoCard(
-                Icons.check, tr("${screen.right} risposte giuste su ${screen.total}", "${screen.right} of ${screen.total} answers correct"),
-                screen.comparison,
-            )
-            if (milestone == null) screen.rating?.let { InfoCard(Icons.ear, points(it), sinceLastTime(it)) }
-            screen.extra?.let { InfoCard(Icons.path, points(it), sinceStart(it)) }
-            screen.notes.forEach { InfoCard(Icons.target, it, null) }
-            if (screen.streak != null) {
-                InfoCard(Icons.flame, if (screen.streak == 1) tr("Primo giorno di esercizio", "First day of practice") else tr("${screen.streak} giorni di fila", "${screen.streak} days in a row"), tr("Per oggi sei a posto", "You’re all set for today"))
-            }
         }
     }
 }

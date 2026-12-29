@@ -178,6 +178,9 @@ data class SettingsScreen(
     val statistics: Boolean?,
 ) : Screen
 
+/** Una lezione di teoria riletta dal Percorso. */
+data class TheoryScreen(val reading: Reading) : Screen
+
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
 
@@ -199,6 +202,15 @@ sealed interface Content
 
 /** Ascolto dei gradi della scala, che si possono toccare. */
 data class Guided(val tonic: Int, val degrees: List<Degree>, val mode: Mode = Mode.MAJOR) : Content
+
+/** Una pagina di teoria, con l'esempio scelto. */
+data class Reading(val topic: Topic, val number: Int = 0, val chosen: Int = topic.pages[number].start) : Content {
+    val page get() = topic.pages[number]
+    val example get() = page.examples[chosen]
+
+    /** La pagina dopo, null se è l'ultima. */
+    val next get() = if (number < topic.pages.lastIndex) Reading(topic, number + 1) else null
+}
 
 /** La tastiera da ascoltare e toccare, con le note che servono all'esercizio. */
 data class GuidedBoard(val exercise: Exercise, val board: Fretboard, val notes: List<BluesNote>, val strings: Int, val leftHanded: Boolean) : Content
@@ -248,15 +260,29 @@ data class EndScreen(
     /** Confronto con la volta precedente o soglia del test, se c'è. */
     val comparison: String?,
     val notes: List<String>,
-    /** Null se i giorni di fila non c'entrano. */
-    val streak: Int?,
+    /** Solo la prima volta della giornata. */
+    val firstToday: FirstToday? = null,
     /** Null in una prova, che non salva niente. */
     val rating: Rating? = null,
     /** Il traguardo appena raggiunto. */
     val milestone: Milestone? = null,
     /** Il percorso facoltativo che era al centro. */
     val extra: TrackRating? = null,
+    /** Il titolo dice solo che si è finito: una festa può prenderne il posto. */
+    val plainTitle: Boolean = false,
 ) : Screen
+
+/** Ciò che si vede alla fine della prima lezione, sfida o prova della giornata. */
+data class FirstToday(
+    val streak: Int,
+    val week: List<Pair<LocalDate, DayState>>,
+    /** Dopo una pausa la serie riparte: si dà il bentornato e non se ne parla. */
+    val back: Boolean,
+    val curiosity: Curiosity,
+) {
+    /** I giorni in cui il fennec festeggia. */
+    val party get() = !back && (streak == 7 || streak == 30 || streak > 0 && streak % 100 == 0)
+}
 
 class AppViewModel(
     private val progress: Progress,
@@ -602,6 +628,35 @@ class AppViewModel(
         screen = home()
     }
 
+    /** Rilegge una lezione dal Percorso. */
+    fun openTheory(topic: Topic) = read(Reading(topic))
+
+    private val reading get() = (screen as? TheoryScreen)?.reading ?: lesson?.content as? Reading
+
+    private fun read(reading: Reading) {
+        player.stop()
+        screen = lesson?.copy(content = reading) ?: TheoryScreen(reading)
+        listen(delayMillis = 300)
+    }
+
+    /** Un esempio scelto si sente subito. */
+    fun chooseExample(i: Int) {
+        val reading = reading ?: return
+        screen = reading.copy(chosen = i).let { lesson?.copy(content = it) ?: TheoryScreen(it) }
+        listen()
+    }
+
+    /** Un gradino o un tasto toccato in una pagina di teoria, a [semitones] dal do. */
+    fun playTheoryNote(semitones: Int, cue: Int) = play(Clip.SINGLE to melody(listOf(THEORY_TONIC + semitones), cues = listOf(cue)))
+
+    /** La pagina dopo; finita la teoria la lezione continua, oppure si torna al Percorso. */
+    fun turnPage() {
+        reading?.next?.let { return read(it) }
+        skipTheory()
+    }
+
+    fun skipTheory() = if (screen is TheoryScreen) goHome() else next()
+
     fun next() {
         pending?.cancel()
         stopSinging()
@@ -615,6 +670,7 @@ class AppViewModel(
     private fun show() {
         val step = steps[index]
         val content = when (step) {
+            is Study -> Reading(step.topic)
             is GuidedListening -> guided(step.exercise)
             is Ask -> variation(step.exercise).let { variation ->
                 val question = factory.question(step.exercise, level(step.exercise), step.forced, knownDegrees(), variation?.beyond == true)
@@ -1120,7 +1176,8 @@ class AppViewModel(
     fun listen(delayMillis: Long = 0) {
         if (!visible) return
         stopSinging()
-        val score = when (val content = lesson?.content) {
+        val score = when (val content = reading ?: lesson?.content) {
+            is Reading -> content.example.sound
             is Guided -> guidedScore(content)
             is GuidedBoard -> {
                 val board = content.board
@@ -1379,14 +1436,17 @@ class AppViewModel(
     private fun finishTest() {
         report(finished = true)
         val stage = testing!!
-        progress.markToday()
+        val firstToday = markToday()
         val passed = right >= LessonPlan.TEST_PASS
         if (passed) {
             val exercises = plan().test(stage).filterIsInstance<Ask>().map { it.exercise }.distinct()
             // Prima si ripassa ciò che è andato peggio.
             progress.acquireFromTest(exercises.sortedByDescending { exercise -> mistakes.count { it == exercise } })
             skipped = skipped + stage
-            plan().testStage?.takeIf { it > stage }?.let { return startTest(it) }
+            plan().testStage?.takeIf { it > stage }?.let {
+                postponed = firstToday
+                return startTest(it)
+            }
         }
         val notes = buildList {
             if (mistakes.isNotEmpty()) add(tr("Da allenare: ", "To practice: ") + mistakes.distinct().joinToString(", ") { quoted(it.title) })
@@ -1403,16 +1463,29 @@ class AppViewModel(
             total = right + mistakes.size,
             comparison = if (passed) null else tr("Per saltare il livello $stage ne servono ${LessonPlan.TEST_PASS} su ${LessonPlan.TEST_QUESTIONS}", "To skip level $stage you need ${LessonPlan.TEST_PASS} out of ${LessonPlan.TEST_QUESTIONS}"),
             notes = notes,
-            streak = progress.streak(),
+            firstToday = firstToday,
             milestone = progress.saveRating(),
             rating = progress.rating(),
         )
     }
 
+    /** Un livello superato nel test porta subito al test dopo: ciò che spetta alla prima volta di oggi si vede alla fine. */
+    private var postponed: FirstToday? = null
+
+    /** Segna la giornata. Null se oggi ci si era già esercitati e non resta niente da mostrare. */
+    private fun markToday(): FirstToday? {
+        val first = !progress.practisedToday()
+        progress.markToday()
+        if (!first) return postponed.also { postponed = null }
+        postponed = null
+        val asked = steps.filterIsInstance<Ask>().map { it.exercise }.toSet()
+        return FirstToday(progress.streak(), progress.week(), progress.isBack(), progress.nextCuriosity(focus, asked, random))
+    }
+
     private fun finish() {
         report(finished = true)
         if (mode == TRIAL) return finishTrial()
-        progress.markToday()
+        val firstToday = markToday()
         val total = steps.count { it is Ask }
         val previous = progress.saveResult(mode, right)
         if (mode == CHALLENGE) progress.saveChallenge(right)
@@ -1444,7 +1517,7 @@ class AppViewModel(
         val comparison = previous?.let { if (mode == CHALLENGE) tr("Nella sfida precedente erano $it", "You got $it in the previous challenge") else tr("La volta scorsa erano $it", "You got $it last time") }
         val milestone = progress.saveRating()
         val rating = progress.rating()
-        screen = EndScreen(title(names), right, total, comparison, notes, progress.streak(), rating, milestone, extra(rating))
+        screen = EndScreen(title(names), right, total, comparison, notes, firstToday, rating, milestone, extra(rating), plainTitle = mode == SESSION || degreesHeard.size < 2)
     }
 
     /** I punti del percorso facoltativo che era al centro: negli 8 livelli questa lezione si vede appena. */
@@ -1459,7 +1532,7 @@ class AppViewModel(
     }
 
     private fun finishTrial() {
-        screen = EndScreen(tr("Prova finita", "Trial finished"), right, steps.count { it is Ask }, null, themeNotes() + tr("I tuoi progressi sono rimasti come prima", "Your progress stayed as it was"), null)
+        screen = EndScreen(tr("Prova finita", "Trial finished"), right, steps.count { it is Ask }, null, themeNotes() + tr("I tuoi progressi sono rimasti come prima", "Your progress stayed as it was"))
     }
 
     private fun themeNotes() = laddersBefore.mapNotNull { (theme, before) ->

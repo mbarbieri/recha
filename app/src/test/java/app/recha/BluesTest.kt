@@ -28,6 +28,7 @@ import app.recha.lesson.GuidedListening
 import app.recha.lesson.LessonPlan
 import app.recha.lesson.Progress
 import app.recha.lesson.SessionPlan
+import app.recha.lesson.Study
 import app.recha.lesson.Theme
 import app.recha.music.BluesChord
 import app.recha.music.BluesNote
@@ -300,6 +301,7 @@ class BluesTest {
             lessons++
             val plan = LessonPlan(progress.skills(), day, random = random, extra = extra(true), last = if (lessons % 2 == 0) Track.MAIN else Track.GUITAR)
             for (step in plan.lesson()) when (step) {
+                is Study -> {}
                 is GuidedListening -> progress.markIntroduced(step.exercise)
                 is Ask -> progress.record(step.exercise, random.nextDouble() < 0.9)
             }

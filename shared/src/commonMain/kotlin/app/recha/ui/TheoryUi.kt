@@ -1,0 +1,292 @@
+package app.recha.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.recha.audio.Clip
+import app.recha.audio.Playing
+import app.recha.lesson.AppViewModel
+import app.recha.lesson.Key
+import app.recha.lesson.LessonScreen
+import app.recha.lesson.Line
+import app.recha.lesson.Picture
+import app.recha.lesson.Reading
+import app.recha.lesson.THEORY
+import app.recha.lesson.TheoryExample
+import app.recha.lesson.Topic
+import app.recha.music.BEATS_PER_BAR
+import app.recha.music.Degree
+import app.recha.music.scale
+import app.recha.text.tr
+
+/** Una lezione di teoria nel Percorso, sotto il nome del suo livello. */
+@Composable
+internal fun TheoryCard(topic: Topic, model: AppViewModel) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(Palette.card).border(2.dp, Palette.line, shape)
+            .clickable(role = Role.Button) { model.openTheory(topic) }.padding(16.dp, 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.book, null, Modifier.size(26.dp), tint = Palette.link)
+        Column(Modifier.weight(1f)) {
+            Text(topic.title.text, style = body(16.sp, weight = FontWeight.Bold))
+            Text(tr("Teoria, ${topic.pages.size} pagine", "Theory, ${topic.pages.size} pages"), style = body(14.sp, Palette.muted))
+        }
+    }
+}
+
+/** La teoria dentro una lezione: poi vengono gli esempi e le domande. */
+@Composable
+internal fun TheoryLesson(reading: Reading, screen: LessonScreen, model: AppViewModel) {
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    BackHandler { leaving = true }
+    Theory(reading, tr("Agli esercizi", "To the exercises"), { leaving = true }, model::skipTheory, model)
+    if (leaving) LeaveDialog(screen, model) { leaving = false }
+}
+
+/** La stessa lezione, riletta dal Percorso. */
+@Composable
+internal fun TheoryAgain(reading: Reading, model: AppViewModel) {
+    BackHandler(onBack = model::goHome)
+    Theory(reading, tr("Fine", "Done"), model::goHome, null, model)
+}
+
+@Composable
+private fun Theory(reading: Reading, last: String, onClose: () -> Unit, onSkip: (() -> Unit)?, model: AppViewModel) {
+    val playing by model.player.playing.collectAsStateWithLifecycle()
+    ScreenLayout(
+        bottom = {
+            Column(Modifier.bottomInsetPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
+                PrimaryButton(if (reading.next == null) last else tr("Avanti", "Next"), model::turnPage)
+            }
+        },
+    ) {
+        // Ogni pagina riparte dall'inizio dello scorrimento.
+        key(reading.topic, reading.number) {
+            Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
+                PageBar(reading, onClose, onSkip)
+                Text(THEORY.text, style = body(14.sp, Palette.link, FontWeight.Bold), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                Title(reading.page.title.text, 29)
+                Text(highlighted(reading.page.text.text), style = body(18.sp, Palette.muted))
+                Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PagePicture(reading, playing?.cue, model)
+                    if (reading.page.picture != Picture.COUNTED_STEPS) ExampleChoices(reading, playing, model)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageBar(reading: Reading, onClose: () -> Unit, onSkip: (() -> Unit)?) {
+    val count = reading.topic.pages.size
+    val description = tr("Pagina ${reading.number + 1} di $count", "Page ${reading.number + 1} of $count")
+    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        IconButton(onClose) { Icon(Icons.close, tr("Esci", "Leave"), tint = Palette.muted) }
+        Row(Modifier.weight(1f).semantics { contentDescription = description }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(count) { i -> Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (i <= reading.number) Palette.yellow else Palette.line)) }
+        }
+        if (onSkip != null) TextButton(onSkip) { Text(tr("Salta", "Skip"), style = body(16.sp, Palette.muted, FontWeight.SemiBold)) }
+    }
+}
+
+/** Le parole tra asterischi risaltano. */
+@Composable
+private fun highlighted(text: String) = buildAnnotatedString {
+    text.split('*').forEachIndexed { i, part ->
+        if (i % 2 == 1) withStyle(SpanStyle(color = Palette.ink, fontWeight = FontWeight.Bold)) { append(part) } else append(part)
+    }
+}
+
+@Composable
+private fun PagePicture(reading: Reading, cue: Int?, model: AppViewModel) {
+    val example = reading.example
+    when (reading.page.picture) {
+        Picture.NONE -> {}
+        Picture.STEPS -> Steps(example.steps, cue) { model.playTheoryNote(scale(it), it) }
+        Picture.COUNTED_STEPS -> {
+            Text(
+                example.label.text, style = display(23.sp), textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Steps(example.steps, cue, model::chooseExample)
+        }
+        Picture.KEYS -> Keyboard(example.keys, reading.page.examples.flatMap { it.keys }.maxOf { it.semitones }, cue) { model.playTheoryNote(it, it) }
+        Picture.BEATS -> BeatRow(BEATS_PER_BAR, numbered = true) { it == cue }
+    }
+}
+
+/** Tutta la scala, con i colori dei gradi di cui si parla. */
+@Composable
+private fun Steps(lit: List<Int>, cue: Int?, onTap: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(230.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+        for (step in 0..7) {
+            val degree = Degree.at(step)
+            val on = step in lit
+            val shape = RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp)
+            val label = tr("Ascolta il grado ${degree.step + 1}", "Listen to degree ${degree.step + 1}") + if (step == 7) tr(" in alto", " up high") else ""
+            Column(
+                Modifier.weight(1f).height(230.dp * (0.32f + 0.68f * step / 7)).clip(shape).background(if (on) degree.color else Palette.line)
+                    .border(4.dp, if (cue == step) Palette.ink else Color.Transparent, shape)
+                    .clickable(role = Role.Button) { onTap(step) }.clearAndSetSemantics { contentDescription = label }.padding(top = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("${degree.step + 1}", style = display(22.sp, if (on) Palette.onTile else Palette.muted), maxLines = 1)
+                if (on && degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = Palette.onTile)
+            }
+        }
+    }
+}
+
+private val WHITE_KEYS = listOf(0, 2, 4, 5, 7, 9, 11)
+
+/** La tastiera da un do in su, almeno fino al si. [last] è il tasto più alto che serve alla pagina. */
+@Composable
+private fun Keyboard(keys: List<Key>, last: Int, cue: Int?, onTap: (Int) -> Unit) {
+    val whites = (0..maxOf(11, last)).filter { it % 12 in WHITE_KEYS }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(180.dp)) {
+        val width = maxWidth / whites.size
+        @Composable
+        fun PianoKey(semitones: Int, black: Boolean, modifier: Modifier) {
+            val key = keys.firstOrNull { it.semitones == semitones }
+            val shape = RoundedCornerShape(bottomStart = 9.dp, bottomEnd = 9.dp)
+            val name = key?.label?.text
+            Box(
+                modifier.clip(shape).background(key?.degree?.color ?: if (black) KEY_BLACK else Color.White)
+                    .border(if (cue == semitones) 4.dp else 1.5.dp, if (cue == semitones) KEY_CUE else if (black) KEY_BLACK else KEY_EDGE, shape)
+                    .clickable(role = Role.Button) { onTap(semitones) }
+                    .clearAndSetSemantics { contentDescription = if (name != null) tr("Ascolta: $name", "Listen: $name") else tr("Un altro tasto", "Another key") }
+                    .padding(bottom = 8.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) { if (name != null) Text(name, style = display(if (black) 13.sp else 16.sp, Palette.onTile), maxLines = 1, softWrap = false) }
+        }
+        whites.forEachIndexed { i, semitones -> PianoKey(semitones, false, Modifier.offset(x = width * i).width(width - 2.dp).height(180.dp)) }
+        // I tasti neri stanno sopra, a cavallo tra due bianchi.
+        whites.dropLast(1).forEachIndexed { i, semitones ->
+            if (whites[i + 1] - semitones == 2) PianoKey(semitones + 1, true, Modifier.offset(x = width * (i + 0.65f) - 1.dp).width(width * 0.7f).height(108.dp))
+        }
+    }
+}
+
+/** I tasti hanno i loro colori anche nel tema scuro. */
+private val KEY_BLACK = Color(0xFF17233F)
+private val KEY_EDGE = Color(0xFFC3CEE4)
+private val KEY_CUE = Color(0xFF2F4FDB)
+
+@Composable
+private fun ExampleChoices(reading: Reading, playing: Playing?, model: AppViewModel) {
+    val examples = reading.page.examples
+    if (examples.size == 1) return Listen(examples.single().label.text, playing, model)
+    val drawn = examples.any { it.line != null || it.rhythm != null }
+    val short = !drawn && examples.maxOf { it.label.text.length } <= (if (examples.size == 2) 16 else 11) && LocalDensity.current.fontScale <= 1.2f
+    if (short) {
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            examples.forEachIndexed { i, example -> Choice(example, reading, i, null, Modifier.weight(1f), model, compact = true) }
+        }
+    } else {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            examples.forEachIndexed { i, example -> Choice(example, reading, i, playing?.cue.takeIf { i == reading.chosen && playing?.clip == Clip.QUESTION }, Modifier.fillMaxWidth(), model) }
+        }
+    }
+}
+
+@Composable
+private fun Choice(example: TheoryExample, reading: Reading, i: Int, cue: Int?, modifier: Modifier, model: AppViewModel, compact: Boolean = false) {
+    val shape = RoundedCornerShape(20.dp)
+    val chosen = i == reading.chosen
+    Column(
+        modifier.heightIn(min = 56.dp).clip(shape).background(Palette.card).border(3.dp, if (chosen) Palette.yellowDark else Palette.line, shape)
+            .selectable(chosen, role = Role.RadioButton) { model.chooseExample(i) }.padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    ) {
+        Row(if (compact) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(10.dp, if (compact) Alignment.CenterHorizontally else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
+            if (!compact) Icon(Icons.sound, null, Modifier.size(22.dp), tint = Palette.link)
+            Text(example.label.text, style = display(if (compact) 16.sp else 17.sp), textAlign = if (compact) TextAlign.Center else TextAlign.Start)
+        }
+        example.line?.let { line -> LineDrawing(line, reading.page.examples.mapNotNull { it.line }, cue, Modifier.fillMaxWidth().height(if (reading.page.examples.size > 2) 58.dp else 88.dp)) }
+        example.rhythm?.let { RhythmDrawing(it, cue, Modifier.fillMaxWidth()) }
+    }
+}
+
+/** Le note come punti, tutte sulla stessa scala delle altre melodie della pagina. La riga tratteggiata è la nota di casa. */
+@Composable
+private fun LineDrawing(line: Line, all: List<Line>, cue: Int?, modifier: Modifier) {
+    val low = all.minOf { it.notes.min() }
+    val high = all.maxOf { it.notes.max() }
+    Box(
+        modifier.drawBehind {
+            val margin = 12.dp.toPx()
+            fun y(note: Int) = size.height - margin - (size.height - 2 * margin) * (note - low) / (high - low).coerceAtLeast(1)
+            fun x(i: Int) = if (line.notes.size == 1) size.width / 2 else margin + (size.width - 2 * margin) * i / line.notes.lastIndex
+            line.home?.let { home ->
+                drawLine(
+                    Palette.yellowDark, Offset(0f, y(home)), Offset(size.width, y(home)), 2.dp.toPx(), StrokeCap.Round,
+                    PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx())),
+                )
+            }
+            val points = line.notes.mapIndexed { i, note -> Offset(x(i), y(note)) }
+            points.zipWithNext { a, b -> drawLine(Palette.lineStrong, a, b, 3.dp.toPx(), StrokeCap.Round) }
+            points.forEachIndexed { i, point ->
+                val rest = line.home != null && i == points.lastIndex
+                val radius = if (rest) 9.dp.toPx() else 6.dp.toPx()
+                val home = rest && line.notes[i] == line.home
+                drawCircle(if (home) Palette.yellow else if (rest) Palette.card else Palette.link, radius, point)
+                if (rest) drawCircle(if (home) Palette.yellowDark else Palette.link, radius, point, style = Stroke(3.dp.toPx()))
+                if (i == cue) drawCircle(Palette.ink, radius + 2.dp.toPx(), point, style = Stroke(3.dp.toPx()))
+            }
+        },
+    )
+}
