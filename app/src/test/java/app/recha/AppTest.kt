@@ -91,6 +91,7 @@ import app.recha.lesson.LessonScreen
 import app.recha.lesson.LevelChange
 import app.recha.lesson.Milestone
 import app.recha.lesson.Progress
+import app.recha.lesson.Reading
 import app.recha.lesson.Tab
 import app.recha.lesson.Theme
 import app.recha.lesson.TrackRating
@@ -158,6 +159,12 @@ class AppTest {
         val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { view.draw(Canvas(image)) }
         File("build/schermate").apply { mkdirs() }.resolve("$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Comincia un esercizio dal Percorso, saltando la teoria se è la prima volta. */
+    private fun practice(exercise: Exercise, level: Int) {
+        model.startPractice(exercise, level)
+        if ((model.screen as LessonScreen).content is Reading) model.skipTheory()
     }
 
     private fun asking() = (model.screen as LessonScreen).content as Asking
@@ -282,6 +289,10 @@ class AppTest {
                 }
             } else {
                 shot("${prefix}_$n")
+                if (content is Reading) {
+                    compose.onNodeWithText(if (content.next != null) "Avanti" else "Agli esercizi").performClick()
+                    continue
+                }
             }
             // Errore o ascolto: si resta finché l'utente non continua.
             passTime(10_000)
@@ -350,7 +361,7 @@ class AppTest {
         compose.setContent { RechaTheme { RechaApp(model) } }
         for (exercise in Exercise.entries) for (level in exercise.levels.indices.map { it + 1 }) {
             val name = "es_${exercise.ordinal.toString().padStart(2, '0')}_${exercise.name}_$level"
-            model.startPractice(exercise, level)
+            practice(exercise, level)
             if ((model.screen as LessonScreen).content !is Asking) {
                 assertTrue(level == 1 || exercise.listensAtEveryLevel)
                 shot("${name}_0_ascolto")
@@ -420,7 +431,7 @@ class AppTest {
         compose.onNodeWithText("Percorso ritmo nelle lezioni").performScrollTo().assertIsNotEnabled()
         for (exercise in Exercise.rhythm) for (level in 1..3) {
             model.goHome()
-            model.startPractice(exercise, level)
+            practice(exercise, level)
             if ((model.screen as LessonScreen).content !is Asking) { shot("ritmo_${exercise.name}_${level}_ascolto"); model.next() }
             shot("ritmo_${exercise.name}_${level}_domanda")
             if (exercise == Exercise.SPLIT && level == 1) {
@@ -492,7 +503,7 @@ class AppTest {
         compose.onNodeWithText("Giri di accordi nelle lezioni").performScrollTo().assertIsNotEnabled()
         for (exercise in Exercise.loops) for (level in 1..3) {
             model.goHome()
-            model.startPractice(exercise, level)
+            practice(exercise, level)
             if ((model.screen as LessonScreen).content !is Asking) { shot("giri_${exercise.name}_${level}_ascolto"); model.next() }
             if (level == 1) player.playing.value = Playing(Clip.QUESTION, 2)
             shot("giri_${exercise.name}_${level}_domanda")
@@ -527,7 +538,7 @@ class AppTest {
         }
         // Con il titolo di una canzone la conferma resta il tempo di leggerla, e un tocco la chiude.
         model.goHome()
-        model.startPractice(Exercise.LOOP_START, 3)
+        practice(Exercise.LOOP_START, 3)
         if ((model.screen as LessonScreen).content !is Asking) model.next()
         answer(right(asking()))
         shot("giri_giusto")
@@ -538,7 +549,7 @@ class AppTest {
         assertTrue(before != model.screen)
         // Dopo «Dove tira?» si sente arrivare l'accordo, prima di andare avanti.
         model.goHome()
-        model.startPractice(Exercise.DOMINANT_PULL, 3)
+        practice(Exercise.DOMINANT_PULL, 3)
         if ((model.screen as LessonScreen).content !is Asking) model.next()
         answer(right(asking()))
         shot("giri_arrivo")
@@ -576,7 +587,7 @@ class AppTest {
     fun giriSuSchermoPiccolo() {
         compose.setContent { RechaTheme { RechaApp(model) } }
         for (exercise in Exercise.loops) {
-            model.startPractice(exercise, 3)
+            practice(exercise, 3)
             shot("piccolo_giri_${exercise.name}_ascolto")
             model.next()
             shot("piccolo_giri_${exercise.name}_domanda")
@@ -589,7 +600,7 @@ class AppTest {
 
     @Test fun unaTesseraCheNonCiStaNonSiAggiunge() {
         compose.setContent { RechaTheme { RechaApp(model) } }
-        model.startPractice(Exercise.RESTS, 1)
+        practice(Exercise.RESTS, 1)
         model.next()
         repeat(3) { model.addTile(Cell.QUARTER) }
         compose.onNodeWithText("Minima").performScrollTo().assertIsNotEnabled()
@@ -610,7 +621,7 @@ class AppTest {
     fun ritmoSuSchermoPiccolo() {
         compose.setContent { RechaTheme { RechaApp(model) } }
         for (exercise in listOf(Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS, Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION, Exercise.COMPOUND, Exercise.BUILD_METERS, Exercise.TAP_METERS)) {
-            model.startPractice(exercise, 3)
+            practice(exercise, 3)
             shot("piccolo_ritmo_${exercise.name}_ascolto")
             model.next()
             shot("piccolo_ritmo_${exercise.name}_domanda")
@@ -680,7 +691,7 @@ class AppTest {
     @Test fun tastieraDaToccare() {
         progress.leftHanded = true
         compose.setContent { RechaTheme { RechaApp(model) } }
-        model.startPractice(Exercise.FIND_NOTE, 1)
+        practice(Exercise.FIND_NOTE, 1)
         shot("tastiera_mancini_ascolto")
         val played = player.played.size
         model.touch((model.screen as LessonScreen).content.let { it as GuidedBoard }.board.positions(BluesNote.MINOR_PENTATONIC).first())
@@ -698,7 +709,7 @@ class AppTest {
         assertEquals(given, asking().selection)
         assertFalse(asking().feedback!!.correct)
         model.goHome()
-        model.startPractice(Exercise.LICK, 1)
+        practice(Exercise.LICK, 1)
         model.next()
         val lick = asking().question as LickQuestion
         model.removeTile()
@@ -715,7 +726,7 @@ class AppTest {
         compose.onNodeWithText("Tappa 3: blues, la scala maggiore").performScrollTo()
         shot("maggiore_percorso")
         for (exercise in Exercise.guitar.filter { it.stage == 11 }) for (level in listOf(1, 3)) {
-            model.startPractice(exercise, level)
+            practice(exercise, level)
             if ((model.screen as LessonScreen).content !is Asking) { shot("maggiore_${exercise.name}_${level}_ascolto"); model.next() }
             shot("maggiore_${exercise.name}_${level}_domanda")
             answer(wrong(asking()))
@@ -883,7 +894,7 @@ class AppTest {
 
         // Un esercizio solo conta come il suo percorso, anche quando va male e il percorso è spento.
         progress.rhythm = false
-        model.startPractice(Exercise.METER, progress.level(Exercise.METER))
+        practice(Exercise.METER, progress.level(Exercise.METER))
         finishLesson(correct = false)
         val practice = (model.screen as EndScreen).extra!!
         assertTrue(practice.points < practice.before)
@@ -930,7 +941,7 @@ class AppTest {
     }
 
     @Test fun battereIlTempo() {
-        model.startPractice(Exercise.TAP, 1)
+        practice(Exercise.TAP, 1)
         model.next()
         val beat = ((asking().question as TapQuestion).tune.beat * 1000).toLong()
         // In silenzio il tocco fa ripartire la musica e non conta.
@@ -948,7 +959,7 @@ class AppTest {
     }
 
     @Test fun battereIlRitmo() {
-        model.startPractice(Exercise.TAP_RHYTHM, 1)
+        practice(Exercise.TAP_RHYTHM, 1)
         model.next()
         val question = asking().question as TapRhythmQuestion
         val beat = question.bar.beat * 1000
@@ -1049,7 +1060,7 @@ class AppTest {
 
     /** In minore il 3 è mezzo tono più basso, sia nell'ascolto sia toccando i gradini. */
     @Test fun iGradiniInMinoreSuonanoInMinore() {
-        model.startPractice(Exercise.MINOR_DEGREES, 1)
+        practice(Exercise.MINOR_DEGREES, 1)
         val guided = (model.screen as LessonScreen).content as Guided
         assertEquals(Mode.MINOR, guided.mode)
         model.playStep(2)
@@ -1068,7 +1079,7 @@ class AppTest {
         Exercise.path.filter { it.stage == 7 }.forEach { progress.markIntroduced(it); progress.setLevel(it, 3) }
         progress.setLevel(Exercise.COMPLETE, 2)
         model.startLesson()
-        while ((model.screen as LessonScreen).content is Asking) model.next()
+        while ((model.screen as LessonScreen).content !is Examples) model.next()
         val examples = (model.screen as LessonScreen).content as Examples
         assertEquals(Exercise.COMPLETE, examples.exercise)
         assertTrue(examples.items.all { it.first.startsWith("i–") })
@@ -1079,7 +1090,7 @@ class AppTest {
 
     /** L'aiuto della trascrizione fa sentire metà frammento per volta. */
     @Test fun ilFrammentoSiRiascoltaAMeta() {
-        model.startPractice(Exercise.TRANSCRIBE, 1)
+        practice(Exercise.TRANSCRIBE, 1)
         model.next()
         val question = asking().question as TranscribeQuestion
         val halves = listOf(0, 1).flatMap { model.playVersion(it); player.played.last().second.events.map { event -> event.midi } }
@@ -1093,7 +1104,7 @@ class AppTest {
         for ((level, count) in listOf(1 to 2, 2 to 3)) {
             progress.setLevel(Exercise.CHORDS, level)
             model.startLesson()
-            while ((model.screen as LessonScreen).content is Asking) model.next()
+            while ((model.screen as LessonScreen).content !is Examples) model.next()
             val examples = (model.screen as LessonScreen).content as Examples
             assertEquals(Exercise.CHORDS, examples.exercise)
             assertEquals(count, examples.items.size)
@@ -1107,7 +1118,7 @@ class AppTest {
     }
 
     @Test fun gliAccordiScambiatiSiRivedonoAllaFine() {
-        model.startPractice(Exercise.CHORDS, 1)
+        practice(Exercise.CHORDS, 1)
         model.next()
         repeat(10) {
             answer(if (it == 0) wrong(asking()) else right(asking()))
@@ -1127,7 +1138,7 @@ class AppTest {
         for (level in 1..3) {
             progress.setLevel(Exercise.INTERVALS_UP, level)
             model.startLesson()
-            while ((model.screen as LessonScreen).content is Asking) model.next()
+            while ((model.screen as LessonScreen).content !is Examples) model.next()
             val examples = (model.screen as LessonScreen).content as Examples
             assertEquals(Exercise.INTERVALS_UP, examples.exercise)
             assertEquals(Interval.GROUPS[level - 1].size, examples.items.size)
@@ -1145,7 +1156,7 @@ class AppTest {
     }
 
     @Test fun gliIntervalliScambiatiSiRivedonoAllaFine() {
-        model.startPractice(Exercise.INTERVALS_UP, 1)
+        practice(Exercise.INTERVALS_UP, 1)
         model.next()
         var pair = emptyList<Interval>()
         repeat(10) {
@@ -1175,7 +1186,7 @@ class AppTest {
             model.goHome()
         }
         // In cima alla scala c'è la casa alta.
-        model.startPractice(Exercise.MISSING, 1)
+        practice(Exercise.MISSING, 1)
         val tonic = (asking().question as MissingQuestion).tonic
         model.playStep(7)
         assertEquals(tonic + 12, player.played.last().second.events.single().midi)
@@ -1186,7 +1197,7 @@ class AppTest {
     fun livelli3A8EBluesSuSchermoPiccolo() {
         compose.setContent { RechaTheme { RechaApp(model) } }
         for (exercise in Exercise.entries.filter { it.stage >= 3 }) {
-            model.startPractice(exercise, minOf(3, exercise.levels.size))
+            practice(exercise, minOf(3, exercise.levels.size))
             if ((model.screen as LessonScreen).content !is Asking) { shot("piccolo3_${exercise.name}_0"); model.next() }
             shot("piccolo3_${exercise.name}_1")
             answer(wrong(asking()))
@@ -1213,7 +1224,7 @@ class AppTest {
     }
 
     @Test fun cantareCasa() {
-        model.startPractice(Exercise.SING, 1)
+        practice(Exercise.SING, 1)
         model.next()
         val tonic = (asking().question as SingQuestion).tonic
         fun sing(vararg pitches: Double?) { voice = pitches.toList() }
@@ -1259,6 +1270,7 @@ class AppTest {
 
     @Test fun inSecondoPianoNonSuona() {
         model.startLesson()
+        model.skipTheory()
         model.next()
         answer(asking().question.answer)
         model.onVisible(false)
@@ -1269,6 +1281,7 @@ class AppTest {
 
     @Test fun uscireAnnullaIlPassaggioAutomatico() {
         model.startLesson()
+        model.skipTheory()
         model.next()
         answer(asking().question.answer)
         model.goHome()
@@ -1313,14 +1326,14 @@ class AppTest {
         repeat(20) { progress.record(Exercise.SAME, true) }
         day = day.plusDays(1); progress.record(Exercise.SAME, true)
         val before = progress.skill(Exercise.SAME)
-        model.startPractice(Exercise.SAME, 1)
+        practice(Exercise.SAME, 1)
         repeat(6) { answer(wrong(asking())); model.next() }
         assertEquals(before, progress.skill(Exercise.SAME))
     }
 
     @Test fun leRisposteConAiutoNonContano() {
         progress.markIntroduced(Exercise.NUMBER)
-        model.startPractice(Exercise.NUMBER, 1)
+        practice(Exercise.NUMBER, 1)
         repeat(10) {
             if (!asking().aidVisible) model.showAid()
             model.select(asking().question.answer)
@@ -1713,7 +1726,7 @@ class AppTest {
         model.onVisible(true)
         compose.setContent { RechaTheme { RechaApp(model) } }
         for (exercise in Exercise.entries) for (level in exercise.levels.indices.map { it + 1 }) {
-            model.startPractice(exercise, level)
+            practice(exercise, level)
             if ((model.screen as LessonScreen).content !is Asking) {
                 if (level == 1) english("${exercise.name}_0") else assertEnglishScreen()
                 model.next()

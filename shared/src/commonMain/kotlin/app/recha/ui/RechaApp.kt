@@ -47,8 +47,10 @@ import app.recha.lesson.Files
 import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonScreen
 import app.recha.lesson.RatingScreen
+import app.recha.lesson.Reading
 import app.recha.lesson.SettingsScreen
 import app.recha.lesson.Tab
+import app.recha.lesson.TheoryScreen
 import app.recha.lesson.WelcomeScreen
 import app.recha.text.tr
 import org.jetbrains.compose.resources.painterResource
@@ -60,7 +62,8 @@ fun RechaApp(model: AppViewModel, files: Files = Files.none) {
         is HomeScreen -> Home(screen, model)
         is SettingsScreen -> Settings(screen, model, files)
         is RatingScreen -> RatingDetail(screen, model)
-        is LessonScreen -> Lesson(screen, model)
+        is LessonScreen -> (screen.content as? Reading).let { if (it != null) TheoryLesson(it, screen, model) else Lesson(screen, model) }
+        is TheoryScreen -> TheoryAgain(screen.reading, model)
         is EndScreen -> End(screen, model)
     }
     ImportDialogs(model)
