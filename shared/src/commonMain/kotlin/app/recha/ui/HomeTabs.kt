@@ -765,7 +765,7 @@ private fun SkillRow(skill: Skill, today: LocalDate) {
         }
         else -> tr("in corso", "in progress")
     }
-    val amount = if (skill.fromTest) tr("dal test", "from the test") else if (atLast) tr("${skill.mastery} su 20", "${skill.mastery} out of 20") else tr("difficoltà ${skill.level} di ${exercise.required}", "stage ${skill.level} of ${exercise.required}")
+    val amount = if (skill.fromTest) tr("dal test", "from the test") else if (atLast) tr("${skill.mastery} su 20", "${skill.mastery} out of 20") else tr("difficoltà ${skill.level} di ${exercise.levels.size}", "stage ${skill.level} of ${exercise.levels.size}")
     val fraction = if (skill.fromTest) 1f else if (atLast) skill.mastery / 20f else (skill.level - 1f) / exercise.required
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

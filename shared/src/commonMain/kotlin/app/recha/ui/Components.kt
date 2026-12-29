@@ -230,6 +230,8 @@ fun RowScope.DegreeLabel(degree: Degree, size: Int) {
 fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null, flatSeven: Boolean = false) {
     val whole = degrees.any { it.homeStep == 7 }
     val last = if (whole) 7 else 4
+    // Nel primo gradino devono starci il numero e, sotto, la casa.
+    val lowest = maxOf(height * 0.32f, if (whole) 64.dp else 0.dp)
     Row(
         modifier.fillMaxWidth().height(height),
         horizontalArrangement = Arrangement.spacedBy(if (whole) 4.dp else 8.dp),
@@ -244,7 +246,7 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
             Row(
                 Modifier
                     .weight(1f)
-                    .height(height * (0.32f + 0.68f * step / last))
+                    .height(lowest + (height - lowest) * step.toFloat() / last)
                     .clip(shape)
                     .background(flat?.halves ?: SolidColor(degree?.color ?: if (active == step) Palette.lineStrong else Palette.line))
                     .border(4.dp, if (active == step) Palette.ink else Color.Transparent, shape)

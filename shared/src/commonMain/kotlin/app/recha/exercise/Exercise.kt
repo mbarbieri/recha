@@ -946,6 +946,13 @@ data class ChangedQuestion(val tonic: Int, val first: List<Int>, val second: Lis
 data class MissingQuestion(val tonic: Int, val steps: List<Int>, override val answer: Degree) : Question {
     override val exercise get() = Exercise.MISSING
     val choices get() = Degree.entries - Degree.ONE
+
+    /** La scala allungata, se serve, fino ai gradini intorno a [degree]: togliendolo si sente un vuoto. */
+    fun reaching(degree: Degree): MissingQuestion {
+        val all = (minOf(steps.min(), degree.step - 1)..maxOf(steps.max(), degree.step + 1)).toList()
+        return copy(steps = if (steps.first() > steps.last()) all.reversed() else all)
+    }
+
     fun without(degree: Degree) = (steps - degree.step).let { left -> melody(left.map { tonic + scale(it) }, 0.5, left) }
     override val sound get() = cadence(tonic).then(without(answer), PAUSE_AFTER_CADENCE)
 }

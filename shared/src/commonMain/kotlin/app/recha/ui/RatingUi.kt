@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,7 +150,7 @@ private fun Total(rating: Rating) = FlowRow(horizontalArrangement = Arrangement.
     Text("${rating.points}", style = display(46.sp), modifier = Modifier.alignByBaseline())
     if (rating.extra > 0) {
         val description = tr("più ${rating.extra} extra", "plus ${rating.extra} extra")
-        Text("+${rating.extra}", style = display(30.sp, Palette.link), modifier = Modifier.alignByBaseline().semantics { contentDescription = description })
+        Text("+${rating.extra}", style = display(30.sp, Palette.link), modifier = Modifier.alignByBaseline().clearAndSetSemantics { text = AnnotatedString(description) })
     } else {
         Text(tr("su ${Rating.MAX}", "out of ${Rating.MAX}"), style = body(16.sp, Palette.muted), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
     }

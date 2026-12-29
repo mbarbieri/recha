@@ -242,11 +242,19 @@ class LessonPlan(
 
         /**
          * Dopo un errore ripropone una domanda simile più avanti, mai subito.
-         * Prende il posto di una domanda senza aiuti, così la lezione non si allunga.
+         * Prende il posto di una domanda senza aiuti, così la lezione non si allunga, ma solo dove l'etichetta resta vera:
+         * al posto dello stesso esercizio, tra le domande miste, o sullo stesso tema o percorso. Se non c'è posto torna nei prossimi ripassi.
          */
         fun requeue(steps: List<Step>, mistakeAt: Int, exercise: Exercise, answer: Any): List<Step> {
             fun free(i: Int) = (steps[i] as? Ask)?.let { !it.aidVisible && it.forced == null && it.phase !in KEPT_PHASES } == true
-            val later = (mistakeAt + 2..steps.lastIndex).filter(::free)
+            val label = when (exercise.track) {
+                Track.MAIN -> Theme.of(exercise)?.let(SessionPlan::phase)
+                Track.GUITAR -> GUITAR
+                Track.RHYTHM -> RHYTHM
+                Track.LOOPS -> LOOPS
+            }
+            fun fits(i: Int) = (steps[i] as Ask).let { it.exercise == exercise || it.phase == MIXED || it.phase == label }
+            val later = (mistakeAt + 2..steps.lastIndex).filter { free(it) && fits(it) }
             val slot = later.firstOrNull { (steps[it] as Ask).exercise == exercise } ?: later.firstOrNull() ?: return steps
             return steps.toMutableList().also { it[slot] = (it[slot] as Ask).copy(exercise = exercise, forced = answer) }
         }

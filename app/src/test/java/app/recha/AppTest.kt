@@ -901,7 +901,7 @@ class AppTest {
         compose.onNodeWithText("in meno di prima", substring = true).assertExists()
 
         model.show(Tab.PROGRESS)
-        compose.onNodeWithText("+${practice.points}").assertExists()
+        compose.onNodeWithText("più ${practice.points} extra", substring = true).assertExists()
         shot("extra_progressi")
         model.openRating()
         compose.onNodeWithText("Si aggiungono", substring = true).performScrollTo()
@@ -1277,6 +1277,37 @@ class AppTest {
         val before = player.played.size
         passTime(5_000)
         assertEquals(before, player.played.size)
+    }
+
+    @Test fun laDomandaArrivataInSecondoPianoSiSenteAlRitorno() {
+        model.startLesson()
+        model.skipTheory()
+        model.next()
+        answer(asking().question.answer)
+        model.onVisible(false)
+        passTime(5_000)
+        val before = player.played.size
+        model.onVisible(true)
+        assertEquals(before + 1, player.played.size)
+        assertEquals(Clip.QUESTION, player.played.last().first)
+        // Una domanda già ascoltata non riparte da sola.
+        model.onVisible(false)
+        model.onVisible(true)
+        assertEquals(before + 1, player.played.size)
+    }
+
+    @Test fun laDifficoltaSceltaValeDallaPrimaRisposta() {
+        val store = context.getSharedPreferences("progressi", Context.MODE_PRIVATE)
+        val before = store.all
+        practice(Exercise.PULL, 2)
+        practice(Exercise.TAP, 2)
+        model.goHome()
+        assertEquals(before, store.all)
+        practice(Exercise.PULL, 2)
+        while ((model.screen as LessonScreen).content !is Asking) model.next()
+        answer(right(asking()))
+        assertEquals(2, progress.level(Exercise.PULL))
+        assertTrue(progress.skill(Exercise.PULL).introduced)
     }
 
     @Test fun uscireAnnullaIlPassaggioAutomatico() {
