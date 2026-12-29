@@ -691,7 +691,7 @@ fun ProgressTab(screen: HomeScreen, model: AppViewModel) {
 }
 
 @Composable
-private fun WeekDay(day: LocalDate, state: DayState, isToday: Boolean, modifier: Modifier) {
+internal fun WeekDay(day: LocalDate, state: DayState, isToday: Boolean, modifier: Modifier) {
     val name = day.dayOfWeek.label
     val description = "$name: " + when (state) {
         DayState.PRACTISED -> tr("esercizio fatto", "practiced")

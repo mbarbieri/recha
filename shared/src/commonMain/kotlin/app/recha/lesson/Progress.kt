@@ -7,6 +7,7 @@ import app.recha.text.LanguageChoice
 import app.recha.text.currentDay
 import app.recha.text.minusDays
 import app.recha.text.plusDays
+import kotlin.random.Random
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
@@ -368,6 +369,9 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
 
     fun streak() = computeStreak().count
 
+    /** Oggi ricomincia una serie, ma non è la prima volta che ci si esercita. */
+    fun isBack() = days().size > 1 && streak() == 1
+
     fun practisedToday() = today() in days()
 
     /** Ieri si è saltato: esercitandosi oggi la serie resta intatta. */
@@ -385,6 +389,25 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     private fun lastWeek() = (6 downTo 0).map { today().minusDays(it) }
 
     private fun days() = store.getStringSet("giorni", emptySet()).map(LocalDate::parse).toSet()
+
+    /**
+     * Una curiosità non ancora letta, se si può legata agli esercizi appena fatti: prima [focus], poi [others], poi lo stesso livello.
+     * Finite tutte, si ricomincia.
+     */
+    fun nextCuriosity(focus: Exercise?, others: Set<Exercise>, random: Random): Curiosity {
+        val read = store.getStringSet("curiosita", emptySet())
+        val unread = Curiosity.entries.filter { it.name !in read }
+        val candidates = unread.ifEmpty { Curiosity.entries }
+        val asked = others + listOfNotNull(focus)
+        val stages = asked.map { it.stage }.toSet()
+        val curiosity = candidates.filter { focus in it.exercises }
+            .ifEmpty { candidates.filter { it.exercises.any(asked::contains) } }
+            .ifEmpty { candidates.filter { curiosity -> curiosity.exercises.any { it.stage in stages } } }
+            .ifEmpty { candidates }
+            .random(random)
+        store.edit { putStringSet("curiosita", (if (unread.isEmpty()) emptySet() else read) + curiosity.name) }
+        return curiosity
+    }
 
     /** Risposte giuste nella sfida di un giorno, o null se non è stata fatta. */
     fun challenge(day: LocalDate): Int? = store.getInt("sfida_$day", -1).takeIf { it >= 0 }
