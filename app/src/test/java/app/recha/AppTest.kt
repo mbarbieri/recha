@@ -392,6 +392,22 @@ class AppTest {
         }
     }
 
+    @Test fun nelPercorsoLoStatoInutileLoSentonoSoloILettoriDiSchermo() {
+        progress.markWelcomed()
+        val (learned, today, started) = Exercise.path
+        progress.acquireFromTest(listOf(learned))
+        progress.markIntroduced(today)
+        progress.markIntroduced(started)
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.show(Tab.PATH)
+        compose.onNodeWithText("Dopo").assertDoesNotExist()
+        compose.onNodeWithText("Imparata").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quale accordo è?, Dopo").assertExists()
+        compose.onNodeWithContentDescription("${learned.title}, Imparata").assertExists()
+        compose.onNodeWithText("Oggi: ", substring = true).assertExists()
+        compose.onNodeWithText("Difficoltà 1 di ${started.levels.size}").assertExists()
+    }
+
     @Test fun provaOltreIlLivello() {
         progress.markWelcomed()
         compose.setContent { RechaTheme { RechaApp(model) } }
