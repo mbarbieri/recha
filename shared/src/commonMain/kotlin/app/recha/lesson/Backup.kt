@@ -75,6 +75,8 @@ class Backup private constructor(private val values: Map<String, String>) {
             Kind(Type.TEXT, Regex("tema_del_$DAY")) { value -> Theme.entries.any { it.name == value } },
             Kind(Type.TEXT, Regex("ultimo_percorso")) { value -> Track.entries.any { it.name == value } },
             Kind(Type.SET, Regex("giorni")) { all(it, ::isDay) },
+            // Una versione più nuova può averne altre.
+            Kind(Type.SET, Regex("curiosita")) { all(it, Regex("[A-Z0-9_]+")::matches) },
         )
 
         private fun kind(key: String) = KINDS.firstOrNull { it.key.matches(key) }

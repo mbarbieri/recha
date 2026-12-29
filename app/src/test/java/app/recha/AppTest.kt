@@ -1519,7 +1519,7 @@ class AppTest {
         assertTrue(asking().variation != null)
         assertEquals(12, session("prova", mistakes = setOf(2, 6)).size)
         shot("prova_fine")
-        assertNull((model.screen as EndScreen).streak)
+        assertNull((model.screen as EndScreen).firstToday)
         model.goHome()
         assertEquals(before, store.all)
         assertNull((model.screen as HomeScreen).daily)
@@ -1685,6 +1685,76 @@ class AppTest {
         assertEquals(LanguageChoice.ENGLISH, Progress(AndroidStore(context)).languageChoice)
         model.setLanguage(LanguageChoice.PHONE)
         compose.onNodeWithText("Impostazioni").assertExists()
+    }
+
+    /** Segna come esercitati i giorni indicati, contati all'indietro da oggi, e fa la lezione di oggi. */
+    private fun endAfter(vararg before: IntRange) {
+        val today = day
+        before.flatMap { it.toList() }.sortedDescending().forEach { day = today.minusDays(it); progress.markToday() }
+        day = today
+        model.startLesson()
+        finishLesson(correct = true)
+        compose.waitForIdle()
+    }
+
+    private fun first() = (model.screen as EndScreen).firstToday
+
+    @Test fun fineDelPrimoGiorno() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        endAfter()
+        compose.onNodeWithText("Primo giorno di esercizio").assertExists()
+        compose.onNodeWithText("Lo sapevi?").assertExists()
+        compose.onNodeWithText(first()!!.curiosity.text).assertExists()
+        assertFalse(first()!!.back)
+        shot("fine_primo_giorno")
+        // La seconda volta nello stesso giorno la schermata resta semplice.
+        model.startLesson()
+        finishLesson(correct = true)
+        assertNull(first())
+        compose.onNodeWithText("Lo sapevi?").assertDoesNotExist()
+        shot("fine_seconda_volta")
+    }
+
+    @Test fun fineConLaSerie() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        // Con un giorno di riposo in mezzo la serie continua.
+        endAfter(1..2, 4..5)
+        compose.onNodeWithText("5 giorni di fila").assertExists()
+        assertFalse(first()!!.party)
+        shot("fine_serie")
+        model.setAppearance(Appearance.DARK)
+        shot("fine_serie_scuro")
+    }
+
+    @Test fun fineDopoUnaPausa() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        endAfter(10..20)
+        compose.onNodeWithText("Bentornato").assertExists()
+        compose.onNodeWithText("di fila", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Primo giorno", substring = true).assertDoesNotExist()
+        shot("fine_bentornato")
+    }
+
+    private fun party(days: Int, text: String) {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        endAfter(1..<days)
+        assertTrue(first()!!.party)
+        compose.onNodeWithText(text).assertExists()
+        shot("fine_festa_$days")
+        model.setAppearance(Appearance.DARK)
+        shot("fine_festa_${days}_scuro")
+    }
+
+    @Test fun festaDopoSetteGiorni() = party(7, "La prima settimana è fatta.")
+    @Test fun festaDopoTrentaGiorni() = party(30, "Il tuo orecchio se n’è accorto.")
+    @Test fun festaDopoCentoGiorni() = party(100, "Il fennec si è vestito a festa.")
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun festaSuSchermoPiccolo() {
+        party(200, "Il fennec si è vestito a festa.")
+        compose.onNodeWithText("Lo sapevi?").performScrollTo()
+        shot("fine_piccolo_curiosita")
     }
 
     @Test fun temaScuro() {
