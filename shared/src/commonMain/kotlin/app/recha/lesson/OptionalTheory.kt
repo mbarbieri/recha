@@ -1,6 +1,8 @@
 package app.recha.lesson
 
 import app.recha.exercise.ContinueQuestion
+import app.recha.exercise.Option
+import app.recha.exercise.SusChords
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.BluesChord
 import app.recha.music.BluesNote
@@ -34,6 +36,7 @@ import app.recha.music.powerChord
 import app.recha.music.scale
 import app.recha.music.strum
 import app.recha.music.strummed
+import app.recha.music.strummedBar
 import app.recha.text.Words
 import app.recha.text.en
 
@@ -110,6 +113,38 @@ internal val TWELVE_BAR_PAGES = arrayOf(
         "L’ultima battuta è sul *V*, che vuole tornare al I. È lei a *riportare all’inizio*: il giro si può ripetere quanto si vuole." en
             "The last bar is on the *V*, which wants to go back to the I. It *leads back to the start*: the form can repeat as long as you like.",
         Picture.TWELVE_BARS, TheoryExample("Dalla battuta 11 alla 1" en "From bar 11 to bar 1", barsOf(board().tonic, 11..12).then(barsOf(board().tonic, 1..1), 0.0)),
+    ),
+)
+
+/** Il re a vuoto: qui tra un accordo e l'altro cambia solo la corda più sottile. */
+private const val OPEN_D = 50
+
+private fun sus(option: Option) = TheoryExample(SusChords.open(option).root, SusChords.spelled(OPEN_D, option, inner = false), sus = listOf(option))
+
+/** Due battute di pennate: la nota al centro si muove. */
+private fun move(label: Words, vararg options: Option) = TheoryExample(
+    label, options.mapIndexed { i, option -> strummedBar(SusChords.notes(OPEN_D, option, inner = false), i) }.reduce { all, next -> all.then(next, 0.0) }, sus = options.toList(),
+)
+
+internal val SUS_PAGES = arrayOf(
+    TheoryPage(
+        "Il 4 al posto del 3" en "The 4 instead of the 3",
+        "Un accordo maggiore è fatto di 1, 3 e 5. Se il 3 lascia il posto al 4 diventa un *sus4*, né maggiore né minore. In re cambia una corda sola." en
+            "A major chord is made of 1, 3 and 5. If the 4 replaces the 3 it becomes a *sus4*, neither major nor minor. In D only one string changes.",
+        Picture.NONE, sus(Option.MAJOR), sus(Option.SUS4), start = 1,
+    ),
+    TheoryPage(
+        "Il 2 al posto del 3" en "The 2 instead of the 3",
+        "Se al posto del 3 c’è il 2, l’accordo è un *sus2*. È più calmo del sus4, con un suono aperto e un po’ vuoto." en
+            "If the 2 replaces the 3, the chord is a *sus2*. It’s calmer than a sus4, with an open and slightly empty sound.",
+        Picture.NONE, sus(Option.MAJOR), sus(Option.SUS2), start = 1,
+    ),
+    // Suspended_chord, su Wikipedia in inglese: «Pinball Wizard» si apre con un sus4 che si risolve.
+    TheoryPage(
+        "Torna o resta lì" en "Back home, or not",
+        "*Sus* sta per «sospeso»: qui aspetta una nota, non la frase. Spesso torna al 3, come all’inizio di «Pinball Wizard» degli Who. Nel rock può anche restare lì." en
+            "*Sus* is short for “suspended”: a note is waiting, not the phrase. It often goes back to the 3, as at the start of “Pinball Wizard” by The Who. In rock it can also stay put.",
+        Picture.NONE, move("Il 4 scende al 3" en "The 4 comes down to the 3", Option.SUS4, Option.MAJOR), move("Il 2 sale al 3" en "The 2 goes up to the 3", Option.SUS2, Option.MAJOR),
     ),
 )
 

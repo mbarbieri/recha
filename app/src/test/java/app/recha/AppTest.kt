@@ -474,6 +474,40 @@ class AppTest {
         repeat(3) { shot("${name}_teoria_${it + 1}"); if (it < 2) model.turnPage() }
     }
 
+    /** Le schermate di «Maggiore o sus?»: esempi, domanda, errore e risposta giusta a ogni difficoltà, poi la teoria. */
+    private fun susChords(name: String) {
+        progress.markWelcomed()
+        openAll()
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        for (level in 1..3) {
+            practice(Exercise.SUS, level)
+            shot("${name}_${level}_ascolto")
+            model.next()
+            shot("${name}_${level}_domanda")
+            answer(wrong(asking()))
+            passTime(1_000)
+            shot("${name}_${level}_errore")
+            model.goHome()
+            practice(Exercise.SUS, level)
+            model.next()
+            answer(asking().question.answer)
+            shot("${name}_${level}_giusta")
+            model.goHome()
+        }
+        model.openTheory(Topic.SUS_CHORDS)
+        repeat(3) { shot("${name}_teoria_${it + 1}"); if (it < 2) model.turnPage() }
+    }
+
+    @Test fun accordiSus() = susChords("sus")
+
+    @Test @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun accordiSusSuUnTelefonoPiccolo() = susChords("sus_piccolo")
+
+    @Test fun accordiSusAlBuio() {
+        model.setAppearance(Appearance.DARK)
+        susChords("sus_buio")
+    }
+
     @Test fun finali() = endings("finali")
 
     @Test @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
@@ -499,7 +533,7 @@ class AppTest {
         compose.setContent { RechaTheme { RechaApp(model) } }
         // Prima del livello 6 gli esercizi si provano, ma la chitarra non entra nelle lezioni.
         model.show(Tab.PATH)
-        compose.onNodeWithText("Tappa 1: blues, il giro").performScrollTo()
+        compose.onNodeWithText("Tappa 1: accordi e giro blues").performScrollTo()
         shot("chitarra_chiusa")
         compose.onNodeWithContentDescription("Impostazioni").performClick()
         compose.onNodeWithText("Chitarra nelle lezioni").assertIsNotEnabled()
@@ -511,7 +545,7 @@ class AppTest {
         assertTrue(progress.guitar)
         shot("impostazioni_blues_acceso")
         compose.onNodeWithContentDescription("Indietro").performClick()
-        compose.onNodeWithText("Tappa 1: blues, il giro").performScrollTo()
+        compose.onNodeWithText("Tappa 1: accordi e giro blues").performScrollTo()
         shot("chitarra_accesa")
         compose.onNodeWithText("Trova la nota").performScrollTo()
         shot("chitarra_accesa_2")

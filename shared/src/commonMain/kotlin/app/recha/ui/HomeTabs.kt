@@ -140,6 +140,7 @@ private val Exercise.icon
         Exercise.BLUES_SEVENTH -> Icons.seventh
         Exercise.BLUES_CHORDS -> Icons.chord
         Exercise.TWELVE_BARS -> Icons.bars12
+        Exercise.SUS -> Icons.sus
         Exercise.FIND_NOTE -> Icons.fretboard
         Exercise.BLUE_NOTE -> Icons.blue
         Exercise.PENTATONIC -> Icons.scale
@@ -325,7 +326,7 @@ private fun InnerEarSection(screen: HomeScreen, model: AppViewModel, scroll: Scr
     }
 }
 
-private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Blues, la scala maggiore", "Blues, the major scale"), 12 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 13 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
+private val GUITAR_STAGES get() = listOf(9 to tr("Accordi e giro blues", "Chords and the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Blues, la scala maggiore", "Blues, the major scale"), 12 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 13 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
 @Composable

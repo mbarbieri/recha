@@ -136,6 +136,7 @@ object Icons {
     val guitar = outline("M20 4l-7.5 7.5", "M18 3l3 3", "M12.8 9.2a3 3 0 0 0-4.3-.2c-.9.9-.6 1.9-1.6 2.6c-1 .6-2 .4-2.8 1.3a4.3 4.3 0 0 0 6 6c.9-.8.7-1.8 1.3-2.8c.7-1 1.7-.7 2.6-1.6a3 3 0 0 0-.2-4.3", "M9 15h.1", width = 2f)
     val play = outline("M9 6.5v11l8-5.5z", width = 3f)
     val seventh = outline("M7 5h10l-6 14", width = 2.8f)
+    val sus = outline("M4 19.5h16", "M4 4.5h16", "M12 9.5v.1", "M12 14.500v.1", width = 2.8f)
     val bars12 = outline("M3.5 5h17v14h-17z", "M3.5 9.7h17", "M3.5 14.4h17", "M7.7 5v14", "M12 5v14", "M16.3 5v14", width = 1.8f)
     val fretboard = outline("M4 6h16", "M4 12h16", "M4 18h16", "M9 4v16", "M15 4v16", width = 1.8f)
     val blue = outline("M4 14h.1", "M12 9.5a2.5 2.5 0 1 0 .1 0", "M20 14h.1", width = 3f)

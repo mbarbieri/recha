@@ -133,6 +133,7 @@ fun Question.check(given: Any): Feedback = when (this) {
     is ChangedBarQuestion -> checkChangedBar(given as Int)
     is TranscribeQuestion -> checkTranscribe((given as List<*>).filterIsInstance<Degree>())
     is SeventhQuestion -> checkSeventh(given)
+    is SusQuestion -> checkSus(given as Option)
     is BluesChordQuestion -> checkBluesChord(given as BluesChord)
     is TwelveBarQuestion -> checkTwelveBars(given as Int)
     is FindNoteQuestion -> checkFindNote(given as Position)
