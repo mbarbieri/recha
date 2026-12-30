@@ -126,10 +126,12 @@ private val Exercise.icon
         Exercise.PROGRESSION -> Icons.tiles
         Exercise.MODE -> Icons.moon
         Exercise.MINOR_DEGREES -> Icons.stairs
+        Exercise.MINOR_MELODY -> Icons.tiles
         Exercise.CHORD_TYPES -> Icons.chord
         Exercise.INVERSIONS -> Icons.bassThird
         Exercise.COLOR_CHORDS -> Icons.numbers
         Exercise.ENDING -> Icons.finalBar
+        Exercise.MINOR_CHORDS -> Icons.moon
         Exercise.COMPLETE -> Icons.gap
         Exercise.OUTSIDE -> Icons.outside
         Exercise.CHROMATIC -> Icons.sharp

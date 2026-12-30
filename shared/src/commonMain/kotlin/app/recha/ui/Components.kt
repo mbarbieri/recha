@@ -50,8 +50,8 @@ import app.recha.exercise.Strip
 import app.recha.music.Cell
 import app.recha.music.Chromatic
 import app.recha.music.Degree
-import app.recha.music.DegreeNames
 import app.recha.music.Figure
+import app.recha.music.Mode
 import app.recha.music.Rhythm
 import app.recha.text.tr
 
@@ -220,18 +220,18 @@ fun ListenButton(text: String, playing: Boolean, onClick: () -> Unit) {
 
 /** Numero del grado; accanto all'1 c'è una casa. */
 @Composable
-fun RowScope.DegreeLabel(degree: Degree, size: Int) {
-    Text(DegreeNames.current.short(degree), style = display(size.sp, Palette.onTile))
+fun RowScope.DegreeLabel(degree: Degree, size: Int, mode: Mode = Mode.MAJOR) {
+    Text(mode.names.short(degree), style = display(size.sp, Palette.onTile))
     if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size((size * 0.7f).dp), tint = Palette.onTile)
 }
 
 /**
  * I gradini della scala, alti quanto la nota. Si accende quello che sta suonando.
  * Sono cinque, oppure otto con la casa in cima quando serve il 6 o il 7.
- * Con [onTap] i gradini colorati si possono ascoltare. Con [flatSeven] il 7 è abbassato, come nel ♭VII.
+ * Con [onTap] i gradini colorati si possono ascoltare. Con [flatSeven] il 7 è abbassato, come nel ♭VII; in minore i numeri sono quelli di [mode].
  */
 @Composable
-fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null, flatSeven: Boolean = false) {
+fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null, flatSeven: Boolean = false, mode: Mode = Mode.MAJOR) {
     val whole = degrees.any { it.homeStep == 7 }
     val last = if (whole) 7 else 4
     // Nel primo gradino devono starci il numero e, sotto, la casa.
@@ -245,7 +245,7 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
             val degree = degrees.firstOrNull { it == Degree.at(step) }
             val shape = if (whole) RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp) else RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)
             val flat = Chromatic.FLAT_SEVEN.takeIf { flatSeven && degree == Degree.SEVEN }
-            val name = degree?.let { flat?.withArticle ?: DegreeNames.current.withArticle(it) }
+            val name = degree?.let { flat?.withArticle ?: mode.names.withArticle(it) }
             val label = degree?.let { tr("Ascolta $name", "Listen to $name") + if (step == 7) tr(" in alto", " up high") else "" }
             Row(
                 Modifier
@@ -269,12 +269,12 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
                 if (degree != null && whole) {
                     // I gradini sono stretti: la casa sta sotto il numero.
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(flat?.label ?: DegreeNames.current.short(degree), style = display(22.sp, Palette.onTile), maxLines = 1)
+                        Text(flat?.label ?: mode.names.short(degree), style = display(22.sp, Palette.onTile), maxLines = 1)
                         if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = Palette.onTile)
                     }
                 } else if (degree != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        DegreeLabel(degree, 24)
+                        DegreeLabel(degree, 24, mode)
                     }
                 }
             }

@@ -37,9 +37,9 @@ enum class Theme(val words: Words) {
             Exercise.SHAPE, Exercise.MEMORY, Exercise.MELODY, Exercise.REBUILD, Exercise.DEGREE_MELODY, Exercise.CHANGED,
             Exercise.SCALE_MELODY, Exercise.CHANGED_BAR, Exercise.TRANSCRIBE,
             -> MELODY
-            Exercise.TOP_VOICE, Exercise.CHORDS, Exercise.CHORD_NOTE, Exercise.PROGRESSION, Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.ENDING, Exercise.COMPLETE -> CHORDS
+            Exercise.TOP_VOICE, Exercise.CHORDS, Exercise.CHORD_NOTE, Exercise.PROGRESSION, Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.ENDING, Exercise.MINOR_CHORDS, Exercise.COMPLETE -> CHORDS
             Exercise.BASS_VOICE, Exercise.BASS_LINE, Exercise.INVERSIONS -> BASS
-            Exercise.CHORD_QUALITY, Exercise.MODE, Exercise.MINOR_DEGREES -> MODE
+            Exercise.CHORD_QUALITY, Exercise.MODE, Exercise.MINOR_DEGREES, Exercise.MINOR_MELODY -> MODE
             Exercise.RESOLVED, Exercise.FIND_HOME, Exercise.SING, Exercise.OUTSIDE, Exercise.KEY_CHANGE, Exercise.NEW_KEY -> KEY
             Exercise.ON_BEAT, Exercise.TAP, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM -> RHYTHM
             Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.SUS, Exercise.FIND_NOTE, Exercise.BLUE_NOTE, Exercise.PENTATONIC,

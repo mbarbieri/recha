@@ -133,6 +133,6 @@ object PowerLoops {
 
     val SONGS = mapOf(
         listOf(0, -2, 5, 0) to Loops.SONGS.getValue(Loops.of("I ♭VII IV I")),
-        listOf(0, -2, 8, 7) to Loops.SONGS.getValue(Loops.of("i VII VI V", Mode.MINOR)),
+        listOf(0, -2, 8, 7) to Loops.SONGS.getValue(Loops.of("i ♭VII ♭VI V", Mode.MINOR)),
     )
 }

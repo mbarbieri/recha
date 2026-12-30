@@ -132,10 +132,10 @@ class EndingTest {
         }
     }
 
-    @Test fun `chi aveva mille punti scende a 979 e li riprende imparando l'esercizio`() {
+    @Test fun `chi aveva mille punti scende a 983 e li riprende imparando l'esercizio`() {
         others.forEach { exercise -> repeat(60) { progress.record(exercise, true) } }
-        assertEquals(979, progress.rating().points)
-        assertEquals(listOf(90, 100, 115, 125, 130, 140, 124, 155), progress.rating().stages.map { it.points })
+        assertEquals(983, progress.rating().points)
+        assertEquals(listOf(90, 100, 115, 125, 130, 140, 128, 155), progress.rating().stages.map { it.points })
         repeat(60) { progress.record(Exercise.ENDING, true) }
         assertEquals(1000, progress.rating().points)
     }

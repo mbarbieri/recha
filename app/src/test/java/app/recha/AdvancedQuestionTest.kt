@@ -18,6 +18,7 @@ import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RANGE
 import app.recha.exercise.TranscribeQuestion
+import app.recha.exercise.RebuildQuestion
 import app.recha.exercise.check
 import app.recha.music.ChordType
 import app.recha.music.Chromatic
@@ -52,7 +53,7 @@ class AdvancedQuestionTest {
             Harmony.TONIC to setOf(0, 4, 7), Harmony.SUPERTONIC to setOf(2, 5, 9), Harmony.SUBDOMINANT to setOf(5, 9, 0),
             Harmony.DOMINANT to setOf(7, 11, 2), Harmony.SUBMEDIANT to setOf(9, 0, 4), Harmony.MINOR_TONIC to setOf(0, 3, 7),
             Harmony.MINOR_SUBDOMINANT to setOf(5, 8, 0), Harmony.MINOR_SUBMEDIANT to setOf(8, 0, 3), Harmony.MINOR_SUBTONIC to setOf(10, 2, 5),
-            Harmony.MEDIANT to setOf(4, 7, 11), Harmony.SUBTONIC to setOf(10, 2, 5), Harmony.MINOR_MEDIANT to setOf(3, 7, 10),
+            Harmony.MEDIANT to setOf(4, 7, 11), Harmony.SUBTONIC to setOf(10, 2, 5), Harmony.MINOR_MEDIANT to setOf(3, 7, 10), Harmony.MINOR_DOMINANT to setOf(7, 10, 2),
             Harmony.SUPERTONIC_SEVENTH to setOf(2, 5, 9, 0), Harmony.MEDIANT_SEVENTH to setOf(4, 7, 11, 2), Harmony.SUBMEDIANT_SEVENTH to setOf(9, 0, 4, 7),
             Harmony.DOMINANT_OF_DOMINANT to setOf(2, 6, 9, 0), Harmony.DOMINANT_OF_SUBMEDIANT to setOf(4, 8, 11, 2),
             Harmony.DOMINANT_OF_SUPERTONIC to setOf(9, 1, 4, 7), Harmony.DOMINANT_OF_SUBDOMINANT to setOf(0, 4, 7, 10),
@@ -84,7 +85,7 @@ class AdvancedQuestionTest {
                 q.answer
             }
             val counts = answers.groupingBy { it }.eachCount()
-            if (exercise != Exercise.TRANSCRIBE) {
+            if (exercise != Exercise.TRANSCRIBE && exercise != Exercise.MINOR_MELODY) {
                 assertTrue("$exercise $level: $counts", counts.values.max() - counts.values.min() <= 4)
                 assertEquals(answers.first(), factory.question(exercise, level, answers.first()).answer)
             }
@@ -228,6 +229,7 @@ class AdvancedQuestionTest {
                 is ChromaticQuestion -> q.choices
                 is NewKeyQuestion -> q.choices
                 is ChangedBarQuestion -> q.first.indices.toList()
+                is RebuildQuestion -> listOf(q.answer, q.answer.dropLast(1) + Degree.entries.first { it != q.answer.last() }, q.answer.map { Degree.entries[(it.step + 1) % 7] })
                 is TranscribeQuestion -> listOf(q.answer, q.answer.dropLast(1) + Degree.entries.first { it != q.answer.last() }, q.answer.map { Degree.entries[(it.step + 1) % 7] })
                 else -> error("$q")
             }

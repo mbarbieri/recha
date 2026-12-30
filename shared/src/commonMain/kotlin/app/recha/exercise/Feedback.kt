@@ -344,7 +344,7 @@ private fun stepsHome(degree: Degree): String {
 }
 
 /** Confronta due gradi diversi da casa: «Dal 3 bastano due passi per arrivare a casa, dal 5 ne servono quattro.» */
-private fun compareSteps(low: Degree, high: Degree): String {
+private fun compareSteps(low: Degree, high: Degree, names: DegreeNames): String {
     val steps = high.stepsHome
     // Se uno scende e l'altro sale, la direzione va detta per entrambi.
     val opposite = low.homeStep != high.homeStep
@@ -353,10 +353,8 @@ private fun compareSteps(low: Degree, high: Degree): String {
     return tr("${names.from(low).cap()} $first, ${names.from(high)} $verb${if (opposite) " in su" else ""}.", "${names.from(low).cap()} $first, ${names.from(high)} $verb${if (opposite) " up" else ""}.")
 }
 
-/** I gradi che in minore si abbassano di mezzo tono. */
-private val LOWERED = listOf(Degree.THREE, Degree.SIX, Degree.SEVEN)
-
 private fun NumberQuestion.checkNumber(given: Degree): Feedback {
+    val names = mode.names
     if (given == answer) {
         val text = when (answer) {
             Degree.ONE -> tr("Sei a casa.", "You’re home.")
@@ -366,14 +364,14 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
             Degree.FIVE -> tr("Quattro passi sopra l’1.", "Four steps above home.")
             Degree.SIX -> tr("Salendo di due passi sei a casa.", "Go up two steps and you’re home.")
             Degree.SEVEN -> tr("Salendo di un passo sei a casa.", "Go up one step and you’re home.")
-        } + if (mode == Mode.MINOR && answer in LOWERED) tr(" In minore è mezzo tono più basso.", " In minor it’s a half step lower.") else ""
+        } + if (scale(answer.step, mode) < answer.semitones) tr(" È mezzo tono più basso del ${DegreeNames.current.short(answer)} della scala maggiore.", " It’s a half step lower than the ${DegreeNames.current.short(answer)} of the major scale.") else ""
         return Feedback(true, tr("Giusto, è ${names.withArticle(answer)}!", "Correct, it’s ${names.withArticle(answer)}!"), text)
     }
     val pair = setOf(given, answer)
     val text = when {
         Degree.ONE !in pair -> {
             val (low, high) = pair.sorted()
-            compareSteps(low, high)
+            compareSteps(low, high, names)
         }
         answer == Degree.ONE ->
             tr("Questa nota era già quella di casa: non doveva più muoversi. ${names.from(given).cap()} ${stepsHome(given)}.", "This note was already home: it didn’t need to move any more. ${names.from(given).cap()} ${stepsHome(given)}.")
@@ -389,9 +387,9 @@ private fun NumberQuestion.checkNumber(given: Degree): Feedback {
     )
 }
 
-private fun RebuildQuestion.checkSequence(given: List<Degree>) = compareSequences(given, answer, play(given), play(answer))
+private fun RebuildQuestion.checkSequence(given: List<Degree>) = compareSequences(given, answer, play(given), play(answer), mode.names)
 
-private fun compareSequences(given: List<Degree>, answer: List<Degree>, mine: Score, right: Score): Feedback {
+private fun compareSequences(given: List<Degree>, answer: List<Degree>, mine: Score, right: Score, names: DegreeNames = DegreeNames.current): Feedback {
     val wrong = answer.indices.filter { given[it] != answer[it] }
     if (wrong.isEmpty()) return Feedback(true, tr("Giusto!", "Correct!"), tr("Hai ricostruito ${answer.joinToString("–") { names.short(it) }}.", "You rebuilt ${answer.joinToString("–") { names.short(it) }}."))
     val where = if (wrong.first() == answer.lastIndex) tr("ultima", "last") else ORDINALS[wrong.first()]
@@ -739,6 +737,7 @@ internal val Harmony.effect
         Harmony.TONIC, Harmony.MINOR_TONIC -> tr("è casa, l’accordo di riposo", "is home, the chord of rest")
         Harmony.SUBDOMINANT, Harmony.MINOR_SUBDOMINANT -> tr("si allontana da casa, senza fretta di tornarci", "moves away from home, in no hurry to return")
         Harmony.DOMINANT -> tr("è in tensione e vuole tornare a casa", "is tense and wants to go back home")
+        Harmony.MINOR_DOMINANT -> tr("è minore: senza il 7 tira poco verso casa", "is minor: without the 7 it pulls only weakly toward home")
         Harmony.SUPERTONIC -> tr("è minore e di solito prepara il V", "is minor and usually leads to the V")
         Harmony.SUBMEDIANT -> tr("è minore: somiglia al I, ma è più scuro", "is minor: it resembles home, but darker")
         Harmony.MINOR_SUBMEDIANT -> tr("è maggiore: porta luce in una tonalità minore", "is major: it brings light into a minor key")
@@ -750,14 +749,14 @@ internal val Harmony.effect
         Harmony.DOMINANT_OF_SUBMEDIANT -> tr("tira verso il vi", "pulls toward the vi")
         Harmony.DOMINANT_OF_SUPERTONIC -> tr("tira verso il ii", "pulls toward the ii")
         Harmony.DOMINANT_OF_SUBDOMINANT -> tr("è il I con il ♭7: così tira verso il IV", "is the I with the ♭7: that makes it pull toward the IV")
-        Harmony.MINOR_MEDIANT -> tr("è maggiore: porta luce, come il VI", "is major: it brings light, like the VI")
+        Harmony.MINOR_MEDIANT -> tr("è maggiore: porta luce, come il ♭VI", "is major: it brings light, like the ♭VI")
     }
 
 private fun ChordQuestion.checkChord(given: Harmony): Feedback {
     val effect = tr("L’accordo ${answer.label} ${answer.effect}.", "The ${answer.label} chord ${answer.effect}.")
     if (given == answer) return Feedback(true, tr("Giusto, è ${answer.withArticle}!", "Correct, it’s ${answer.withArticle}!"), effect)
     return Feedback(
-        false, tr("Era ${answer.withArticle}", "It was ${answer.withArticle}"), tr("Il basso era ${names.withArticle(answer.root)}, non ${names.withArticle(given.root)}. $effect", "The bass was ${names.withArticle(answer.root)}, not ${names.withArticle(given.root)}. $effect"),
+        false, tr("Era ${answer.withArticle}", "It was ${answer.withArticle}"), tr("Il basso era ${answer.rootName}, non ${given.rootName}. $effect", "The bass was ${answer.rootName}, not ${given.rootName}. $effect"),
         withBass(Voicing.close(given)), withBass(chord), tr("Accordo ${given.label}", "${given.label} chord"), tr("Accordo ${answer.label}", "${answer.label} chord"),
     )
 }
@@ -782,7 +781,7 @@ private fun ProgressionQuestion.checkProgression(given: List<Harmony>): Feedback
 
 private fun ModeQuestion.checkMode(given: Option): Feedback {
     val minor = answer == Option.MINOR
-    val text = if (minor) tr("Il 3 è mezzo tono più basso che in maggiore: tutto ha un suono più scuro.", "The 3 is a half step lower than in major: everything sounds darker.") else tr("Il 3 è mezzo tono più alto che in minore: tutto ha un suono più luminoso.", "The 3 is a half step higher than in minor: everything sounds brighter.")
+    val text = if (minor) tr("C’è il ♭3, mezzo tono più basso del 3: tutto ha un suono più scuro.", "It has the ♭3, a half step lower than the 3: everything sounds darker.") else tr("C’è il 3, mezzo tono più alto del ♭3: tutto ha un suono più luminoso.", "It has the 3, a half step higher than the ♭3: everything sounds brighter.")
     if (given == answer) return Feedback(true, tr("Giusto, è ${answer.label.midSentence()}!", "Correct, it’s ${answer.label.midSentence()}!"), text)
     return Feedback(
         false, tr("Era ${answer.label.midSentence()}", "It was ${answer.label.midSentence()}"), tr("$text Ascolta la stessa musica nei due modi.", "$text Listen to the same music both ways."),
@@ -825,7 +824,7 @@ private fun CompleteQuestion.checkComplete(given: Harmony): Feedback {
     val bass = when {
         chord.inversion > 0 -> tr("Era un rivolto: $inverted.", "It was an inversion: $inverted.")
         given.root == answer.root -> ""
-        else -> tr("Il basso stava ${names.on(answer.root)}, non ${names.on(given.root)}.", "The bass was ${names.on(answer.root)}, not ${names.on(given.root)}.")
+        else -> tr("Il basso stava ${answer.onRoot}, non ${given.onRoot}.", "The bass was ${answer.onRoot}, not ${given.onRoot}.")
     }
     return Feedback(
         false, tr("Era ${answer.withArticle}", "It was ${answer.withArticle}"), tr("$bass L’accordo ${answer.label} ${answer.effect}.", "$bass The ${answer.label} chord ${answer.effect}.").trim(),

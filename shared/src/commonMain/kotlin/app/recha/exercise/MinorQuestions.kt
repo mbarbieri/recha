@@ -92,8 +92,8 @@ data class CompleteQuestion(val tonic: Int, val mode: Mode, val chords: List<Voi
             key = Harmony.MAJOR_KEY,
         )
         val MINOR = giri(
-            "i VII VI V", "i VI VII i", "i iv V i", "i VI iv V", "i VII i V", "i iv VII i", "i VI V i", "i VII iv V",
-            "i V VI iv", "i V i iv", "i iv i VII", "i iv VI V",
+            "i ♭VII ♭VI V", "i ♭VI ♭VII i", "i iv V i", "i ♭VI iv V", "i ♭VII i V", "i iv ♭VII i", "i ♭VI V i", "i ♭VII iv V",
+            "i V ♭VI iv", "i V i iv", "i iv i ♭VII", "i iv ♭VI V",
             key = Harmony.MINOR_KEY,
         )
     }
