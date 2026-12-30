@@ -19,6 +19,7 @@ import app.recha.audio.Clip
 import app.recha.audio.Playing
 import app.recha.exercise.Exercise
 import app.recha.exercise.QuestionFactory
+import app.recha.exercise.SusChords
 import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Appearance
@@ -95,7 +96,7 @@ class TheoryTest {
                     Picture.BOARD -> assertTrue(name, cues.isNotEmpty() && example.dots!!.positions.map { it.cue }.containsAll(cues))
                     Picture.TWELVE_BARS -> assertTrue(name, cues.all { it in 1..12 })
                     // Nel ritmo l'ultimo segnale, [Bar.OVER], dice che la battuta è finita.
-                    Picture.NONE -> assertEquals(name, (example.line?.notes ?: example.rhythm ?: example.cells?.let { cells -> List(cells.cells.beats) { it } } ?: example.guitar?.chords ?: example.chords).indices.toSet(), cues - if (example.rhythm != null) setOf(Bar.OVER) else emptySet())
+                    Picture.NONE -> assertEquals(name, (example.line?.notes ?: example.rhythm ?: example.cells?.let { cells -> List(cells.cells.beats) { it } } ?: example.guitar?.chords ?: example.sus.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) (0..SusChords.ALL).toList() else it } ?: example.chords).indices.toSet(), cues - if (example.rhythm != null) setOf(Bar.OVER) else emptySet())
                 }
             }
         }

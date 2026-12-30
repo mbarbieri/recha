@@ -44,7 +44,7 @@ import kotlin.math.abs
  * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli, 6 = Accordi, 7 = Minore e colori,
  * 8 = Musica vera.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
- * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
+ * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Accordi e giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
  * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
  * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII, 20 = Le dominanti secondarie,
@@ -235,6 +235,10 @@ enum class Exercise(
     TWELVE_BARS(
         9, "A che punto sei?" en "Where are you?",
         listOf("Quale riga" en "Which row", "Con il punto di partenza" en "Start marked", "Dall’inizio" en "From the top"), track = Track.GUITAR,
+    ),
+    SUS(
+        9, "Maggiore o sus?" en "Major or sus?",
+        listOf("Maggiore o sus4, nota per nota" en "Major or sus4, note by note", "Anche il sus2, tutto insieme" en "Sus2 too, all together", "Dentro un ritmo di pennate" en "Inside a strumming pattern"), track = Track.GUITAR,
     ),
     FIND_NOTE(
         10, "Trova la nota" en "Find the note",
@@ -464,6 +468,7 @@ enum class Exercise(
             BLUES_SEVENTH -> BLUES_CHORDS
             BLUES_CHORDS -> TWELVE_BARS
             TWELVE_BARS -> BLUES_CHORDS
+            SUS -> BLUES_SEVENTH
             FIND_NOTE -> LICK
             BLUE_NOTE -> PENTATONIC
             PENTATONIC -> BLUE_NOTE
@@ -525,7 +530,7 @@ enum class Exercise(
     val needsGuitar get() = stage == 21
 
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE || this == CHORD_NOTE || this == ENDING
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE || this == CHORD_NOTE || this == ENDING || this == SUS
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -585,6 +590,7 @@ enum class Option(private val words: Words) {
     INSIDE("Nella scala" en "In the scale"), OUTSIDE("Fuori" en "Outside"),
     SAME_KEY("Stessa tonalità" en "Same home"), NEW_KEY("Tonalità nuova" en "New home"),
     SEVENTH("Settima" en "Seventh"),
+    SUS2("sus2" en "sus2"), SUS4("sus4" en "sus4"),
     BLUE("C’è" en "It’s there"), NOT_BLUE("Non c’è" en "Not there"),
     HALF_STEP("Mezzo tono" en "Half step"), WHOLE_STEP("Un tono" en "Whole step"),
     THREE("In 3" en "In 3"), FOUR("In 4" en "In 4"),
@@ -617,6 +623,7 @@ enum class Option(private val words: Words) {
             Exercise.OUTSIDE -> listOf(INSIDE, OUTSIDE)
             Exercise.KEY_CHANGE -> listOf(SAME_KEY, NEW_KEY)
             Exercise.BLUES_SEVENTH -> listOf(MAJOR, SEVENTH)
+            Exercise.SUS -> listOf(SUS2, MAJOR, SUS4)
             Exercise.BLUE_NOTE -> listOf(BLUE, NOT_BLUE)
             Exercise.PENTATONIC, Exercise.BLUES_SCALES -> listOf(MINOR, MAJOR)
             Exercise.BENDING -> listOf(HALF_STEP, WHOLE_STEP)

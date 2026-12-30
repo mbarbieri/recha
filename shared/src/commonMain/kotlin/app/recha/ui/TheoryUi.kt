@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.recha.audio.Clip
 import app.recha.audio.Playing
+import app.recha.exercise.SusChords
+import app.recha.exercise.center
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Dots
 import app.recha.lesson.Key
@@ -295,6 +297,11 @@ private fun Choice(example: TheoryExample, reading: Reading, i: Int, cue: Int?, 
         example.rhythm?.let { RhythmDrawing(it, cue, Modifier.fillMaxWidth()) }
         example.cells?.let { CellRow(it.cells, cue, Modifier.fillMaxWidth(), it.bar) }
         if (example.chords.isNotEmpty()) ChordChips(example.chords, cue, Modifier.fillMaxWidth(), 52.dp, 22.sp)
+        if (example.sus.size == 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            SusNotes(example.sus.single(), cue, Modifier.weight(1f), 48.dp, 20.sp)
+            ChordDiagram(SusChords.open(example.sus.single()), model.leftHanded, marked = example.sus.single().center.color)
+        }
+        if (example.sus.size > 1) SusMoves(example.sus, cue, Modifier.fillMaxWidth())
         example.guitar?.let { GuitarShapesRow(it.key, it.chords, cue, model.leftHanded) }
     }
 }

@@ -102,7 +102,7 @@ class BluesTest {
             val answers = List(240) {
                 val q = factory.question(exercise, level)
                 assertEquals(exercise, q.exercise)
-                assertTrue("$q", (q.sound.events + q.aidedSound.events).all { it.instrument == Instrument.ELECTRIC_GUITAR && it.midi in 41..80 })
+                assertTrue("$q", (q.sound.events + q.aidedSound.events).all { it.instrument == (if (exercise == Exercise.SUS) Instrument.GUITAR else Instrument.ELECTRIC_GUITAR) && it.midi in 41..80 })
                 assertTrue("$q", q.check((q as? FindNoteQuestion)?.target ?: (q as? LickQuestion)?.positions ?: q.answer).correct)
                 assertEquals(q.answer, factory.question(exercise, level, q.answer).answer.takeIf { q !is LickQuestion } ?: q.answer)
                 // In un modo le note sono quelle di quel modo: si contano a parte. Lo stesso per le coppie di modi.
@@ -271,7 +271,7 @@ class BluesTest {
 
     @Test fun `la tastiera si apre quando si riconoscono gli accordi`() {
         progress.acquireFromTest(Exercise.path.filter { it.stage <= 6 })
-        listOf(Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS).forEach { progress.markIntroduced(it); progress.setLevel(it, 2) }
+        listOf(Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.SUS).forEach { progress.markIntroduced(it); progress.setLevel(it, 2) }
         assertEquals(9, plan(blues = true).focus!!.stage)
         progress.acquireFromTest(listOf(Exercise.BLUES_CHORDS))
         assertEquals(Exercise.FIND_NOTE, plan(blues = true).focus)

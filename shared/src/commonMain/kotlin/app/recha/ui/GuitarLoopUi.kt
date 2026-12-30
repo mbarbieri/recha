@@ -46,9 +46,9 @@ import app.recha.music.GuitarKey
 import app.recha.music.Harmony
 import app.recha.text.tr
 
-/** Dove mettere le dita: la corda più grave a sinistra, il capotasto fisso in alto e quattro tasti. Per i mancini è allo specchio. */
+/** Dove mettere le dita: la corda più grave a sinistra, il capotasto fisso in alto e quattro tasti. Per i mancini è allo specchio. Con [marked] la corda più sottile risalta con quel colore. */
 @Composable
-private fun ChordDiagram(chord: GuitarChord, leftHanded: Boolean, modifier: Modifier = Modifier) {
+internal fun ChordDiagram(chord: GuitarChord, leftHanded: Boolean, modifier: Modifier = Modifier, marked: Color? = null) {
     Canvas(modifier.width(82.dp).height(84.dp)) {
         val side = 9.dp.toPx()
         val top = 17.dp.toPx()
@@ -75,6 +75,12 @@ private fun ChordDiagram(chord: GuitarChord, leftHanded: Boolean, modifier: Modi
                 0 -> drawCircle(Palette.ink, 3.4.dp.toPx(), Offset(x(i), above), style = mark)
                 else -> drawCircle(Palette.ink, dot, Offset(x(i), y(at)))
             }
+        }
+        if (marked != null) {
+            val at = chord.frets.last() ?: 0
+            val center = Offset(x(5), if (at == 0) above else y(at))
+            drawCircle(marked, if (at == 0) 4.6.dp.toPx() else dot, center)
+            drawCircle(Palette.ink, if (at == 0) 4.6.dp.toPx() else dot, center, style = mark)
         }
     }
 }

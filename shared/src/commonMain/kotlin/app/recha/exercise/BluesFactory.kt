@@ -12,6 +12,7 @@ internal class BluesFactory(private val random: Random) {
     private val bags = mutableMapOf<List<Any>, Bag<Any>>()
     private var board: Fretboard? = null
     private var questionsOnBoard = 0
+    private val sus = SusFactory(random)
     private val modes = ModeFactory(random, ::nextBoard)
     private var lastLick: List<Int>? = null
     private var lastRiff: List<RiffNote>? = null
@@ -23,6 +24,7 @@ internal class BluesFactory(private val random: Random) {
             Exercise.BLUES_SEVENTH -> SeventhQuestion((43..52).random(random), option(), inner = level > 1 && random.nextBoolean(), level)
             Exercise.BLUES_CHORDS -> chords(level).let { BluesChordQuestion(nextBoard(level).tonic, next(it, forced), it, shuffle = level == 3) }
             Exercise.TWELVE_BARS -> twelveBars(level, forced)
+            Exercise.SUS -> sus.question(level, forced as? Option)
             Exercise.FIND_NOTE, Exercise.MAJOR_NOTE -> findNote(level, forced, major = exercise == Exercise.MAJOR_NOTE)
             Exercise.BLUE_NOTE -> blueNote(level, option())
             Exercise.PENTATONIC -> pentatonic(level, option())

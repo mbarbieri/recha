@@ -131,6 +131,7 @@ import app.recha.exercise.ResolvedQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.SameQuestion
 import app.recha.exercise.SeventhQuestion
+import app.recha.exercise.SusQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
 import app.recha.exercise.ContinueQuestion
@@ -217,6 +218,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                     is Asking -> when (val question = content.question) {
                         is ChordNoteQuestion -> ChordNoteContent(content, question, playing, model)
                         is EndingQuestion -> EndingContent(content, question, playing, model)
+                        is SusQuestion -> SusContent(content, question, playing, model)
                         is OptionQuestion -> OptionContent(content, question, playing, model)
                         is TapQuestion -> TapContent(content, playing, model)
                         is FindHomeQuestion -> FindHomeContent(content, question, playing, model)
@@ -417,6 +419,8 @@ private val Examples.explanation
         Exercise.BLUES_SEVENTH -> tr("Dalla stessa nota, prima l’accordo maggiore e poi quello di settima.", "From the same note, first the major chord and then the seventh.")
         Exercise.BLUES_CHORDS -> tr("Il blues usa tre accordi, tutti di settima. Si riconoscono dal basso: dopo ogni accordo lo senti da solo.", "The blues uses three chords, all seventh chords. You can tell them by the bass: after each chord you’ll hear it on its own.")
         Exercise.TWELVE_BARS -> tr("Ascolta le tre righe in fila e senti il giro intero.", "Listen to the three rows in order and you’ll hear the whole form.")
+        Exercise.SUS -> tr("Sempre sulla stessa fondamentale: cambia solo la nota tra l’1 e il 5.", "Always on the same root: only the note between the 1 and the 5 changes.") +
+            if (items.size == 2) tr(" Nel sus4 il 4 prende il posto del 3.", " In the sus4, the 4 takes the place of the 3.") else tr(" Il 2 è aperto, il 3 è pieno, il 4 è teso.", " The 2 is open, the 3 is full, the 4 is tense.")
         Exercise.IN_TUNE -> tr("Senti la stessa nota tre volte: un po’ sotto, nel punto giusto e un po’ sopra. ", "You’ll hear the same note three times: a little low, right on pitch and a little high. ") +
             tr("Più la differenza è piccola, più conviene pensare agli accordi di prima.", "The smaller the difference, the more it helps to think back to the chords.")
         Exercise.CONTINUE -> tr("Nel primo esempio la melodia tace e poi arriva l’ultima nota: in mezzo la porti avanti tu. Nel secondo la senti tutta.", "In the first example the melody goes silent, then the last note plays: in between, you carry it on. In the second you’ll hear all of it.")
@@ -536,6 +540,7 @@ private val Exercise.wording
         Exercise.MODE -> Wording(tr("La tonalità è maggiore o minore?", "Is the key major or minor?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.INVERSIONS -> Wording(tr("Quale nota dell’accordo sta al basso?", "Which note of the chord is in the bass?"), tr("Ascolta l’accordo", "Hear the chord"))
         Exercise.ENDING -> Wording(tr("Come finisce?", "How does it end?"), tr("Tonalità e quattro accordi", "Key and four chords"))
+        Exercise.SUS -> Wording(tr("Maggiore, sus2 o sus4?", "Major, sus2 or sus4?"), tr("Tonalità e accordo", "Key and chord"))
         Exercise.OUTSIDE -> Wording(tr("C’è una nota fuori dalla scala?", "Is there a note outside the scale?"), tr("Tonalità e note", "Key and notes"))
         Exercise.KEY_CHANGE -> Wording(tr("Alla fine la tonalità è la stessa?", "Is home the same at the end?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.BLUES_SEVENTH -> Wording(tr("L’accordo è maggiore o di settima?", "Is the chord major or a seventh?"), tr("Ascolta l’accordo", "Hear the chord"))
@@ -578,6 +583,8 @@ private val Option.icon
         Option.SAME_KEY -> Icons.home
         Option.NEW_KEY -> Icons.move
         Option.SEVENTH -> Icons.seventh
+        Option.SUS2 -> Icons.down
+        Option.SUS4 -> Icons.up
         Option.BLUE -> Icons.blue
         Option.NOT_BLUE -> Icons.close
         Option.HALF_STEP -> Icons.halfBend
@@ -649,7 +656,7 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
 private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Playing?, model: AppViewModel) {
     when (question) {
         // Le sue risposte sono già il disegno.
-        is ContinueQuestion, is ChordNoteQuestion, is EndingQuestion -> {}
+        is ContinueQuestion, is ChordNoteQuestion, is EndingQuestion, is SusQuestion -> {}
         is InTuneQuestion -> if (!answered) AidText(tr("Dopo la nota ne senti una intonata: è uguale, o si sposta?", "After the note you’ll hear one that’s in tune: is it the same, or does it move?"))
         is SameQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing, connected = false)
         is DirectionQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing)

@@ -2,6 +2,7 @@ package app.recha.lesson
 
 import app.recha.exercise.EndingQuestion
 import app.recha.exercise.Exercise
+import app.recha.exercise.Option
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
 import app.recha.music.Cell
@@ -78,11 +79,13 @@ class TheoryExample(
     val chords: List<Harmony> = emptyList(),
     val guitar: GuitarShapes? = null,
     val dots: Dots? = null,
+    /** Accordi maggiori o sus: uno solo si vede in re, con le sue note; se sono di più il cue è la posizione. */
+    val sus: List<Option> = emptyList(),
     /** I battiti da contare, con [Picture.BEATS]. */
     val beats: Int = BEATS_PER_BAR,
 ) {
     /** L'esempio ha un disegno suo, oltre al nome. */
-    val drawn get() = line != null || rhythm != null || cells != null || chords.isNotEmpty() || guitar != null
+    val drawn get() = line != null || rhythm != null || cells != null || chords.isNotEmpty() || guitar != null || sus.isNotEmpty()
 }
 
 /** Una pagina: una sola idea, con qualcosa da ascoltare. In [text] le parole da imparare stanno tra asterischi. Il primo esempio a suonare è [start]. */
@@ -486,6 +489,7 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
     ),
     BLUES_CHORDS("Gli accordi del blues" en "The chords of the blues", Exercise.BLUES_SEVENTH, *BLUES_CHORD_PAGES),
     TWELVE_BARS("Le 12 battute" en "The 12 bars", Exercise.TWELVE_BARS, *TWELVE_BAR_PAGES),
+    SUS_CHORDS("Gli accordi sus" en "Sus chords", Exercise.SUS, *SUS_PAGES),
     PENTATONIC("La pentatonica" en "The pentatonic", Exercise.FIND_NOTE, *PENTATONIC_PAGES),
     BLUE_NOTE("Blue note e bending" en "Blue note and bending", Exercise.BLUE_NOTE, *BLUE_NOTE_PAGES),
     MAJOR_BLUES("La scala blues maggiore" en "The major blues scale", Exercise.BLUES_SCALES, *MAJOR_BLUES_PAGES),

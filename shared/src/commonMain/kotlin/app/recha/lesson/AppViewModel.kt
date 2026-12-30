@@ -58,6 +58,7 @@ import app.recha.exercise.Question
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RepeatQuestion
 import app.recha.exercise.SeventhQuestion
+import app.recha.exercise.SusQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ContinueQuestion
 import app.recha.exercise.InTuneQuestion
@@ -1138,6 +1139,10 @@ class AppViewModel(
             }
             Exercise.TWELVE_BARS -> same<TwelveBarQuestion> { q ->
                 listOf(tr("Prima riga: I, I, I, I", "First row: I, I, I, I"), tr("Seconda riga: IV, IV, I, I", "Second row: IV, IV, I, I"), tr("Terza riga: V, IV, I, V", "Third row: V, IV, I, V")).mapIndexed { i, name -> name to q.row(i + 1) }
+            }
+            // Lo stesso accordo con ogni nota al centro.
+            Exercise.SUS -> (factory.question(exercise, level) as SusQuestion).let { q ->
+                Examples(exercise, q.options.map(q::example).mapIndexed { i, (name, score) -> name to if (i == 0) q.key.then(score, 0.4) else score })
             }
             Exercise.BLUE_NOTE -> same<BlueNoteQuestion> { q -> listOf(tr("Senza la blue note", "Without the blue note") to q.play(q.without), tr("Con la blue note", "With the blue note") to q.play(q.with)) }
             Exercise.PENTATONIC -> same<PentatonicQuestion> { q -> Option.of(exercise)!!.map { it.label to q.copy(answer = it).sound } }
