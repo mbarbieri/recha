@@ -7,20 +7,20 @@ import kotlin.random.Random
 /** Una nota di una melodia: il gradino della scala e quanto dura, in battiti. */
 data class PhraseNote(val step: Int, val beats: Double)
 
-/** Una melodia in maggiore con il suo ritmo. Il cue è la posizione della nota. */
-fun phraseScore(notes: List<PhraseNote>, tonic: Int, beat: Double): Score {
+/** Una melodia con il suo ritmo. Il cue è la posizione della nota. */
+fun phraseScore(notes: List<PhraseNote>, tonic: Int, beat: Double, mode: Mode = Mode.MAJOR): Score {
     var time = 0.0
     return Score(notes.mapIndexed { i, note ->
-        SoundEvent(time, note.beats * beat, tonic + scale(note.step), 0.85f, i).also { time += note.beats * beat }
+        SoundEvent(time, note.beats * beat, tonic + scale(note.step, mode), 0.85f, i).also { time += note.beats * beat }
     })
 }
 
 /**
- * L'inizio di una melodia celebre, di pubblico dominio e in maggiore. [notes] elenca gradino e battiti, «4:1.5»; senza i due punti
+ * L'inizio di una melodia celebre, di pubblico dominio. In [mode] minore usa solo il ♭3, il ♭6 e il ♭7. [notes] elenca gradino e battiti, «4:1.5»; senza i due punti
  * la nota dura un battito e le stanghette separano le battute. [chords] ha gli accordi di ogni battuta, come gradini della fondamentale.
  * Con [pickup] le note prima della prima stanghetta sono un levare, senza accordi.
  */
-class FamousTune(private val name: Words, val beatsPerBar: Int, notes: String, chords: String, pickup: Boolean = false) {
+class FamousTune(private val name: Words, val beatsPerBar: Int, notes: String, chords: String, pickup: Boolean = false, val mode: Mode = Mode.MAJOR) {
     val title get() = name.text
     private val bars = notes.split("|").map { bar ->
         bar.trim().split(" ").map { note -> note.split(":").let { PhraseNote(it[0].toInt(), it.getOrNull(1)?.toDouble() ?: 1.0) } }
@@ -49,7 +49,21 @@ class FamousTune(private val name: Words, val beatsPerBar: Int, notes: String, c
     companion object {
         val ODE_TO_JOY = FamousTune("Inno alla gioia" en "Ode to Joy", 4, "2 2 3 4|4 3 2 1|0 0 1 2|2:1.5 1:.5 1:2|2 2 3 4|4 3 2 1|0 0 1 2|1:1.5 0:.5 0:2", "0|4|0|4|0|4|0|4 0")
         val FRERE_JACQUES = FamousTune("Fra Martino" en "Frère Jacques", 4, "0 1 2 0|0 1 2 0|2 3 4:2|2 3 4:2|4:.5 5:.5 4:.5 3:.5 2 0|4:.5 5:.5 4:.5 3:.5 2 0|0 -3 0:2|0 -3 0:2", "0|0|0|0|0|0|0|0")
-        val ALL = listOf(
+        val MAHLER = FamousTune("Fra Martino di Mahler" en "Mahler’s Frère Jacques", 4, "0 1 2:.5 1:.5 0|0 1 2:.5 1:.5 0|2 3 4:2|2 3 4:2|4:.75 5:.25 4:.5 3:.5 2:.5 1:.5 0|4:.75 5:.25 4:.5 3:.5 2:.5 1:.5 0|4 -3 0:2|4 -3 0:2", "0|0|0|0|0|0|0|0", mode = Mode.MINOR)
+
+        /** Niente 7 alzato né altre note fuori dalla scala minore: con i numeri dell'esercizio non si potrebbero scrivere. */
+        private val IN_MINOR = listOf(
+            MAHLER,
+            FamousTune("Lago dei cigni" en "Swan Lake", 4, "4:2 0:.5 1:.5 2:.5 3:.5|4:1.5 2:.5 4:1.5 2:.5|4:1.5 0:.5 2:.5 0:.5 -2:.5 2:.5|0:2.5 3:.5 2:.5 1:.5|4:2 0:.5 1:.5 2:.5 3:.5|4:1.5 2:.5 4:1.5 2:.5|4:1.5 0:.5 2:.5 0:.5 -2:.5 2:.5|0:4", "0|0|0 5|0|0|0|0 5|0", mode = Mode.MINOR),
+            FamousTune("Sinfonia n. 40 di Mozart" en "Mozart’s Symphony No. 40", 4, "5:.5 4:.5|4 5:.5 4:.5 4 5:.5 4:.5|4 9:2 9:.5 8:.5|7 7:.5 6:.5 5 5:.5 4:.5|3 3:3", "0|0|0 5|3", pickup = true, mode = Mode.MINOR),
+            FamousTune("Quinta sinfonia di Beethoven" en "Beethoven’s Fifth Symphony", 2, "4:.5 4:.5 4:.5|2:2.5 3:.5 3:.5 3:.5|1:4", "0|0 4|4|4", pickup = true, mode = Mode.MINOR),
+            FamousTune("Korobeiniki, la musica di Tetris" en "Korobeiniki, the Tetris music", 4, "4 1:.5 2:.5 3 2:.5 1:.5|0 0:.5 2:.5 4 3:.5 2:.5|1:1.5 2:.5 3 4|2 0 0:2", "4|0|4|0", mode = Mode.MINOR),
+            FamousTune("Dies irae" en "Dies irae", 4, "2 1 2 0|1 -1 0 0", "0|6 0", mode = Mode.MINOR),
+            FamousTune("God Rest Ye Merry, Gentlemen" en "God Rest Ye Merry, Gentlemen", 4, "0|0 4 4 3|2 1 0 -1|0 1 2 3|4:3 4|5 3 4 5|6 7 4 3|2 0 1 2|3:2 2 3|4:2 5 4|4 3 2 1|0:2 2:.5 1:.5 0|3:2 2 3|4 5 6 7|4 3 2 1|0:4", "0|0 2|0|4|3 0|2 0|0|6|2|0|0|6|2|0|0", pickup = true, mode = Mode.MINOR),
+            FamousTune("Veni, veni, Emmanuel" en "O Come, O Come, Emmanuel", 4, "0|2 4 4 4|3 5 4 3|2:3 3|4 2 0 2|3 1 0 -1|0:3 3|3 0 0 1|2:2 1 0|-1:3 2|3 4 4 4|3 5 4 3|2:4", "0|3 2|2|0|6 2|0|3 0|0|6|2|3 2|2", pickup = true, mode = Mode.MINOR),
+            FamousTune("We Three Kings" en "We Three Kings", 3, "4:2 3|2:2 0|1 2 1|0:3|4:2 3|2:2 0|1 2 1|0:3|2:2 2|3:2 3|4:2 4|6 5 4|3 4 3|2:2 1|0:3", "0|0|4|0|0|0|4|0|0|6|2|2|3|0 0 4|0", mode = Mode.MINOR),
+        )
+        val ALL = IN_MINOR + listOf(
             ODE_TO_JOY,
             FRERE_JACQUES,
             FamousTune("Brilla brilla la stellina" en "Twinkle, Twinkle, Little Star", 4, "0 0 4 4|5 5 4:2|3 3 2 2|1 1 0:2|4 4 3 3|2 2 1:2", "0|3 0|3 0|4 0|0 3|0 4"),
@@ -81,10 +95,12 @@ data class Fragment(val tune: FamousTune, val from: Int, val size: Int) {
 
     /** La melodia, con sotto basso e accordi se [accompanied]. */
     fun score(tonic: Int, beat: Double, accompanied: Boolean): Score {
-        val melody = phraseScore(notes, tonic, beat)
+        val melody = phraseScore(notes, tonic, beat, tune.mode)
         if (!accompanied) return melody
         val start = tune.beatOf(from)
-        val beats = generateSequence(kotlin.math.ceil(start)) { it + 1 }.takeWhile { it < start + notes.sumOf { note -> note.beats } }
+        // Il levare può durare una frazione di battito: i battiti si contano dalla prima battuta intera.
+        val offset = tune.pickupBeats % 1
+        val beats = generateSequence(kotlin.math.ceil(start - offset) + offset) { it + 1 }.takeWhile { it < start + notes.sumOf { note -> note.beats } }
         var last: Int? = null
         return Score(melody.events + beats.toList().flatMap { at ->
             val root = tune.chordAt(at) ?: return@flatMap emptyList()
@@ -92,7 +108,9 @@ data class Fragment(val tune: FamousTune, val from: Int, val size: Int) {
             val bass = root != last || (at - tune.pickupBeats) % tune.beatsPerBar == 0.0
             last = root
             val steps = if (bass) listOf(root) else listOf(root + 2, root + 4)
-            steps.map { SoundEvent((at - start) * beat, beat * 0.95, tonic - 12 + scale(it), if (bass) 0.42f else 0.2f) }
+            // Anche in minore il V è maggiore, come nella cadenza.
+            val raised = if (tune.mode == Mode.MINOR && root == 4) 1 else 0
+            steps.map { SoundEvent((at - start) * beat, beat * 0.95, tonic - 12 + scale(it, tune.mode) + if (it == 6) raised else 0, if (bass) 0.42f else 0.2f) }
         })
     }
 

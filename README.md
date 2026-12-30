@@ -2,7 +2,7 @@
 
 **[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.53 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.54 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -64,7 +64,7 @@ Some of the exercises:
 - **Complete the progression.** Four chords, in major or minor: one is missing, which one?
 - **Between the degrees.** A cadence, then a note outside the scale: is it the ♭3, the ♯4 or the ♭7?
 - **Where does home go?** The music changes key: which degree of the old scale is the new home?
-- **Write down the tune.** Five to eight notes of a famous melody, to write in numbers.
+- **Write down the tune.** Five to eight notes of a famous melody, to write in numbers. There are 30 melodies, nine of them in minor, with ♭3, ♭6 and ♭7.
 
 The blues, in three parts:
 

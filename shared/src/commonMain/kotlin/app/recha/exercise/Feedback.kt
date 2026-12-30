@@ -891,7 +891,7 @@ private fun ChangedBarQuestion.checkChangedBar(given: Int): Feedback {
 
 private fun TranscribeQuestion.checkTranscribe(given: List<Degree>): Feedback {
     if (given == answer) return Feedback(true, RIGHT, tr("Hai trascritto «${fragment.tune.title}».", "You wrote down “${fragment.tune.title}”."))
-    return compareSequences(given, answer, play(given), play(answer)).let { it.copy(text = tr("${it.text} Il brano è «${fragment.tune.title}».", "${it.text} The tune is “${fragment.tune.title}”.")) }
+    return compareSequences(given, answer, play(given), play(answer), mode.names).let { it.copy(text = tr("${it.text} Il brano è «${fragment.tune.title}».", "${it.text} The tune is “${fragment.tune.title}”.")) }
 }
 
 internal fun String.cap() = replaceFirstChar { it.uppercase() }

@@ -153,5 +153,5 @@ internal fun TranscribeContent(asking: Asking, question: TranscribeQuestion, pla
     Title(tr("Scrivi la melodia con i numeri", "Write the melody in numbers"))
     Listen(tr("Tonalità e melodia", "Key and melody"), playing, model)
     if (asking.aidVisible && asking.feedback == null) VersionButtons(model, listOf(tr("Prima metà", "First half"), tr("Seconda metà", "Second half")))
-    DegreeSequence(asking, question, Degree.entries, Degree.entries, playing, model)
+    DegreeSequence(asking, question, Degree.entries, Degree.entries, playing, model, mode = question.mode)
 }
