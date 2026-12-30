@@ -114,6 +114,7 @@ fun Question.check(given: Any): Feedback = when (this) {
     is ModeQuestion -> checkMode(given as Option)
     is ChordTypeQuestion -> checkType(given as ChordType)
     is InversionQuestion -> checkInversion(given as Option)
+    is EndingQuestion -> checkEnding(given as Option)
     is CompleteQuestion -> checkComplete(given as Harmony)
     is LoopQuestion -> checkLoop((given as List<*>).filterIsInstance<Harmony>())
     is LoopStartQuestion -> checkStart(given as Harmony)

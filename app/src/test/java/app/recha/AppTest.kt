@@ -450,6 +450,40 @@ class AppTest {
         repeat(3) { shot("${name}_teoria_${it + 1}"); if (it < 2) model.turnPage() }
     }
 
+    /** Le schermate dei finali: la domanda, un errore e la risposta giusta, alla prima e all'ultima difficoltà. */
+    private fun endings(name: String) {
+        progress.markWelcomed()
+        openAll()
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        for (level in listOf(1, 3)) {
+            practice(Exercise.ENDING, level)
+            shot("${name}_${level}_ascolto")
+            model.next()
+            shot("${name}_${level}_domanda")
+            answer(wrong(asking()))
+            passTime(1_000)
+            shot("${name}_${level}_errore")
+            model.goHome()
+            practice(Exercise.ENDING, level)
+            model.next()
+            answer(asking().question.answer)
+            shot("${name}_${level}_giusta")
+            model.goHome()
+        }
+        model.openTheory(Topic.CADENCES)
+        repeat(3) { shot("${name}_teoria_${it + 1}"); if (it < 2) model.turnPage() }
+    }
+
+    @Test fun finali() = endings("finali")
+
+    @Test @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun finaliSuUnTelefonoPiccolo() = endings("finali_piccolo")
+
+    @Test fun finaliAlBuio() {
+        model.setAppearance(Appearance.DARK)
+        endings("finali_buio")
+    }
+
     @Test fun notaSullAccordo() = chordNotes("nota_accordo")
 
     @Test @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
