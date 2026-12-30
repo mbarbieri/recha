@@ -710,9 +710,10 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private fun transcribe(level: Int, answer: List<Degree>?): TranscribeQuestion {
         val fragments = FRAGMENTS[if (level == 1) 0 else 1]
         val same = fragments.filter { fragment -> fragment.notes.map { Degree.at(it.step) } == answer }
-        val fragment = same.ifEmpty { fragments.filter { it.tune != lastFragment?.tune } }.random(random)
+        // Prima il brano e poi il pezzo: altrimenti uscirebbero quasi sempre i brani più lunghi.
+        val fragment = same.ifEmpty { fragments.filter { it.tune != lastFragment?.tune } }.groupBy { it.tune }.values.random(random).random(random)
         lastFragment = fragment
-        val tonics = TONICS.filter { tonic -> fragment.notes.all { tonic + scale(it.step) in RANGE } }
+        val tonics = TONICS.filter { tonic -> fragment.notes.all { tonic + scale(it.step, fragment.tune.mode) in RANGE } }
         return TranscribeQuestion(nextTonic(2, tonics), fragment, accompanied = level == 3)
     }
 

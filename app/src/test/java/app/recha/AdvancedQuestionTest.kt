@@ -24,6 +24,7 @@ import app.recha.music.ChordType
 import app.recha.music.Chromatic
 import app.recha.music.Degree
 import app.recha.music.FamousTune
+import app.recha.music.Fragment
 import app.recha.music.Harmony
 import app.recha.music.Mode
 import app.recha.music.Voicing
@@ -198,6 +199,32 @@ class AdvancedQuestionTest {
             assertTrue(tune.title, tune.notes.all { it.step in -4..9 })
         }
         assertEquals(FamousTune.ALL.size, FamousTune.ALL.map { it.title }.toSet().size)
+        assertEquals(9, FamousTune.ALL.count { it.mode == Mode.MINOR })
+        // Ogni melodia esce al primo gradino, tranne quelle troppo corte.
+        println("BRANI IN MINORE: " + QuestionFactory.FRAGMENTS.map { all -> all.filter { it.tune.mode == Mode.MINOR }.groupBy { it.tune.title }.mapValues { it.value.size } })
+    }
+
+    @Test fun `le melodie in minore si scrivono con i bemolli e il V resta maggiore`() {
+        val minor = FamousTune.ALL.filter { it.mode == Mode.MINOR }
+        for (tune in minor) {
+            // Nell'accordo di V c'è il 7 alzato: la melodia non deve scontrarsi con il ♭7.
+            tune.notes.forEachIndexed { i, note -> if (tune.chordAt(tune.beatOf(i)) == 4) assertNotEquals(tune.title, 6, note.step.mod(7)) }
+            assertTrue(tune.title, QuestionFactory.FRAGMENTS.flatten().any { it.tune == tune })
+        }
+        // Nessun brano prevale sugli altri, anche se ha più pezzi.
+        for (level in 1..3) {
+            val drawn = List(3000) { (factory.question(Exercise.TRANSCRIBE, level) as TranscribeQuestion).fragment.tune }.groupingBy { it.title }.eachCount()
+            assertEquals(30, drawn.size)
+            assertTrue("$drawn", drawn.values.all { it in 50..160 })
+        }
+        val korobeiniki = minor.single { "Korobeiniki" in it.title }
+        val question = TranscribeQuestion(57, Fragment(korobeiniki, 0, 6), accompanied = true)
+        assertEquals(listOf(64, 59, 60, 62, 60, 59), question.sound.events.filter { it.cue != null }.map { it.midi })
+        // Sotto, mi maggiore: mi, sol diesis e si.
+        assertEquals(setOf(4, 8, 11), question.tune.events.filter { it.cue == null }.map { it.midi % 12 }.toSet())
+        assertEquals(listOf(60), question.tile(Degree.THREE).events.map { it.midi })
+        val feedback = question.check(question.answer.dropLast(1) + Degree.SEVEN)
+        assertEquals("L’ultima nota era il 2, non il ♭7. Le altre sono giuste. Il brano è «Korobeiniki, la musica di Tetris».", feedback.text)
     }
 
     @Test fun `i frammenti da trascrivere sono vari, udibili e cantabili in ogni ottava`() {
@@ -205,7 +232,7 @@ class AdvancedQuestionTest {
         assertTrue(QuestionFactory.FRAGMENTS.all { it.size >= 40 })
         each<TranscribeQuestion>(Exercise.TRANSCRIBE) { level, q ->
             assertTrue(q.answer.size in if (level == 1) 5..6 else 7..8)
-            val melody = q.fragment.notes.map { q.tonic + scale(it.step) }
+            val melody = q.fragment.notes.map { q.tonic + scale(it.step, q.mode) }
             assertTrue(melody.all { it in RANGE })
             assertEquals(melody, q.play(q.answer).events.map { it.midi })
             assertEquals(melody, q.sound.events.filter { it.cue != null }.map { it.midi })

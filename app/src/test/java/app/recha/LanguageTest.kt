@@ -81,7 +81,7 @@ private val ITALIAN = Regex(
 
 /** «E» maiuscola è l'accordo o la corda. */
 fun assertEnglish(text: String) {
-    val found = ITALIAN.find(text.replace("Frère", "").replace("Boléro", "").replace("Sweet Child o’ Mine", "").replace(Regex("\\bE\\b"), ""))
+    val found = ITALIAN.find(text.replace("Frère", "").replace("Boléro", "").replace("Sweet Child o’ Mine", "").replace("O Come, O Come", "").replace(Regex("\\bE\\b"), ""))
     assertTrue("«${found?.value}» in: $text", found == null)
 }
 

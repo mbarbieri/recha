@@ -939,11 +939,11 @@ class AppViewModel(
                 listOf(tr("Cambia la prima battuta", "The first bar changes"), tr("Cambia la seconda battuta", "The second bar changes")).mapIndexed { i, name -> name to factory.question(exercise, 1, i).sound }
             Exercise.TRANSCRIBE -> {
                 val tonic = factory.nextTonic(1)
-                listOf(FamousTune.FRERE_JACQUES to 4, FamousTune.ODE_TO_JOY to 8).mapIndexed { i, (tune, size) ->
+                listOf(FamousTune.FRERE_JACQUES to 4, FamousTune.ODE_TO_JOY to 8, FamousTune.MAHLER to 5).mapIndexed { i, (tune, size) ->
                     val fragment = Fragment(tune, 0, size)
                     val score = fragment.score(tonic, 0.5, accompanied = false)
-                    val degrees = fragment.notes.joinToString("–") { names.short(Degree.at(it.step)) }
-                    "${tune.title}: $degrees" to if (i == 0) cadence(tonic).then(score, 0.4) else score
+                    val degrees = fragment.notes.joinToString("–") { tune.mode.names.short(Degree.at(it.step)) }
+                    "${tune.title}: $degrees" to if (i == 0 || tune.mode == Mode.MINOR) cadence(tonic, tune.mode).then(score, 0.4) else score
                 }
             }
             else -> Option.of(exercise)!!.map { it.label to factory.question(exercise, 1, it).aidedSound }
