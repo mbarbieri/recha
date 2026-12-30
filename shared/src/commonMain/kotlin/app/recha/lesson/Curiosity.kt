@@ -52,7 +52,7 @@ enum class Curiosity(private val words: Words, vararg val exercises: Exercise) {
     MAHLER(
         "Nella sua Prima sinfonia Mahler mette «Fra Martino» in minore: comincia un contrabbasso solo, e la filastrocca diventa una marcia funebre." en
             "In his First Symphony Mahler puts “Frère Jacques” in minor: a solo double bass starts it, and the nursery rhyme becomes a funeral march.",
-        MODE, MINOR_DEGREES,
+        MODE, MINOR_DEGREES, MINOR_MELODY,
     ),
     /** Boléro */
     BOLERO(

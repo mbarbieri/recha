@@ -11,6 +11,7 @@ import app.recha.lesson.Progress
 import app.recha.lesson.Summary
 import app.recha.lesson.TextStore
 import app.recha.lesson.Theme
+import app.recha.music.Degree
 import app.recha.text.LanguageChoice
 import app.recha.text.plusDays
 import kotlin.random.Random
@@ -47,12 +48,15 @@ class BackupTest {
     private fun practise() = with(progress) {
         markWelcomed()
         Exercise.entries.forEach { markIntroduced(it); record(it, true); countLesson(it) }
+        markAdded(Exercise.CHORD_NOTE)
         acquireFromTest(Exercise.path)
         pathFinished = true
         repeat(9) { i -> Exercise.entries.forEach { recordSession(it, i % 4 != 0) }; markToday(); weekTheme(); day = day.plusDays(1) }
         repeat(20) { record(Exercise.SAME, true) }
         chooseTheme(Theme.entries.last())
         saveRating()
+        countFinished()
+        Degree.entries.forEach { recordDegree(it, Degree.FIVE) }
         nextCuriosity(Exercise.SAME, emptySet(), Random(1))
         saveChallenge(4)
         saveResult("lezione", 11)
@@ -60,16 +64,20 @@ class BackupTest {
         skipsTapping = true
         guitar = true
         rhythm = true
+        rhythmOffered = true
         loops = true
+        innerEar = true
+        skipsSinging = true
         leftHanded = true
         lastTrack = Track.RHYTHM
         languageChoice = LanguageChoice.ENGLISH
         statistics = false
         appearance = Appearance.DARK
+        startStages()
     }
 
     private fun Progress.all() = listOf(
-        skills(), themes(), weekTheme(), streak(), week(), challengeWeek(), pathFinished, skipsTapping, guitar, rhythm, loops, leftHanded, lastTrack, isNew(), summary(), rating(),
+        skills(), themes(), weekTheme(), streak(), week(), challengeWeek(), pathFinished, skipsTapping, guitar, rhythm, rhythmOffered, loops, innerEar, skipsSinging, leftHanded, lastTrack, isNew(), summary(), rating(), stats(),
     )
 
     @Test fun `da Android al web e ritorno non si perde niente`() {
@@ -116,7 +124,7 @@ class BackupTest {
         listOf("", "ciao", "Recha 1", "Recha 2\nfine", "Recha 1\ngiorni=2027-01-01").forEach { assertNull(it, Backup.parse(it)) }
         listOf(
             "giorni", "giorni=ieri", "giorni=2027-02-30", "gradino_SAME=alto", "gradino_SAME=-1", "intervallo_SAME=9", "ripasso_SAME=domani",
-            "storico_SAME=2027-01-01", "tema_del_2027-01-04=NIENTE", "ultimo_percorso=PIANO", "chitarra=forse", "tema_RHYTHM=7/0", "bravura_massima=1001", "curiosita=a=b", "ultime_SAME=012",
+            "storico_SAME=2027-01-01", "tema_del_2027-01-04=NIENTE", "ultimo_percorso=PIANO", "chitarra=forse", "tema_RHYTHM=7/0", "bravura_massima=1001", "curiosita=a=b", "ultime_SAME=012", "grado_ONE=8", "lezioni_fatte=-1", "arrivato_MAIN=99",
         ).forEach { assertNull(it, file(it)) }
         // A capo di Windows, segno iniziale e valori sconosciuti non danno problemi.
         assertNotNull(Backup.parse("\uFEFFRecha 1\r\ngiorni=2027-01-01\r\nfine\r\n"))

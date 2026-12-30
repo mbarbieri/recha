@@ -24,7 +24,10 @@ enum class Degree(val semitones: Int, val step: Int) {
 /** Il modo di una tonalità, con i semitoni dei gradini sopra casa. In minore il 3, il 6 e il 7 sono mezzo tono più bassi. */
 enum class Mode(val semitones: List<Int>) {
     MAJOR(listOf(0, 2, 4, 5, 7, 9, 11)),
-    MINOR(listOf(0, 2, 3, 5, 7, 8, 10)),
+    MINOR(listOf(0, 2, 3, 5, 7, 8, 10));
+
+    /** Come si chiamano i gradi: in minore «♭3», «♭6» e «♭7», perché l'intervallo dall'1 non è quello della scala maggiore. */
+    val names get() = if (this == MAJOR) DegreeNames.current else DegreeNames.minor
 }
 
 /** Semitoni sopra casa di un gradino della scala: 0 = casa, -1 = il 7 sotto, 7 = l'ottava. */
@@ -91,5 +94,16 @@ class DegreeNames(
         )
 
         val current = numbers
+
+        private val LOWERED = Degree.entries.filter { Mode.MINOR.semitones[it.step] < it.semitones }
+        private fun DegreeNames.lowered() = LOWERED.associateWith { "♭" + short(it) }.let { flats ->
+            DegreeNames(
+                short + flats, article + flats.mapValues { "il ${it.value}" }, from + flats.mapValues { "dal ${it.value}" },
+                to + flats.mapValues { "al ${it.value}" }, on + flats.mapValues { "sul ${it.value}" },
+            )
+        }
+
+        /** I gradi della scala minore. */
+        val minor = current.lowered()
     }
 }

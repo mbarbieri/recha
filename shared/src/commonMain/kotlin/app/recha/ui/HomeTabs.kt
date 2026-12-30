@@ -121,13 +121,17 @@ private val Exercise.icon
         Exercise.TOP_VOICE -> Icons.topVoice
         Exercise.BASS_VOICE -> Icons.bassVoice
         Exercise.CHORDS -> Icons.chord
+        Exercise.CHORD_NOTE -> Icons.overChord
         Exercise.BASS_LINE -> Icons.tiles
         Exercise.PROGRESSION -> Icons.tiles
         Exercise.MODE -> Icons.moon
         Exercise.MINOR_DEGREES -> Icons.stairs
+        Exercise.MINOR_MELODY -> Icons.tiles
         Exercise.CHORD_TYPES -> Icons.chord
         Exercise.INVERSIONS -> Icons.bassThird
         Exercise.COLOR_CHORDS -> Icons.numbers
+        Exercise.ENDING -> Icons.finalBar
+        Exercise.MINOR_CHORDS -> Icons.moon
         Exercise.COMPLETE -> Icons.gap
         Exercise.OUTSIDE -> Icons.outside
         Exercise.CHROMATIC -> Icons.sharp
@@ -138,6 +142,7 @@ private val Exercise.icon
         Exercise.BLUES_SEVENTH -> Icons.seventh
         Exercise.BLUES_CHORDS -> Icons.chord
         Exercise.TWELVE_BARS -> Icons.bars12
+        Exercise.SUS -> Icons.sus
         Exercise.FIND_NOTE -> Icons.fretboard
         Exercise.BLUE_NOTE -> Icons.blue
         Exercise.PENTATONIC -> Icons.scale
@@ -176,6 +181,9 @@ private val Exercise.icon
         Exercise.GUITAR_CHORD -> Icons.guitar
         Exercise.WRITE_GUITAR_LOOP -> Icons.write
         Exercise.POWER_CHORDS -> Icons.target
+        Exercise.IN_TUNE -> Icons.gauge
+        Exercise.SING_DEGREE -> Icons.microphone
+        Exercise.CONTINUE -> Icons.notes
     }
 
 @Composable
@@ -193,6 +201,7 @@ fun PathTab(screen: HomeScreen, model: AppViewModel, scroll: ScrollState) {
         }
     }
     RhythmSection(screen, model, scroll) { chosen = it }
+    InnerEarSection(screen, model, scroll) { chosen = it }
     GuitarSection(screen, model, scroll) { chosen = it }
     LoopsSection(screen, model, scroll) { chosen = it }
     if (screen.daily == null) TrialSection(model, scroll)
@@ -309,7 +318,17 @@ private fun RhythmSection(screen: HomeScreen, model: AppViewModel, scroll: Scrol
     }
 }
 
-private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Blues, la scala maggiore", "Blues, the major scale"), 12 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 13 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
+private val INNER_EAR_STAGES get() = listOf(22 to tr("Intonazione e voce", "Tuning and voice"), 23 to tr("Melodie immaginate", "Imagined melodies"))
+
+/** Il percorso facoltativo dell'orecchio interiore, con le stesse regole. */
+@Composable
+private fun InnerEarSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
+    Section(scroll, tr("Orecchio interiore, facoltativo", "Inner ear, optional"), tr("Sentire nella testa", "Hearing in your head"), Icons.ear, null) {
+        ExtraPath(screen, model, screen.innerEar.on, screen.innerEar.available, 3, INNER_EAR_STAGES, onChoose)
+    }
+}
+
+private val GUITAR_STAGES get() = listOf(9 to tr("Accordi e giro blues", "Chords and the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Blues, la scala maggiore", "Blues, the major scale"), 12 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 13 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
 @Composable
@@ -344,6 +363,9 @@ private fun ExtraPath(screen: HomeScreen, model: AppViewModel, on: Boolean, avai
         Text(tr("Tappa ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}", "Part ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}"), style = display(20.sp), modifier = Modifier.semantics { heading() })
         if (on && stage == 21 && !screen.guitar.on) {
             Text(tr("Entra nelle lezioni se accendi anche il percorso chitarra.", "It joins your lessons if you turn on the guitar path too."), style = body(15.sp, Palette.muted))
+        }
+        if (on && stage == 23 && screen.skills.any { it.exercise.stage == stage && it.ahead }) {
+            Text(tr("Usa tutta la scala: entra nelle lezioni dopo il livello 4.", "It uses the whole scale: it joins your lessons after level 4."), style = body(15.sp, Palette.muted))
         }
         TheoryCards(stage, model)
         StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
@@ -474,16 +496,23 @@ private fun Node(skill: Skill, focus: Boolean) {
 @Composable
 private fun NodeLabel(skill: Skill, screen: HomeScreen, focus: Boolean, align: TextAlign, modifier: Modifier) {
     val exercise = skill.exercise
+    // Imparata e ancora da cominciare si capiscono dall'icona: lì lo stato lo sentono solo i lettori di schermo.
+    val later = !skill.acquired && !focus && !exercise.optional && !skill.introduced
+    val learned = skill.acquired && (exercise.optional || skill.due!! > screen.today)
     val status = when {
-        skill.acquired -> if (exercise.optional || skill.due!! > screen.today) tr("Imparata", "Acquired") else tr("Da ripassare", "Due for review")
+        skill.acquired -> if (learned) tr("Imparata", "Acquired") else tr("Da ripassare", "Due for review")
         focus -> if (skill.introduced) tr("Oggi: ${exercise.levels[skill.level - 1].midSentence()}", "Today: ${exercise.levels[skill.level - 1].midSentence()}") else tr("Oggi, per la prima volta", "Today, for the first time")
         exercise.optional -> tr("Facoltativo", "Optional")
         skill.introduced -> tr("Difficoltà ${skill.level} di ${exercise.levels.size}", "Stage ${skill.level} of ${exercise.levels.size}")
         else -> tr("Dopo", "Later")
     }
     Column(modifier) {
-        Text(exercise.title, style = body(16.sp, weight = FontWeight.Bold), textAlign = align, modifier = Modifier.fillMaxWidth(), maxLines = 2)
+        val iconOnly = learned || later
         Text(
+            exercise.title, style = body(16.sp, weight = FontWeight.Bold), textAlign = align, maxLines = 2,
+            modifier = Modifier.fillMaxWidth().then(if (iconOnly) Modifier.semantics { contentDescription = "${exercise.title}, $status" } else Modifier),
+        )
+        if (!iconOnly) Text(
             status, style = body(14.sp, if (focus) Palette.link else Palette.muted, if (focus) FontWeight.SemiBold else FontWeight.Normal),
             textAlign = align, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
@@ -500,11 +529,12 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
     }
     fun start(chosen: Int) {
         level = chosen
-        if (exercise == Exercise.SING) requestMicrophone() else onStart(chosen)
+        if (exercise.singing) requestMicrophone() else onStart(chosen)
     }
     val text = when {
+        refused && !exercise.optional -> tr("Senza il microfono l’app non può sentirti. Puoi consentirlo dalle impostazioni del telefono, oppure spegnere «Cantare» in quelle di Recha: questo esercizio non entrerà più nelle lezioni.", "Without the microphone the app can’t hear you. You can allow it in your phone’s settings, or turn off “Singing” in Recha’s: this exercise won’t come up in your lessons any more.")
         refused -> tr("Senza il microfono l’app non può sentirti. Puoi consentirlo dalle impostazioni del telefono, oppure lasciar perdere: questo esercizio è facoltativo.", "Without the microphone the app can’t hear you. You can allow it in your phone’s settings, or just leave it: this exercise is optional.")
-        exercise == Exercise.SING -> tr("Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale difficoltà parti?", "Five questions. This needs the microphone: your voice stays on the phone and isn’t recorded. Which stage do you want to start from?")
+        exercise.singing -> tr("Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale difficoltà parti?", "Five questions. This needs the microphone: your voice stays on the phone and isn’t recorded. Which stage do you want to start from?")
         exercise == Exercise.TAP -> tr("Cinque domande. Da quale difficoltà parti?", "Five questions. Which stage do you want to start from?")
         else -> tr("Dieci domande. Da quale difficoltà parti?", "Ten questions. Which stage do you want to start from?")
     }
@@ -514,6 +544,12 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text, style = body(16.sp, Palette.muted))
+                if (skill.ahead) {
+                    Text(
+                        tr("È oltre il tuo livello. Provalo quando vuoi: lezioni e punti non cambiano.", "This is beyond your level. Try it whenever you like: your lessons and points won’t change."),
+                        style = body(16.sp, Palette.muted),
+                    )
+                }
                 exercise.levels.forEachIndexed { i, name ->
                     SecondaryButton(
                         "${i + 1}. $name", { start(i + 1) }, Modifier.fillMaxWidth(),
@@ -642,6 +678,7 @@ fun ProgressTab(screen: HomeScreen, model: AppViewModel) {
     var credits by rememberSaveable { mutableStateOf(false) }
     PageTitle(tr("Progressi", "Progress"))
     RatingCard(screen.rating, model::openRating)
+    RatingChartCard(screen)
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.flame, null, Modifier.size(24.dp), tint = Palette.yellowDark)
@@ -666,7 +703,9 @@ fun ProgressTab(screen: HomeScreen, model: AppViewModel) {
             },
             style = body(15.sp, Palette.muted),
         )
+        if (screen.stats.days > 0) PracticeNumbers(screen.stats)
     }
+    DegreesCard(screen.stats)
     screen.daily?.let { daily ->
         Card {
             Text(tr("I temi della sessione", "Session themes"), style = display(21.sp))
@@ -765,7 +804,7 @@ private fun SkillRow(skill: Skill, today: LocalDate) {
         }
         else -> tr("in corso", "in progress")
     }
-    val amount = if (skill.fromTest) tr("dal test", "from the test") else if (atLast) tr("${skill.mastery} su 20", "${skill.mastery} out of 20") else tr("difficoltà ${skill.level} di ${exercise.required}", "stage ${skill.level} of ${exercise.required}")
+    val amount = if (skill.fromTest) tr("dal test", "from the test") else if (atLast) tr("${skill.mastery} su 20", "${skill.mastery} out of 20") else tr("difficoltà ${skill.level} di ${exercise.levels.size}", "stage ${skill.level} of ${exercise.levels.size}")
     val fraction = if (skill.fromTest) 1f else if (atLast) skill.mastery / 20f else (skill.level - 1f) / exercise.required
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

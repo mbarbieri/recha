@@ -29,6 +29,7 @@ import app.recha.exercise.ResolvedQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.SameQuestion
 import app.recha.exercise.Shape
+import app.recha.exercise.SingDegreeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.StepQuestion
 import app.recha.exercise.TapQuestion
@@ -38,6 +39,8 @@ import app.recha.exercise.WiderQuestion
 import app.recha.exercise.check
 import app.recha.lesson.Ask
 import app.recha.lesson.LessonPlan
+import app.recha.lesson.SessionPlan
+import app.recha.lesson.Theme
 import app.recha.music.Bar
 import app.recha.music.Degree
 import app.recha.music.Harmony
@@ -139,6 +142,34 @@ class QuestionTest {
         assertEquals(listOf(64, 62, 60), walkHome(60, Degree.THREE).events.map { it.midi })
     }
 
+    @Test fun `un errore non finisce sotto un'etichetta che non lo riguarda`() {
+        val theme = SessionPlan.phase(Theme.CHORDS)
+        val plan = List(4) { Ask(LessonPlan.REVIEW, Exercise.SAME) } + List(4) { Ask(theme, Exercise.CHORDS) } + List(2) { Ask(LessonPlan.MIXED, Exercise.NUMBER) }
+        assertEquals(8, LessonPlan.requeue(plan, 0, Exercise.SAME, Option.SAME).indexOfFirst { (it as Ask).forced != null })
+        val full = plan.dropLast(2)
+        assertEquals(full, LessonPlan.requeue(full, 0, Exercise.SAME, Option.SAME))
+        // Una domanda sullo stesso tema può prendere il posto di un'altra.
+        assertEquals(6, LessonPlan.requeue(plan, 4, Exercise.PROGRESSION, Harmony.TONIC).indexOfFirst { (it as Ask).forced != null })
+    }
+
+    @Test fun `un giro di cinque accordi si corregge anche sull'ultimo`() {
+        val right = listOf(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT, Harmony.SUBDOMINANT, Harmony.TONIC)
+        for (exercise in listOf(Exercise.PROGRESSION, Exercise.BASS_LINE)) {
+            val feedback = ProgressionQuestion(exercise, 60, right.map(Voicing::close)).check(right.dropLast(1) + Harmony.DOMINANT)
+            assertFalse(feedback.correct)
+            assertTrue(feedback.text, "quint" in feedback.text)
+        }
+    }
+
+    @Test fun `togliendo un grado fuori dal frammento si sente comunque un vuoto`() {
+        for (steps in listOf((2..7).toList(), (0..5).toList(), (2..7).reversed().toList())) for (degree in Degree.entries - Degree.ONE) {
+            val whole = MissingQuestion(60, steps, Degree.FOUR).reaching(degree).steps
+            assertTrue(whole.indexOf(degree.step) in 1 until whole.lastIndex)
+            assertEquals(steps.first() < steps.last(), whole.first() < whole.last())
+            assertTrue(whole.containsAll(steps))
+        }
+    }
+
     @Test fun `un errore torna piu avanti, mai subito`() {
         val plan = List(3) { Ask(LessonPlan.REVIEW, Exercise.SHAPE) } + List(3) { Ask("Novità" en "", Exercise.NUMBER, aidVisible = true) } +
             List(6) { Ask(LessonPlan.MIXED, if (it % 2 == 0) Exercise.SAME else Exercise.NUMBER) }
@@ -231,6 +262,7 @@ class QuestionTest {
                 is OptionQuestion -> q.options
                 is FindHomeQuestion -> listOf(0, 1, 2)
                 is SingQuestion -> listOf(q.tonic + 0.0, q.tonic + 12.4, q.tonic - 1.0, q.tonic + 4.0)
+                is SingDegreeQuestion -> (0..11).map { q.tonic + it + 0.0 } + (q.tonic + 12.4)
                 is NumberQuestion -> q.choices
                 is RhythmQuestion -> q.choices
                 is ChangedQuestion -> q.first.indices.toList()

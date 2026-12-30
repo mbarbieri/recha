@@ -62,6 +62,9 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val newChords = NewChordFactory(random)
     private val dominants = DominantFactory(random)
     private val guitarLoops = GuitarLoopFactory(random)
+    private val chordNotes = ChordNoteFactory(random)
+    private val endings = EndingFactory(random)
+    private val innerEar = InnerEarFactory(random)
 
     /**
      * Una domanda sul gradino [level]. [forced] ripropone la risposta giusta di un errore precedente.
@@ -110,6 +113,9 @@ class QuestionFactory(private val random: Random = Random.Default) {
             )
             Exercise.TAP_GROUPS -> TapGroupsQuestion(SplitBar.random(random, nextTonic(2)), nextCells(Cell.tapped(level), sequence?.filterIsInstance<Cell>()))
             Exercise.PULL -> pull(level, option())
+            Exercise.IN_TUNE -> innerEar.inTune(level, option(), nextTonic(2))
+            Exercise.SING_DEGREE -> innerEar.singDegree(level, forced as? Degree, nextTonic(level))
+            Exercise.CONTINUE -> innerEar.continued(level, option(), nextTonic(2))
             Exercise.SCALE_DEGREES -> scaleDegrees(level, forced as? Degree)
             Exercise.CHANGED -> changed(level, forced as? Int, extra)
             Exercise.MISSING -> missing(level, forced as? Degree)
@@ -123,13 +129,16 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.CHORD_QUALITY -> chordQuality(level, option())
             Exercise.TOP_VOICE -> voice(level, Voice.TOP, option())
             Exercise.BASS_VOICE -> voice(level, Voice.BASS, option())
-            Exercise.CHORDS, Exercise.COLOR_CHORDS -> chord(exercise, level, forced as? Harmony)
+            Exercise.CHORDS, Exercise.COLOR_CHORDS, Exercise.MINOR_CHORDS -> chord(exercise, level, forced as? Harmony)
+            Exercise.CHORD_NOTE -> chordNotes.question(level, forced as? Option, nextTonic(level, ChordNoteFactory.TONICS))
             Exercise.BASS_LINE, Exercise.PROGRESSION -> progression(exercise, level, sequence?.filterIsInstance<Harmony>(), extra)
             Exercise.MODE -> mode(level, option())
             Exercise.MINOR_DEGREES ->
                 number(exercise, minorChoices(level), nextTonic(level), twoOctaves = false, forced as? Degree, Mode.MINOR)
+            Exercise.MINOR_MELODY -> scaleMelody(level, sequence?.filterIsInstance<Degree>(), extra, exercise, Mode.MINOR)
             Exercise.CHORD_TYPES -> chordType(level, forced as? ChordType)
             Exercise.INVERSIONS -> inversion(level, option())
+            Exercise.ENDING -> endings.question(level, forced as? Option, nextTonic(level, EndingFactory.TONICS))
             Exercise.COMPLETE -> complete(level, forced as? Harmony)
             Exercise.OUTSIDE -> outside(level, option(), extra)
             Exercise.CHROMATIC -> chromatic(level, forced as? Chromatic)
@@ -317,15 +326,18 @@ class QuestionFactory(private val random: Random = Random.Default) {
         return MissingQuestion(nextTonic(level), if (down) steps.reversed() else steps, degree)
     }
 
-    /** Una melodia su tutta la scala. Con tre note c'è sempre il 6 o il 7, che sono la novità. */
-    private fun scaleMelody(level: Int, answer: List<Degree>?, extra: Int): RebuildQuestion {
+    /** Una melodia su tutta la scala. Con tre note c'è sempre una novità: il 6 o il 7, e in minore anche il ♭3. */
+    private fun scaleMelody(
+        level: Int, answer: List<Degree>?, extra: Int, exercise: Exercise = Exercise.SCALE_MELODY, mode: Mode = Mode.MAJOR,
+    ): RebuildQuestion {
+        val new = if (mode == Mode.MINOR) listOf(Degree.THREE, Degree.SIX, Degree.SEVEN) else listOf(Degree.SIX, Degree.SEVEN)
         val length = level + 2 + extra
         fun fits(notes: List<Degree>) = notes.size == length && singable(notes.map { it.step }) &&
-            (level > 1 || Degree.SIX in notes || Degree.SEVEN in notes)
+            (level > 1 || notes.any { it in new })
         var notes = answer?.takeIf(::fits)
         while (notes == null) notes = List(length) { Degree.entries.random(random) }.takeIf { fits(it) && it != lastSequence }
         lastSequence = notes
-        return RebuildQuestion(nextTonic(level), notes, Degree.entries, Exercise.SCALE_MELODY)
+        return RebuildQuestion(nextTonic(level), notes, Degree.entries, exercise, mode)
     }
 
     private fun step(level: Int, answer: Option): StepQuestion {
@@ -698,9 +710,10 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private fun transcribe(level: Int, answer: List<Degree>?): TranscribeQuestion {
         val fragments = FRAGMENTS[if (level == 1) 0 else 1]
         val same = fragments.filter { fragment -> fragment.notes.map { Degree.at(it.step) } == answer }
-        val fragment = same.ifEmpty { fragments.filter { it.tune != lastFragment?.tune } }.random(random)
+        // Prima il brano e poi il pezzo: altrimenti uscirebbero quasi sempre i brani più lunghi.
+        val fragment = same.ifEmpty { fragments.filter { it.tune != lastFragment?.tune } }.groupBy { it.tune }.values.random(random).random(random)
         lastFragment = fragment
-        val tonics = TONICS.filter { tonic -> fragment.notes.all { tonic + scale(it.step) in RANGE } }
+        val tonics = TONICS.filter { tonic -> fragment.notes.all { tonic + scale(it.step, fragment.tune.mode) in RANGE } }
         return TranscribeQuestion(nextTonic(2, tonics), fragment, accompanied = level == 3)
     }
 
@@ -740,10 +753,15 @@ class QuestionFactory(private val random: Random = Random.Default) {
 
         /**
          * Nel livello 6 prima riposo e tensione, poi si aggiunge il IV. Nel livello 7 il vi si confronta con il I e il V,
-         * il ii con il IV e il V, poi si mescolano tutti.
+         * il ii con il IV e il V, poi si mescolano tutti; in minore si procede allo stesso modo.
          */
         fun harmonies(exercise: Exercise, level: Int): List<Harmony> = when {
             exercise == Exercise.CHORDS -> if (level == 1) listOf(Harmony.TONIC, Harmony.DOMINANT) else Harmony.MAIN
+            exercise == Exercise.MINOR_CHORDS -> when (level) {
+                1 -> listOf(Harmony.MINOR_TONIC, Harmony.DOMINANT, Harmony.MINOR_SUBMEDIANT)
+                2 -> listOf(Harmony.MINOR_SUBDOMINANT, Harmony.DOMINANT, Harmony.MINOR_SUBTONIC)
+                else -> Harmony.MINOR_KEY
+            }
             level == 1 -> listOf(Harmony.TONIC, Harmony.DOMINANT, Harmony.SUBMEDIANT)
             level == 2 -> listOf(Harmony.SUPERTONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT)
             else -> Harmony.MAJOR_KEY

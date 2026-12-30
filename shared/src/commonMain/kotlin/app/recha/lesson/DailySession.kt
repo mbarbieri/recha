@@ -37,12 +37,12 @@ enum class Theme(val words: Words) {
             Exercise.SHAPE, Exercise.MEMORY, Exercise.MELODY, Exercise.REBUILD, Exercise.DEGREE_MELODY, Exercise.CHANGED,
             Exercise.SCALE_MELODY, Exercise.CHANGED_BAR, Exercise.TRANSCRIBE,
             -> MELODY
-            Exercise.TOP_VOICE, Exercise.CHORDS, Exercise.PROGRESSION, Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.COMPLETE -> CHORDS
+            Exercise.TOP_VOICE, Exercise.CHORDS, Exercise.CHORD_NOTE, Exercise.PROGRESSION, Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.ENDING, Exercise.MINOR_CHORDS, Exercise.COMPLETE -> CHORDS
             Exercise.BASS_VOICE, Exercise.BASS_LINE, Exercise.INVERSIONS -> BASS
-            Exercise.CHORD_QUALITY, Exercise.MODE, Exercise.MINOR_DEGREES -> MODE
+            Exercise.CHORD_QUALITY, Exercise.MODE, Exercise.MINOR_DEGREES, Exercise.MINOR_MELODY -> MODE
             Exercise.RESOLVED, Exercise.FIND_HOME, Exercise.SING, Exercise.OUTSIDE, Exercise.KEY_CHANGE, Exercise.NEW_KEY -> KEY
             Exercise.ON_BEAT, Exercise.TAP, Exercise.RHYTHM, Exercise.COMPOSE, Exercise.TAP_RHYTHM -> RHYTHM
-            Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.FIND_NOTE, Exercise.BLUE_NOTE, Exercise.PENTATONIC,
+            Exercise.BLUES_SEVENTH, Exercise.BLUES_CHORDS, Exercise.TWELVE_BARS, Exercise.SUS, Exercise.FIND_NOTE, Exercise.BLUE_NOTE, Exercise.PENTATONIC,
             Exercise.BENDING, Exercise.LICK, Exercise.BLUES_SCALES, Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_COLOR, Exercise.MODES, Exercise.MODE_NOTE, Exercise.MORE_COLORS, Exercise.ALL_MODES,
             Exercise.MODE_PHRASE, Exercise.METER, Exercise.LENGTH, Exercise.RESTS, Exercise.SPLIT, Exercise.GROUPS, Exercise.TAP_GROUPS,
             Exercise.OFFBEAT, Exercise.SYNCOPATIONS, Exercise.BUILD_SYNCOPATION,
@@ -50,6 +50,7 @@ enum class Theme(val words: Words) {
             Exercise.THIRD_CHORD, Exercise.FLAT_SEVEN_CHORD, Exercise.MISSING_CHORD,
             Exercise.MINOR_OR_DOMINANT, Exercise.DOMINANT_PULL, Exercise.WRITE_DOMINANTS,
             Exercise.GUITAR_CHORD, Exercise.WRITE_GUITAR_LOOP, Exercise.POWER_CHORDS,
+            Exercise.IN_TUNE, Exercise.SING_DEGREE, Exercise.CONTINUE,
             -> null
         }
     }
@@ -72,16 +73,22 @@ data class Ladder(val step: Int = 1, val run: Int = 0) {
     }
 }
 
-/** Come cambia una domanda della sessione. Con [beyond] è più lunga, o più fine, dell'ultimo gradino del percorso. */
+/** Come cambia una domanda della sessione, o un ripasso delle lezioni. Con [beyond] è più lunga, o più fine, dell'ultimo gradino del percorso. */
 data class Variation(val instrument: Instrument, val speed: Double, val beyond: Boolean) {
     companion object {
         private val SPEEDS = listOf(1.0, 1.25, 1.4, 1.6)
 
+        /** Per seguire il tempo serve un attacco netto. */
+        private fun instrument(exercise: Exercise, random: Random) =
+            (Instrument.VARIED - setOfNotNull(Instrument.CLARINET.takeIf { Theme.of(exercise) == Theme.RHYTHM })).random(random)
+
+        /** In un ripasso delle lezioni cambia solo lo strumento: si riconosce la musica, non il suono del pianoforte. */
+        fun review(exercise: Exercise, random: Random) = Variation(instrument(exercise, random), speed = 1.0, beyond = false)
+
         fun of(exercise: Exercise, step: Int, random: Random): Variation {
             val beyond = step >= 3 && exercise.goesBeyond
             return Variation(
-                // Per seguire il tempo serve un attacco netto.
-                instrument = (Instrument.VARIED - setOfNotNull(Instrument.CLARINET.takeIf { Theme.of(exercise) == Theme.RHYTHM })).random(random),
+                instrument = instrument(exercise, random),
                 speed = when {
                     // La velocità di chi batte si misura su quella scritta nella domanda.
                     exercise.tapping -> 1.0
@@ -123,7 +130,7 @@ class SessionPlan(
         val mixed = (rest.filter { Theme.of(it) != theme }.distinctBy(Theme::of) + rest).distinct()
             .take(QUESTIONS - reviews.size - themed.size - real.size - extra.count { it is Ask })
         return reviews.map { Ask(LessonPlan.REVIEW, it) } +
-            spread(themed, random).map { Ask("Tema: ${theme.words.it.midSentence()}" en "Theme: ${theme.words.en.midSentence()}", it) } +
+            spread(themed, random).map { Ask(phase(theme), it) } +
             extra +
             mixed.map { Ask(LessonPlan.MIXED, it) } +
             real.map { Ask(REAL, it) }
@@ -141,6 +148,10 @@ class SessionPlan(
         const val QUESTIONS = 12
         private const val REVIEWS = 4
         private const val THEMED = 4
+
+        /** L'etichetta delle domande su un tema. */
+        fun phase(theme: Theme) = "Tema: ${theme.words.it.midSentence()}" en "Theme: ${theme.words.en.midSentence()}"
+
         val REAL = "Musica vera" en "Real music"
 
         /** Un frammento da trascrivere e un giro di accordi, ogni giorno. */

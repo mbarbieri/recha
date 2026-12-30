@@ -61,8 +61,12 @@ fun Settings(screen: SettingsScreen, model: AppViewModel, files: Files) {
                 val guitar = screen.guitar
                 val rhythm = screen.rhythm
                 val loops = screen.loops
+                val innerEar = screen.innerEar
                 // Nell'ordine in cui si danno il turno.
-                val tracks = listOfNotNull(tr("chitarra", "guitar").takeIf { guitar.on }, tr("ritmo", "rhythm").takeIf { rhythm.on }, tr("giri di accordi", "chord loops").takeIf { loops.on })
+                val tracks = listOfNotNull(
+                    tr("chitarra", "guitar").takeIf { guitar.on }, tr("ritmo", "rhythm").takeIf { rhythm.on }, tr("giri di accordi", "chord loops").takeIf { loops.on },
+                    tr("orecchio interiore", "inner ear").takeIf { innerEar.on },
+                )
                 fun shared(on: Boolean) = on && tracks.size > 1
                 installHint()?.let { InfoCard(Icons.home, tr("Usala come un’app", "Use it as an app"), it) }
                 Section(tr("Lingua", "Language"))
@@ -109,6 +113,23 @@ fun Settings(screen: SettingsScreen, model: AppViewModel, files: Files) {
                         else -> tr("Resta una lezione al giorno: una volta il percorso normale, una volta i giri delle canzoni. Se lo spegni, i progressi restano.", "It’s still one lesson a day: one from the normal path, then one about song loops. If you turn it off, your progress stays.")
                     },
                     loops.on, loops.available, model::setLoops,
+                )
+                Section(tr("Orecchio interiore", "Inner ear"))
+                SwitchCard(
+                    tr("Orecchio interiore nelle lezioni", "Inner ear in lessons"),
+                    when {
+                        !innerEar.available -> tr("Si può accendere quando il livello 3 è completo. Intanto puoi provare gli esercizi in fondo al Percorso.", "You can turn it on when level 3 is complete. Meanwhile you can try the exercises at the bottom of the Path.")
+                        screen.daily && shared(innerEar.on) -> sharedSession(tracks)
+                        screen.daily -> tr("Quattro domande sull’orecchio interiore nella sessione di ogni giorno.", "Four inner ear questions in each daily session.")
+                        shared(innerEar.on) -> sharedLessons(tracks)
+                        else -> tr("Resta una lezione al giorno: una volta il percorso normale, una volta questo. Se lo spegni, i progressi restano.", "It’s still one lesson a day: one from the normal path, then one from this one. If you turn it off, your progress stays.")
+                    },
+                    innerEar.on, innerEar.available, model::setInnerEar,
+                )
+                SwitchCard(
+                    tr("Cantare", "Singing"),
+                    tr("Serve il microfono: la voce non viene registrata. Se lo spegni, nelle lezioni «Canta il grado» lascia il posto agli altri esercizi.", "This needs the microphone: your voice isn’t recorded. If you turn it off, “Sing the degree” makes way for the other exercises in your lessons."),
+                    screen.singing, true, model::setSinging,
                 )
                 screen.statistics?.let { on ->
                     Section(tr("Privacy", "Privacy"))

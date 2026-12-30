@@ -151,5 +151,5 @@ fun RechaTheme(content: @Composable () -> Unit) {
 val Chromatic.halves
     get() = Brush.horizontalGradient(0f to lower.color, 0.5f to lower.color, 0.5f to upper.color, 1f to upper.color)
 
-/** Il colore di un accordo è quello della sua fondamentale. */
+/** Il colore di un accordo è quello della sua fondamentale, a metà se è fuori dalla scala. */
 val Harmony.fill: Brush get() = chromaticRoot?.halves ?: SolidColor(root.color)

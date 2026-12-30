@@ -17,23 +17,37 @@ globalThis.ponte = (() => {
         let text;
         try { text = decodeURIComponent(code); } catch { return null; }
         const print = String([...text].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) | 0, text.length));
-        if (localStorage.getItem(SETTLED) === print) return null;
+        // Se il browser non lascia salvare, i progressi arrivano lo stesso e durano finché l'app resta aperta.
+        const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+        const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+        if (saved(SETTLED) === print) return null;
         // Le scelte del dispositivo, che nel file dei progressi non ci sono, valgono solo se qui non se ne sono già fatte.
         const choice = (key, valid) => {
             const value = text.match(new RegExp(`^${key}=(.*)$`, "m"))?.[1];
-            if (!valid.includes(value) || localStorage.getItem(PREFIX + key) !== null) return false;
-            localStorage.setItem(PREFIX + key, value);
+            if (!valid.includes(value) || saved(PREFIX + key) !== null) return false;
+            save(PREFIX + key, value);
             return true;
         };
         choice("lingua", ["PHONE", "ITALIAN", "ENGLISH"]);
         choice("aspetto", ["PHONE", "LIGHT", "DARK"]);
-        if (choice("statistiche", ["false"])) localStorage.setItem("umami.disabled", "1");
+        if (choice("statistiche", ["false"])) save("umami.disabled", "1");
         return { text, print };
     }
 
     let context = null;
     let current = null;
     let microphone = null;
+
+    // Ciò che il browser non lascia salvare, perché lo spazio è pieno o vietato: vale finché l'app resta aperta.
+    const unsaved = new Map();
+    const savedKeys = () => {
+        try { return Object.keys(localStorage).filter((key) => key.startsWith(PREFIX)).map((key) => key.slice(PREFIX.length)); } catch { return []; }
+    };
+
+    // Una voce in più nella cronologia fa arrivare «indietro» all'app. [held] dice se serve, [releasing] se la si sta togliendo.
+    let held = false;
+    let releasing = false;
+    const hold = () => { if (!history.state?.recha) history.pushState({ recha: true }, ""); };
 
     // Su iPhone «playback» fa sentire i suoni anche in modalità silenziosa; il microfono richiede l'altro tipo.
     const session = (type) => { if (navigator.audioSession) navigator.audioSession.type = type; };
@@ -237,16 +251,30 @@ globalThis.ponte = (() => {
         openFile,
 
         arrived: () => arrival?.text ?? null,
-        settled: () => { if (arrival) localStorage.setItem(SETTLED, arrival.print); },
+        settled: () => { try { if (arrival) localStorage.setItem(SETTLED, arrival.print); } catch {} },
 
-        keys: () => Object.keys(localStorage).filter((key) => key.startsWith(PREFIX)).map((key) => key.slice(PREFIX.length)).join("\n"),
-        read: (key) => localStorage.getItem(PREFIX + key),
-        write: (key, value) => localStorage.setItem(PREFIX + key, value),
-        remove: (key) => localStorage.removeItem(PREFIX + key),
+        keys: () => [...new Set([...savedKeys(), ...unsaved.keys()])].join("\n"),
+        read: (key) => {
+            if (unsaved.has(key)) return unsaved.get(key);
+            try { return localStorage.getItem(PREFIX + key); } catch { return null; }
+        },
+        write(key, value) {
+            try {
+                localStorage.setItem(PREFIX + key, value);
+                unsaved.delete(key);
+            } catch {
+                unsaved.set(key, value);
+            }
+        },
+        remove(key) {
+            unsaved.delete(key);
+            try { localStorage.removeItem(PREFIX + key); } catch {}
+        },
+        cannotSave: () => unsaved.size > 0,
 
         setStatistics(on) {
             statistics = on;
-            if (on) localStorage.removeItem(STATISTICS_OFF); else localStorage.setItem(STATISTICS_OFF, "1");
+            try { if (on) localStorage.removeItem(STATISTICS_OFF); else localStorage.setItem(STATISTICS_OFF, "1"); } catch {}
             if (!on && waiting) waiting = [];
             // All'avvio si aspetta che l'app sia pronta: prima viene lei.
             if (!document.getElementById("attesa")) loadStatistics();
@@ -264,14 +292,34 @@ globalThis.ponte = (() => {
         onVisible(changed) {
             document.addEventListener("visibilitychange", () => changed(!document.hidden));
         },
-        onBack(pressed) { addEventListener("popstate", pressed); },
-        holdBack() { if (!history.state?.recha) history.pushState({ recha: true }, ""); },
+        onBack(pressed) {
+            addEventListener("popstate", () => {
+                if (!releasing) return pressed();
+                releasing = false;
+                // Intanto si è aperta un'altra schermata.
+                if (held) hold();
+            });
+        },
+        holdBack() {
+            held = true;
+            if (!releasing) hold();
+        },
+        releaseBack() {
+            held = false;
+            // Passando da una schermata all'altra la prossima si prenota subito dopo.
+            setTimeout(() => {
+                if (held || releasing || !history.state?.recha) return;
+                releasing = true;
+                history.back();
+            }, 100);
+        },
         needsInstall() {
             return isApple() && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
         },
         bottomInset: () => parseFloat(getComputedStyle(document.documentElement).paddingBottom) || 0,
         ready() {
-            document.getElementById("attesa")?.remove();
+            // Due fotogrammi dopo: la prima schermata è disegnata e sotto non si vede più il bianco.
+            requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("attesa")?.remove()));
             // Chiede al browser di non cancellare i progressi quando lo spazio scarseggia.
             navigator.storage?.persist?.().catch(() => {});
             loadStatistics();

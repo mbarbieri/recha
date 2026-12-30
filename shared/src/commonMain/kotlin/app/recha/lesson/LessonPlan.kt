@@ -44,40 +44,55 @@ internal fun spread(exercises: List<Exercise>, random: Random): List<Exercise> {
  */
 class LessonPlan(
     all: List<Skill>, private val today: LocalDate, skipsTapping: Boolean = false, private val random: Random = Random.Default,
-    extra: Set<Track> = emptySet(), last: Track = Track.MAIN,
+    extra: Set<Track> = emptySet(), last: Track = Track.MAIN, skipsSinging: Boolean = false,
 ) {
     private val main = all.filter { it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
-    private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track && !(skipsTapping && it.exercise.tapping) && (Track.GUITAR in extra || !it.exercise.needsGuitar) } }
+    private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track && !(skipsTapping && it.exercise.tapping) && !(skipsSinging && it.exercise.singing) && (Track.GUITAR in extra || !it.exercise.needsGuitar) } }
     private val skills = main + extraSkills.values.flatten()
     private val introduced = skills.filter { it.introduced }
     private val inProgress = introduced.filter { !it.acquired }
     private val due = introduced.filter { it.due != null && it.due <= today }.sortedBy { it.due }
 
-    /** L'ultimo livello aperto: si apre quando in quelli prima tutto è all'ultimo gradino richiesto, o fermo da tre lezioni. */
-    private fun openStage(track: List<Skill>) = track.filterNot { it.introduced && (it.acquired || it.stuck || it.level >= it.exercise.required) }
-        .minOfOrNull { it.exercise.stage } ?: Int.MAX_VALUE
+    /**
+     * L'ultimo livello aperto: si apre quando in quelli prima tutto è all'ultimo gradino richiesto, o fermo da tre lezioni.
+     * Fermi se ne possono lasciare indietro al massimo [LEFT_BEHIND]: con più buchi il livello dopo si appoggerebbe sul vuoto.
+     */
+    private fun openStage(track: List<Skill>, leftBehind: Int = LEFT_BEHIND): Int {
+        val missing = track.filterNot { it.introduced && (it.acquired || it.level >= it.exercise.required) }
+        return (missing.filterNot { it.introduced && it.stuck } + missing.drop(leftBehind)).minOfOrNull { it.exercise.stage } ?: Int.MAX_VALUE
+    }
 
     /** Le note sulla tastiera arrivano presto: basta riconoscere gli accordi del blues, senza aspettare tutta la prima tappa. I modi aspettano tutto il blues. */
     private fun openExtraStage(track: List<Skill>) = openStage(track).let { stage ->
         if (stage == 9 && track.any { it.exercise == Exercise.BLUES_CHORDS && (it.acquired || it.stuck) }) 10 else stage
+    }.let { stage ->
+        // Le melodie da immaginare usano tutta la scala. Un livello già raggiunto non si richiude se un'abilità cala.
+        if (stage > 22 && track.any { it.exercise.stage == 22 } && openStage(main) <= 4 && main.none { it.exercise.stage == 5 && it.introduced }) 22 else stage
     }
 
     private fun waitingFor(next: Skill) = inProgress.firstOrNull {
         it.exercise.stage == next.exercise.stage && it.exercise < next.exercise && it.level == 1 && !it.stuck
     }
 
-    /** Prima un esercizio mai incontrato, se il precedente ha già superato il primo gradino; poi quello più indietro. */
+    /**
+     * Prima una novità del secondo gradino ancora da presentare, poi un esercizio mai incontrato, se il precedente ha già superato
+     * il primo gradino, poi quello più indietro. Tra quelli fermi si fa a turno. Un livello già cominciato si continua anche con più esercizi fermi indietro.
+     */
     private fun focus(track: List<Skill>, openStage: Int): Exercise? {
+        inProgress.firstOrNull { it in track && it.unheard }?.let { return it.exercise }
         val unknown = track.firstOrNull { !it.introduced }
+        val begun = minOf(track.filter { it.introduced }.maxOfOrNull { it.exercise.stage } ?: 0, openStage(track, track.size))
         val waiting = unknown?.let(::waitingFor)
-        val next = unknown?.takeIf { waiting == null && it.exercise.stage <= openStage }
+        val next = unknown?.takeIf { waiting == null && it.exercise.stage <= maxOf(openStage, begun) }
         val started = inProgress.filter { it in track }
-        return (next ?: waiting ?: started.minWithOrNull(compareBy({ it.stuck }, { it.level.toDouble() / it.exercise.required }, { it.mastery })))?.exercise
+        return (next ?: waiting ?: started.minWithOrNull(compareBy({ it.stuck }, { if (it.stuck) it.lessons else 0 }, { it.level.toDouble() / it.exercise.required }, { it.mastery })))?.exercise
     }
 
-    private val mainFocus = focus(main, openStage(main))
+    /** Il livello, o la tappa, a cui si è arrivati in ogni percorso acceso. */
+    val openStages: Map<Track, Int> = extraSkills.mapValues { (_, track) -> openExtraStage(track) } + (Track.MAIN to openStage(main))
 
-    private val focuses = extraSkills.mapValues { (_, track) -> focus(track, openExtraStage(track)) } + (Track.MAIN to mainFocus)
+    private val focuses = (extraSkills + (Track.MAIN to main)).mapValues { (track, skills) -> focus(skills, openStages.getValue(track)) }
+    private val mainFocus = focuses[Track.MAIN]
 
     /** I percorsi nell'ordine in cui tocca a loro. */
     private val turns = Track.entries.let { it.drop(last.ordinal + 1) + it.take(last.ordinal + 1) }
@@ -91,13 +106,24 @@ class LessonPlan(
     /** Vero quando negli otto livelli non resta niente da imparare. */
     val pathFinished = mainFocus == null
 
+    /**
+     * Un esercizio degli otto livelli ancora da imparare quando il percorso è già finito, perché è stato aggiunto dopo: lo insegna la sessione.
+     * La prima volta passa davanti ai percorsi facoltativi, poi si dà il turno con loro.
+     */
+    val newcomer: Exercise? = main.firstOrNull { !it.introduced || it.added }
+        ?.takeIf { !it.introduced || extraTrack == null || last != Track.MAIN }?.exercise
+
     /** L'esercizio al centro della lezione, o null quando tutto è acquisito. */
     val focus: Exercise? = turns.firstNotNullOfOrNull { focuses[it] }
 
-    /** Le quattro domande di [extraTrack] nella sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza percorsi facoltativi. */
+    /** Le quattro domande di [extraTrack] nella sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza percorsi facoltativi. Prima di loro viene [newcomer]. */
     fun extraSteps(): List<Step> {
+        if (newcomer != null) {
+            val met = skills.first { it.exercise == newcomer }.introduced
+            return (if (met) listOf(GuidedListening(newcomer)) + List(3) { Ask(TODAY, newcomer) } else novelty(newcomer)) + Ask(TODAY, newcomer)
+        }
         val track = extraTrack ?: return emptyList()
-        val phase = when (track) { Track.GUITAR -> GUITAR; Track.RHYTHM -> RHYTHM; else -> LOOPS }
+        val phase = when (track) { Track.GUITAR -> GUITAR; Track.RHYTHM -> RHYTHM; Track.INNER_EAR -> INNER_EAR; else -> LOOPS }
         val known = (due + introduced.shuffled(random)).filter { it.exercise.track == track }.map { it.exercise }.distinct()
         val focus = extraFocus ?: return ask(phase, repeating(known, 4))
         return novelty(focus) + Ask(phase, known.firstOrNull { it != focus } ?: focus)
@@ -118,13 +144,15 @@ class LessonPlan(
     /**
      * Al primo gradino si ascoltano degli esempi e si risponde con gli aiuti. Dopo gli aiuti spariscono,
      * tranne quando arriva un grado nuovo: il 3 in «Che numero è?», il 4 in «Da 1 a 5», il 7 in «Da 1 a 7», il IV in «Quale accordo è?»,
-     * e allo stesso modo i gradi, gli accordi e le case nuove dei livelli 7 e 8.
+     * e allo stesso modo i gradi, gli accordi e le case nuove dei livelli 7 e 8. Fino ad allora le altre domande restano al primo gradino.
      * Con gli intervalli, i modi, gli accordi nuovi dei giri e «Componi con le pause» resta l'ascolto a ogni gradino, ma dal secondo si risponde da soli.
+     * Chi è fermo riascolta gli esempi di qualsiasi esercizio.
      */
     private fun novelty(exercise: Exercise): List<Step> {
-        val (_, level, introduced) = skills.first { it.exercise == exercise }
-        if (level > 1 && !(level == 2 && exercise in NEW_DEGREE_AT_TWO)) {
-            return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel }) + List(3) { Ask(TODAY, exercise) }
+        val skill = skills.first { it.exercise == exercise }
+        val (_, level, introduced) = skill
+        if (level > 1 && !(level == 2 && exercise.newAtTwo)) {
+            return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel || skill.stuck }) + List(3) { Ask(TODAY, exercise) }
         }
         return study(exercise, introduced) + GuidedListening(exercise) + List(3) { Ask("Novità" en "New", exercise, aidVisible = hasAid(exercise)) }
     }
@@ -210,21 +238,19 @@ class LessonPlan(
         val GUITAR = "Percorso chitarra" en "Guitar path"
         val RHYTHM = "Percorso ritmo" en "Rhythm path"
         val LOOPS = "Giri di accordi" en "Chord loops"
+        val INNER_EAR = "Orecchio interiore" en "Inner ear"
 
         /** Le domande che un errore precedente non può sostituire. */
         private val KEPT_PHASES = setOf(REVIEW, TODAY, SessionPlan.REAL)
 
-        /** Al secondo gradino presentano un grado, un accordo o una tonalità mai sentiti. */
-        private val NEW_DEGREE_AT_TWO = setOf(
-            Exercise.NUMBER, Exercise.DEGREES, Exercise.SCALE_DEGREES, Exercise.CHORDS, Exercise.MINOR_DEGREES,
-            Exercise.CHORD_TYPES, Exercise.COLOR_CHORDS, Exercise.COMPLETE, Exercise.CHROMATIC, Exercise.NEW_KEY,
-            Exercise.BLUES_CHORDS, Exercise.FIND_NOTE, Exercise.MAJOR_NOTE,
-        )
+        /** Quanti esercizi fermi si possono lasciare indietro aprendo un livello nuovo. */
+        const val LEFT_BEHIND = 2
 
         /** Sulla tastiera l'aiuto sono i numeri, che ai primi gradini ci sono sempre. */
         fun hasAid(exercise: Exercise) = exercise !in setOf(
-            Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY, Exercise.FIND_NOTE, Exercise.LICK,
+            Exercise.REBUILD, Exercise.SING, Exercise.DEGREE_MELODY, Exercise.SCALE_MELODY, Exercise.MINOR_MELODY, Exercise.FIND_NOTE, Exercise.LICK,
             Exercise.MAJOR_NOTE, Exercise.MAJOR_LICK, Exercise.MODE_NOTE, Exercise.MODE_PHRASE, Exercise.POWER_CHORDS,
+            Exercise.SING_DEGREE, Exercise.CONTINUE,
         )
 
         /** La teoria arriva una volta sola, quando si incontra l'esercizio; poi si rilegge dal Percorso. */
@@ -232,21 +258,30 @@ class LessonPlan(
             listOfNotNull(Topic.introducing(exercise)?.takeIf { !introduced }?.let(::Study))
 
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */
-        fun practice(exercise: Exercise, level: Int, introduced: Boolean): List<Step> {
-            val count = if (exercise == Exercise.TAP || exercise == Exercise.SING) 5 else 10
+        fun practice(exercise: Exercise, level: Int, introduced: Boolean, unheard: Boolean = false): List<Step> {
+            val count = if (exercise == Exercise.TAP || exercise.singing) 5 else 10
             val questions = List(count) { i ->
                 Ask(exercise.levelWords[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
             }
-            return if (introduced && !exercise.listensAtEveryLevel) questions else study(exercise, introduced) + GuidedListening(exercise) + questions
+            return if (introduced && !unheard && !exercise.listensAtEveryLevel) questions else study(exercise, introduced) + GuidedListening(exercise) + questions
         }
 
         /**
          * Dopo un errore ripropone una domanda simile più avanti, mai subito.
-         * Prende il posto di una domanda senza aiuti, così la lezione non si allunga.
+         * Prende il posto di una domanda senza aiuti, così la lezione non si allunga, ma solo dove l'etichetta resta vera:
+         * al posto dello stesso esercizio, tra le domande miste, o sullo stesso tema o percorso. Se non c'è posto torna nei prossimi ripassi.
          */
         fun requeue(steps: List<Step>, mistakeAt: Int, exercise: Exercise, answer: Any): List<Step> {
             fun free(i: Int) = (steps[i] as? Ask)?.let { !it.aidVisible && it.forced == null && it.phase !in KEPT_PHASES } == true
-            val later = (mistakeAt + 2..steps.lastIndex).filter(::free)
+            val label = when (exercise.track) {
+                Track.MAIN -> Theme.of(exercise)?.let(SessionPlan::phase)
+                Track.GUITAR -> GUITAR
+                Track.RHYTHM -> RHYTHM
+                Track.LOOPS -> LOOPS
+                Track.INNER_EAR -> INNER_EAR
+            }
+            fun fits(i: Int) = (steps[i] as Ask).let { it.exercise == exercise || it.phase == MIXED || it.phase == label }
+            val later = (mistakeAt + 2..steps.lastIndex).filter { free(it) && fits(it) }
             val slot = later.firstOrNull { (steps[it] as Ask).exercise == exercise } ?: later.firstOrNull() ?: return steps
             return steps.toMutableList().also { it[slot] = (it[slot] as Ask).copy(exercise = exercise, forced = answer) }
         }

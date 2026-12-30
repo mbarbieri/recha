@@ -44,11 +44,12 @@ import kotlin.math.abs
  * @param stage livello del percorso: 1 = Suoni, 2 = Casa, 3 = Primi gradi, 4 = Scala maggiore, 5 = Intervalli, 6 = Accordi, 7 = Minore e colori,
  * 8 = Musica vera.
  * @param required ultimo gradino richiesto; quelli dopo sono facoltativi.
- * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Il giro, 10 = Le note, 11 = Blues maggiore,
+ * Il percorso [Track.GUITAR] è facoltativo e ha cinque tappe: 9 = Accordi e giro, 10 = Le note, 11 = Blues maggiore,
  * 12 = Dorico e misolidio, 13 = Frigio, lidio e locrio.
  * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
  * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII, 20 = Le dominanti secondarie,
  * 21 = Alla chitarra, che entra nelle lezioni solo se è acceso anche il percorso chitarra.
+ * L'ultimo facoltativo è [Track.INNER_EAR]: 22 = Intonazione e voce, 23 = Melodie immaginate, che usa tutta la scala e quindi aspetta il livello 4.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -135,12 +136,12 @@ enum class Exercise(
         5, "Qual è più ampio?" en "Which one is wider?",
         listOf("Differenza grande" en "Big difference", "Differenza media" en "Medium difference", "Un tono di differenza" en "A whole step apart"),
     ),
-    INTERVALS_UP(5, "Intervalli in salita" en "Intervals going up", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
-    INTERVALS_DOWN(5, "Intervalli in discesa" en "Intervals going down", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
     INTERVALS_IN_KEY(
         5, "Intervalli nella scala" en "Intervals in the scale",
         listOf("Partendo dall’1" en "Starting from home", "Da ogni grado" en "From any degree", "In salita e in discesa" en "Going up and down"),
     ),
+    INTERVALS_UP(5, "Intervalli in salita" en "Intervals going up", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
+    INTERVALS_DOWN(5, "Intervalli in discesa" en "Intervals going down", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
     FIND_INTERVAL(
         5, "Trova l’intervallo" en "Find the interval",
         listOf("Molto diversi" en "Very different sizes", "Poco diversi" en "Similar sizes", "Mezzo tono di differenza" en "A half step apart"),
@@ -172,11 +173,20 @@ enum class Exercise(
         6, "Ricostruisci il giro" en "Rebuild the progression",
         listOf("Tre accordi" en "Three chords", "Quattro accordi" en "Four chords", "Note sopra il basso in ordine diverso" en "Different positions"),
     ),
+    CHORD_NOTE(
+        6, "Che nota è sull’accordo?" en "Which note is over the chord?",
+        listOf("Sull’accordo I" en "Over the I chord", "Sul I, sul IV o sul V" en "Over I, IV or V", "Anche note estranee" en "Notes outside the chord too", "L’accordo cambia (facoltativo)" en "The chord changes (optional)"),
+        required = 3,
+    ),
     MODE(
         7, "Che colore ha?" en "What color is it?",
         listOf("Gli accordi" en "The chords", "Melodia e accordo" en "Melody and chord", "Solo la melodia" en "Melody only"),
     ),
-    MINOR_DEGREES(7, "I gradi in minore" en "Minor scale degrees", listOf("1, 3 o 5" en "1, 3 or 5", "5, 6 o 7" en "5, 6 or 7", "Da 1 a 7" en "From 1 to 7")),
+    MINOR_DEGREES(7, "I gradi in minore" en "Minor scale degrees", listOf("1, ♭3 o 5" en "1, ♭3 or 5", "5, ♭6 o ♭7" en "5, ♭6 or ♭7", "Tutta la scala" en "The whole scale")),
+    MINOR_MELODY(
+        7, "Melodia in minore" en "Melody in minor",
+        listOf("Tre note" en "Three notes", "Quattro note" en "Four notes", "Cinque note" en "Five notes"),
+    ),
     CHORD_TYPES(
         7, "Che tipo di accordo è?" en "What type of chord is it?",
         listOf("Maggiore, minore, settima" en "Major, minor, seventh", "Tre accordi di settima" en "Three seventh chords", "Tutti e cinque" en "All five"),
@@ -186,6 +196,11 @@ enum class Exercise(
         listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "Anche accordi minori" en "Minor chords too"),
     ),
     COLOR_CHORDS(7, "Cinque accordi" en "Five chords", listOf("I, V o vi" en "I, V or vi", "ii, IV o V" en "ii, IV or V", "Tutti e cinque" en "All five")),
+    ENDING(
+        7, "Come finisce?" en "How does it end?",
+        listOf("Si chiude o resta sospesa" en "Closed or left hanging", "Anche la sorpresa" en "The surprise too", "Tutti e quattro i finali" en "All four endings"),
+    ),
+    MINOR_CHORDS(7, "Accordi in minore" en "Chords in minor", listOf("i, V o ♭VI" en "i, V or ♭VI", "iv, V o ♭VII" en "iv, V or ♭VII", "Tutti e cinque" en "All five")),
     COMPLETE(
         7, "Completa il giro" en "Complete the progression",
         listOf("In maggiore" en "In major", "In minore" en "In minor", "Con i rivolti" en "With inversions"),
@@ -225,6 +240,10 @@ enum class Exercise(
     TWELVE_BARS(
         9, "A che punto sei?" en "Where are you?",
         listOf("Quale riga" en "Which row", "Con il punto di partenza" en "Start marked", "Dall’inizio" en "From the top"), track = Track.GUITAR,
+    ),
+    SUS(
+        9, "Maggiore o sus?" en "Major or sus?",
+        listOf("Maggiore o sus4, nota per nota" en "Major or sus4, note by note", "Anche il sus2, tutto insieme" en "Sus2 too, all together", "Dentro un ritmo di pennate" en "Inside a strumming pattern"), track = Track.GUITAR,
     ),
     FIND_NOTE(
         10, "Trova la nota" en "Find the note",
@@ -353,7 +372,7 @@ enum class Exercise(
     ),
     MISSING_CHORD(
         19, "Quale accordo manca?" en "Which chord is missing?",
-        listOf("Con il iii" en "With the iii", "Con il ♭VII" en "With the ♭VII", "In minore, con il III" en "In minor, with the III"), track = Track.LOOPS,
+        listOf("Con il iii" en "With the iii", "Con il ♭VII" en "With the ♭VII", "In minore, con il ♭III" en "In minor, with the ♭III"), track = Track.LOOPS,
     ),
     MINOR_OR_DOMINANT(
         20, "Minore o dominante?" en "Minor or dominant?",
@@ -378,6 +397,18 @@ enum class Exercise(
     POWER_CHORDS(
         21, "Segui i power chord" en "Follow the power chords",
         listOf("1, 4 e 5" en "1, 4 and 5", "Anche ♭3 e ♭7" en "♭3 and ♭7 too", "Anche ♭6, senza numeri" en "♭6 too, no numbers"), track = Track.LOOPS,
+    ),
+    IN_TUNE(
+        22, "È intonata?" en "Is it in tune?",
+        listOf("50 centesimi, un quarto di tono" en "50 cents, a quarter tone", "35 centesimi" en "35 cents", "20 centesimi" en "20 cents", "12 centesimi (facoltativo)" en "12 cents (optional)"), required = 3, track = Track.INNER_EAR,
+    ),
+    SING_DEGREE(
+        22, "Canta il grado" en "Sing the degree",
+        listOf("3 o 5, con la riga da raggiungere" en "3 or 5, with a line to reach", "3 o 5, a orecchio" en "3 or 5, by ear", "Dal 2 al 5" en "From 2 to 5", "Dal 2 al 7 (facoltativo)" en "From 2 to 7 (optional)"), required = 3, track = Track.INNER_EAR,
+    ),
+    CONTINUE(
+        23, "Continua nella testa" en "Carry on in your head",
+        listOf("Due note nella testa" en "Two notes in your head", "Tre note, con un salto" en "Three notes, with a leap", "Tre note, senza numeri" en "Three notes, no numbers"), track = Track.INNER_EAR,
     ),
     ;
 
@@ -423,13 +454,17 @@ enum class Exercise(
             TOP_VOICE -> BASS_VOICE
             BASS_VOICE -> TOP_VOICE
             CHORDS -> BASS_LINE
+            CHORD_NOTE -> CHORDS
             BASS_LINE -> CHORDS
             PROGRESSION -> BASS_LINE
             MODE -> MINOR_DEGREES
             MINOR_DEGREES -> MODE
+            MINOR_MELODY -> MINOR_DEGREES
             CHORD_TYPES -> MODE
             INVERSIONS -> COLOR_CHORDS
             COLOR_CHORDS -> COMPLETE
+            ENDING -> COLOR_CHORDS
+            MINOR_CHORDS -> COLOR_CHORDS
             COMPLETE -> COLOR_CHORDS
             OUTSIDE -> CHROMATIC
             CHROMATIC -> OUTSIDE
@@ -440,6 +475,7 @@ enum class Exercise(
             BLUES_SEVENTH -> BLUES_CHORDS
             BLUES_CHORDS -> TWELVE_BARS
             TWELVE_BARS -> BLUES_CHORDS
+            SUS -> BLUES_SEVENTH
             FIND_NOTE -> LICK
             BLUE_NOTE -> PENTATONIC
             PENTATONIC -> BLUE_NOTE
@@ -478,15 +514,21 @@ enum class Exercise(
             GUITAR_CHORD -> WRITE_GUITAR_LOOP
             WRITE_GUITAR_LOOP -> GUITAR_CHORD
             POWER_CHORDS -> WRITE_GUITAR_LOOP
+            IN_TUNE -> SING_DEGREE
+            SING_DEGREE -> IN_TUNE
+            CONTINUE -> SING_DEGREE
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
     val tapping get() = this == TAP || this == TAP_RHYTHM || this == TAP_GROUPS || this == TAP_METERS
 
+    /** Si risponde cantando, con il microfono: in una lezione chi non può usa il [sibling]. */
+    val singing get() = this == SING || this == SING_DEGREE
+
     /** Dopo il percorso può farsi più lungo o più fine dell'ultimo gradino richiesto. */
     val goesBeyond
         get() = levelWords.size > required ||
-            this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
+            this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, MINOR_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
 
     /** Un esercizio sui modi, sopra la nota di fondo. */
     val modal get() = stage in 12..13
@@ -495,7 +537,14 @@ enum class Exercise(
     val needsGuitar get() = stage == 21
 
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE || this == CHORD_NOTE || this == ENDING || this == SUS
+
+    /** Al secondo gradino presenta un grado, un accordo o una tonalità mai sentiti. */
+    val newAtTwo
+        get() = this in setOf(
+            NUMBER, DEGREES, SCALE_DEGREES, CHORDS, MINOR_DEGREES, CHORD_TYPES, COLOR_CHORDS, MINOR_CHORDS, COMPLETE, CHROMATIC, NEW_KEY,
+            BLUES_CHORDS, FIND_NOTE, MAJOR_NOTE,
+        )
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -509,12 +558,20 @@ enum class Exercise(
 
         /** Gli esercizi dei giri di accordi, con la stessa regola. */
         val loops = entries.filter { it.track == Track.LOOPS }
+
+        /** Gli esercizi dell'orecchio interiore, con la stessa regola. */
+        val innerEar = entries.filter { it.track == Track.INNER_EAR }
         val stages get() = listOf(tr("Suoni", "Sounds"), tr("La nota di casa", "Home"), tr("Primi gradi", "First degrees"), tr("Scala maggiore", "Major scale"), tr("Intervalli", "Intervals"), tr("Accordi", "Chords"), tr("Minore e colori", "Minor and color"), tr("Musica vera", "Real music"))
     }
 }
 
 /** Il percorso di tutti e quelli facoltativi, nell'ordine in cui si danno il turno. Il nome si salva nei progressi: non va cambiato. */
-enum class Track { MAIN, GUITAR, RHYTHM, LOOPS }
+enum class Track {
+    MAIN, GUITAR, RHYTHM, LOOPS, INNER_EAR;
+
+    /** I suoi livelli, o le sue tappe. */
+    val stages get() = Exercise.entries.filter { it.track == this }.let { it.first().stage..it.last().stage }
+}
 
 /** I gradini degli esercizi in cui si nominano gli intervalli, nell'ordine di [Interval.GROUPS]. */
 private val INTERVAL_LEVELS = listOf("Tre intervalli" en "Three intervals", "Cinque intervalli" en "Five intervals", "Intervalli stretti" en "Narrow intervals", "Intervalli ampi" en "Wide intervals")
@@ -529,7 +586,7 @@ enum class Shape(private val words: Words, val first: Int, val second: Int) {
     val label get() = words.text
 }
 
-/** Le risposte degli esercizi con due o tre scelte fisse. */
+/** Le risposte degli esercizi con poche scelte fisse. */
 enum class Option(private val words: Words) {
     SAME("Uguale" en "Same"), DIFFERENT("Diverso" en "Different"),
     UP("Sale" en "Up"), DOWN("Scende" en "Down"),
@@ -542,15 +599,18 @@ enum class Option(private val words: Words) {
     FIRST("Il primo" en "The first"), SECOND("Il secondo" en "The second"),
     MAJOR("Maggiore" en "Major"), MINOR("Minore" en "Minor"),
     STILL("Resta" en "Stays"),
-    ROOT("Fondamentale" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"),
+    ROOT("Fondamentale" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"), FOREIGN("Estranea" en "Outside"),
+    PERFECT("Perfetta" en "Perfect"), PLAGAL("Plagale" en "Plagal"), HALF("Sospesa" en "Half"), DECEPTIVE("D’inganno" en "Deceptive"),
     INSIDE("Nella scala" en "In the scale"), OUTSIDE("Fuori" en "Outside"),
     SAME_KEY("Stessa tonalità" en "Same home"), NEW_KEY("Tonalità nuova" en "New home"),
     SEVENTH("Settima" en "Seventh"),
+    SUS2("sus2" en "sus2"), SUS4("sus4" en "sus4"),
     BLUE("C’è" en "It’s there"), NOT_BLUE("Non c’è" en "Not there"),
     HALF_STEP("Mezzo tono" en "Half step"), WHOLE_STEP("Un tono" en "Whole step"),
     THREE("In 3" en "In 3"), FOUR("In 4" en "In 4"),
     THREE_FOUR("3/4" en "3/4"), SIX_EIGHT("6/8" en "6/8"),
     ON_CLICK("Sul battito" en "On the beat"), OFF_CLICK("In levare" en "Off the beat"),
+    FLAT("Calante" en "Flat"), TUNED("Intonata" en "In tune"), SHARP("Crescente" en "Sharp"),
     ;
 
     val label get() = words.text
@@ -570,17 +630,22 @@ enum class Option(private val words: Words) {
             Exercise.WIDER -> listOf(FIRST, SECOND)
             Exercise.CHORD_QUALITY -> listOf(MAJOR, MINOR)
             Exercise.TOP_VOICE, Exercise.BASS_VOICE -> listOf(UP, STILL, DOWN)
+            Exercise.CHORD_NOTE -> listOf(ROOT, THIRD, FIFTH, FOREIGN)
             Exercise.MODE -> listOf(MAJOR, MINOR)
             Exercise.INVERSIONS -> listOf(ROOT, THIRD, FIFTH)
+            Exercise.ENDING -> listOf(PERFECT, PLAGAL, HALF, DECEPTIVE)
             Exercise.OUTSIDE -> listOf(INSIDE, OUTSIDE)
             Exercise.KEY_CHANGE -> listOf(SAME_KEY, NEW_KEY)
             Exercise.BLUES_SEVENTH -> listOf(MAJOR, SEVENTH)
+            Exercise.SUS -> listOf(SUS2, MAJOR, SUS4)
             Exercise.BLUE_NOTE -> listOf(BLUE, NOT_BLUE)
             Exercise.PENTATONIC, Exercise.BLUES_SCALES -> listOf(MINOR, MAJOR)
             Exercise.BENDING -> listOf(HALF_STEP, WHOLE_STEP)
             Exercise.METER -> listOf(THREE, FOUR)
             Exercise.COMPOUND -> listOf(THREE_FOUR, SIX_EIGHT)
             Exercise.OFFBEAT -> listOf(ON_CLICK, OFF_CLICK)
+            Exercise.IN_TUNE -> listOf(FLAT, TUNED, SHARP)
+            Exercise.CONTINUE -> listOf(YES, NO)
             else -> null
         }
     }
@@ -596,7 +661,7 @@ sealed interface Question {
     val aidedSound: Score get() = sound
 }
 
-/** Domanda con due o tre scelte fisse. */
+/** Domanda con scelte fisse, da due a quattro. */
 sealed interface OptionQuestion : Question {
     override val answer: Option
     val options get() = Option.of(exercise)!!
@@ -738,22 +803,23 @@ data class RebuildQuestion(
     override val answer: List<Degree>,
     val choices: List<Degree>,
     override val exercise: Exercise = Exercise.REBUILD,
+    val mode: Mode = Mode.MAJOR,
 ) : TileQuestion {
-    override fun tile(tile: Any) = (tile as Degree).let { melody(listOf(tonic + it.semitones), cues = listOf(it.step)) }
-    fun play(degrees: List<Degree>) = melody(degrees.map { tonic + it.semitones })
-    override val sound get() = cadence(tonic).then(play(answer), PAUSE_AFTER_CADENCE)
+    override fun tile(tile: Any) = (tile as Degree).let { melody(listOf(tonic + scale(it.step, mode)), cues = listOf(it.step)) }
+    fun play(degrees: List<Degree>) = melody(degrees.map { tonic + scale(it.step, mode) })
+    override val sound get() = cadence(tonic, mode).then(play(answer), PAUSE_AFTER_CADENCE)
 }
 
 /** Si risponde con l'altezza cantata, in semitoni MIDI. [answer] è la tonica: vale in ogni ottava. */
-data class SingQuestion(val tonic: Int, val steps: List<Int>, val noteGiven: Boolean) : Question {
+data class SingQuestion(val tonic: Int, val steps: List<Int>, val noteGiven: Boolean) : SungQuestion {
     override val exercise get() = Exercise.SING
     override val answer get() = tonic
     val home get() = melody(listOf(tonic), 1.2, listOf(null))
     override val sound
         get() = phrase(steps.map { tonic + scale(it) }).let { if (noteGiven) it.then(home, 0.6) else it }
 
-    /** Distanza da casa in semitoni, da -6 a 6, ignorando l'ottava. */
-    fun distance(midi: Double) = (midi - tonic + 6).mod(12.0) - 6
+    override fun height(midi: Double) = distance(midi)
+    override fun distance(midi: Double) = (midi - tonic + 6).mod(12.0) - 6
 }
 
 /** Due gradini della scala, da 0 a 4. [leap] è l'ampiezza dei salti di questo gradino di difficoltà. */
@@ -946,6 +1012,13 @@ data class ChangedQuestion(val tonic: Int, val first: List<Int>, val second: Lis
 data class MissingQuestion(val tonic: Int, val steps: List<Int>, override val answer: Degree) : Question {
     override val exercise get() = Exercise.MISSING
     val choices get() = Degree.entries - Degree.ONE
+
+    /** La scala allungata, se serve, fino ai gradini intorno a [degree]: togliendolo si sente un vuoto. */
+    fun reaching(degree: Degree): MissingQuestion {
+        val all = (minOf(steps.min(), degree.step - 1)..maxOf(steps.max(), degree.step + 1)).toList()
+        return copy(steps = if (steps.first() > steps.last()) all.reversed() else all)
+    }
+
     fun without(degree: Degree) = (steps - degree.step).let { left -> melody(left.map { tonic + scale(it) }, 0.5, left) }
     override val sound get() = cadence(tonic).then(without(answer), PAUSE_AFTER_CADENCE)
 }
@@ -1071,13 +1144,14 @@ data class ChordQuestion(
     override val exercise: Exercise = Exercise.CHORDS,
 ) : Question {
     override val answer get() = chord.harmony
+    val mode get() = if (exercise == Exercise.MINOR_CHORDS) Mode.MINOR else Mode.MAJOR
 
     /** Un accordo e poi il suo basso da solo. */
     fun withBass(chord: Voicing) = chord.harmony.root.step.let { step ->
         chord.score(tonic, 1.6, step).then(melody(listOf(chord.bass(tonic)), 1.0, listOf(step)), 0.3)
     }
-    override val sound get() = cadence(tonic).then(chord.score(tonic, 1.6, null), PAUSE_AFTER_CADENCE)
-    override val aidedSound get() = cadence(tonic).then(withBass(chord), PAUSE_AFTER_CADENCE)
+    override val sound get() = cadence(tonic, mode).then(chord.score(tonic, 1.6, null), PAUSE_AFTER_CADENCE)
+    override val aidedSound get() = cadence(tonic, mode).then(withBass(chord), PAUSE_AFTER_CADENCE)
 }
 
 /** Cadenza, poi tre o quattro accordi da rimettere in fila: solo il loro basso in «Scrivi il basso», interi nell'altro esercizio. */

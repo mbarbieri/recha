@@ -30,7 +30,7 @@ class SampleRenderer(private val instruments: Map<Instrument, Map<Int, ShortArra
             val samples = instruments.getValue(event.instrument)
             val base = samples.keys.minBy { abs(it - event.midi) }
             val sample = samples.getValue(base)
-            val ratio = 2.0.pow((event.midi - base) / 12.0)
+            val ratio = 2.0.pow((event.midi - base + event.cents / 100.0) / 12)
             val start = (event.start * SAMPLE_RATE).roundToInt()
             val hold = (event.duration * SAMPLE_RATE).roundToInt()
             val release = (RELEASE * SAMPLE_RATE).roundToInt()

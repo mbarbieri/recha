@@ -40,6 +40,7 @@ import app.recha.exercise.RestsQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.Shape
 import app.recha.exercise.ShapeQuestion
+import app.recha.exercise.SingDegreeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.SyncopationQuestion
 import app.recha.exercise.TapGroupsQuestion
@@ -80,7 +81,7 @@ private val ITALIAN = Regex(
 
 /** «E» maiuscola è l'accordo o la corda. */
 fun assertEnglish(text: String) {
-    val found = ITALIAN.find(text.replace("Frère", "").replace("Boléro", "").replace("Sweet Child o’ Mine", "").replace(Regex("\\bE\\b"), ""))
+    val found = ITALIAN.find(text.replace("Frère", "").replace("Boléro", "").replace("Sweet Child o’ Mine", "").replace("O Come, O Come", "").replace(Regex("\\bE\\b"), ""))
     assertTrue("«${found?.value}» in: $text", found == null)
 }
 
@@ -95,6 +96,7 @@ class LanguageTest {
         is ShapeQuestion -> Shape.entries
         is FindHomeQuestion, is FindIntervalQuestion -> listOf(0, 1, 2)
         is SingQuestion -> listOf(q.tonic + 0.0, q.tonic + 1.0, q.tonic - 4.0)
+        is SingDegreeQuestion -> (0..11).map { q.tonic + it + 0.0 } + (q.tonic + 1.3)
         is TapQuestion -> listOf(1.0, 1.3, 0.8, 2.0, 0.5).map { speed -> List(TapQuestion.TAPS) { (it * q.tune.beat * 1000 / speed).toLong() } } +
             listOf(1.06, 0.94).map { change -> (1 until TapQuestion.TAPS).runningFold(0.0) { at, i -> at + q.tune.beat * 1000 * Math.pow(change, i.toDouble()) }.map(Double::toLong) }
         is NumberQuestion -> q.choices

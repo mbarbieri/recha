@@ -30,7 +30,10 @@ actual fun BackHandler(enabled: Boolean, onBack: () -> Unit) {
             backActions += mine
             Bridge.holdBack()
         }
-        onDispose { backActions -= mine }
+        onDispose {
+            backActions -= mine
+            if (backActions.isEmpty()) Bridge.releaseBack()
+        }
     }
 }
 
@@ -53,5 +56,7 @@ actual fun installHint() = if (!Bridge.needsInstall()) null else tr(
     "Tocca Condividi in Safari, poi «Aggiungi alla schermata Home». Fallo prima di cominciare: i progressi fatti in Safari non passano da soli all’app, vanno esportati e importati.",
     "Tap Share in Safari, then “Add to Home Screen”. Do it before you start: progress made in Safari doesn’t move to the app by itself, you’d have to export and import it.",
 )
+
+actual fun cannotSave() = Bridge.cannotSave()
 
 actual fun Modifier.bottomInsetPadding() = padding(bottom = Bridge.bottomInset().dp)

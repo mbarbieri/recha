@@ -1,6 +1,8 @@
 package app.recha.lesson
 
+import app.recha.exercise.EndingQuestion
 import app.recha.exercise.Exercise
+import app.recha.exercise.Option
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
 import app.recha.music.Cell
@@ -10,6 +12,7 @@ import app.recha.music.GuitarKey
 import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Instrument
+import app.recha.music.Loops
 import app.recha.music.Mode
 import app.recha.music.Position
 import app.recha.music.Rhythm
@@ -76,11 +79,13 @@ class TheoryExample(
     val chords: List<Harmony> = emptyList(),
     val guitar: GuitarShapes? = null,
     val dots: Dots? = null,
+    /** Accordi maggiori o sus: uno solo si vede in re, con le sue note; se sono di più il cue è la posizione. */
+    val sus: List<Option> = emptyList(),
     /** I battiti da contare, con [Picture.BEATS]. */
     val beats: Int = BEATS_PER_BAR,
 ) {
     /** L'esempio ha un disegno suo, oltre al nome. */
-    val drawn get() = line != null || rhythm != null || cells != null || chords.isNotEmpty() || guitar != null
+    val drawn get() = line != null || rhythm != null || cells != null || chords.isNotEmpty() || guitar != null || sus.isNotEmpty()
 }
 
 /** Una pagina: una sola idea, con qualcosa da ascoltare. In [text] le parole da imparare stanno tra asterischi. Il primo esempio a suonare è [start]. */
@@ -110,7 +115,7 @@ private fun odeExample(label: Words, steps: List<Int>, tonic: Int = THEORY_TONIC
 private fun line(label: Words, vararg notes: Int) = TheoryExample(label, melody(notes.toList()), line = Line(notes.toList()))
 
 /** Gradini della scala uno dopo l'altro; si accendono quelli suonati. */
-private fun steps(label: Words, vararg steps: Int, tonic: Int = THEORY_TONIC, inKey: Boolean = false, seconds: Double = 0.7): TheoryExample {
+internal fun steps(label: Words, vararg steps: Int, tonic: Int = THEORY_TONIC, inKey: Boolean = false, seconds: Double = 0.7): TheoryExample {
     val notes = melody(steps.map { tonic + scale(it) }, seconds, steps.toList())
     return TheoryExample(label, if (inKey) cadence(tonic).then(notes, 0.4) else notes, steps.distinct())
 }
@@ -155,6 +160,22 @@ private fun harmonies(label: Words, vararg harmonies: Harmony) = TheoryExample(
     harmonies.map { Voicing.close(it).score(THEORY_TONIC, 1.1, it.root.step) }.reduce { all, next -> all.then(next, 0.0) },
     harmonies.map { it.root.step }.distinct(),
 )
+
+/** Un accordo di pianoforte e sopra una nota di chitarra, che può scendere su un'altra. Sono accesi i gradini dell'accordo. */
+private fun over(label: Words, harmony: Harmony, vararg notes: Int) = TheoryExample(
+    label,
+    Voicing.close(harmony).score(THEORY_TONIC, 3.0, null).with(Score(notes.mapIndexed { i, step ->
+        SoundEvent(0.6 + i * 1.1, if (i < notes.lastIndex) 1.1 else 2.4 - i * 1.1, THEORY_TONIC + scale(step), 0.65f, step.mod(7), Instrument.ELECTRIC_GUITAR)
+    })),
+    listOf(0, 2, 4).map { (harmony.root.step + it).mod(7) },
+)
+
+/** Accordi in fila, scritti con i numeri romani. */
+private fun progression(label: Words, text: String, mode: Mode = Mode.MAJOR) =
+    Loops.of(text, mode).let { TheoryExample(label, chords(it.map(Voicing::close), THEORY_TONIC, 1.1), chords = it) }
+
+/** Una frase di quattro accordi, tutte con lo stesso inizio. */
+private fun ending(label: Words, text: String) = Loops.of(text).let { TheoryExample(label, EndingQuestion.play(it, THEORY_TONIC, listOf(0, 2, 4)), chords = it) }
 
 /** Tre accordi di cui si disegna solo il basso. */
 private fun bass(label: Words, vararg voicings: Voicing) =
@@ -347,12 +368,33 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             harmonies("I–V–I" en "I–V–I", Harmony.TONIC, Harmony.DOMINANT, Harmony.TONIC),
         ),
     ),
+    CHORD_ROLES(
+        "Le note sopra un accordo" en "Notes over a chord", Exercise.CHORD_NOTE,
+        TheoryPage(
+            "Tre note, tre ruoli" en "Three notes, three roles",
+            "La *fondamentale* è ferma, è la nota su cui si costruisce l’accordo. La *terza* è dolce e dice se è maggiore o minore. La *quinta* è aperta e stabile." en
+                "The *root* is firm, the note the chord is built on. The *third* is sweet and tells you if it’s major or minor. The *fifth* is open and stable.",
+            Picture.STEPS, over("Fondamentale" en "Root", Harmony.TONIC, 7), over("Terza" en "Third", Harmony.TONIC, 9), over("Quinta" en "Fifth", Harmony.TONIC, 11),
+        ),
+        TheoryPage(
+            "La stessa nota cambia ruolo" en "The same note changes role",
+            "Tieni fermo l’1 e cambia l’accordo sotto. Sul I è la *fondamentale*, sul IV è la *quinta*, del V *non fa parte*. La nota è identica, l’effetto no." en
+                "Hold the 1 and change the chord under it. Over the I it’s the *root*, over the IV it’s the *fifth*, and the V *doesn’t contain it*. Same note, different feeling.",
+            Picture.STEPS, over("L’1 sul I" en "1 over I", Harmony.TONIC, 7), over("L’1 sul IV" en "1 over IV", Harmony.SUBDOMINANT, 7), over("L’1 sul V" en "1 over V", Harmony.DOMINANT, 7),
+        ),
+        TheoryPage(
+            "Le note estranee" en "Notes outside the chord",
+            "Una nota che non fa parte dell’accordo è *estranea*. Non è sbagliata: crea tensione, e di solito si scioglie sulla nota accanto." en
+                "A note that isn’t part of the chord is *outside* it. It’s not wrong: it creates tension, and it usually resolves to the note next to it.",
+            Picture.STEPS, over("Il 4, tenuto" en "The 4, held", Harmony.TONIC, 10), over("Il 4 scende al 3" en "4 falls to 3", Harmony.TONIC, 10, 9),
+        ),
+    ),
     MINOR(
         "La scala minore" en "The minor scale", Exercise.MODE,
         TheoryPage(
             "La scala minore" en "The minor scale",
-            "Parte dalla stessa tonica, ma il *3*, il *6* e il *7* sono mezzo tono più bassi. Per questo ha un suono più scuro." en
-                "It starts from the same tonic, but the *3*, the *6* and the *7* are a half step lower. That’s why it sounds darker.",
+            "Parte dalla stessa tonica, ma il 3, il 6 e il 7 scendono di mezzo tono: diventano *♭3*, *♭6* e *♭7*. Il segno ♭ si legge «bemolle». Il suono è più scuro." en
+                "It starts from the same tonic, but the 3, the 6 and the 7 go down a half step: they become *♭3*, *♭6* and *♭7*. The ♭ sign is read “flat”. It sounds darker.",
             Picture.KEYS, played("Maggiore" en "Major", scaleKeys(Mode.MAJOR), seconds = 0.45), played("Minore" en "Minor", scaleKeys(Mode.MINOR), seconds = 0.45),
         ),
         TheoryPage(
@@ -394,6 +436,57 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             bass("Il basso fa un passo" en "The bass takes a step", Voicing.close(Harmony.TONIC), Voicing.close(Harmony.DOMINANT).copy(inversion = 1, lowBass = true), Voicing.close(Harmony.TONIC)),
         ),
     ),
+    MINOR_IN_MAJOR(
+        "Il ii e il vi" en "The ii and the vi", Exercise.COLOR_CHORDS,
+        TheoryPage(
+            "Il ii" en "The ii",
+            "Anche una tonalità maggiore ha accordi *minori*, scritti in cifre minuscole. Il *ii* sta sul 2 e di solito prepara il V." en
+                "A major key has *minor* chords too, written in lowercase numerals. The *ii* sits on the 2 and usually leads to the V.",
+            Picture.NONE, progression("Dal I al V" en "From I to V", "I V I"), progression("Passando dal ii" en "By way of the ii", "I ii V I"), start = 1,
+        ),
+        TheoryPage(
+            "Il vi" en "The vi",
+            "Il *vi* sta sul 6 e ha *due note in comune* con il I: gli somiglia, ma è più scuro." en
+                "The *vi* sits on the 6 and shares *two notes* with the I: it resembles it, but it’s darker.",
+            Picture.NONE, progression("Dal I al vi" en "From I to vi", "I vi"), progression("Nel giro di do" en "In the ’50s progression", "I vi IV V"),
+        ),
+    ),
+    CADENCES(
+        "Le cadenze" en "Cadences", Exercise.ENDING,
+        TheoryPage(
+            "Il punto e la virgola" en "Full stop and comma",
+            "Gli accordi che chiudono una frase formano una *cadenza*. Dal V al I è *perfetta*, come un punto. Se si ferma sul V è *sospesa*, come una virgola." en
+                "The chords that end a phrase form a *cadence*. From V to I it’s *perfect*, like a full stop. If it stops on the V it’s a *half* cadence, like a comma.",
+            Picture.NONE, ending("Perfetta" en "Perfect", "I IV V I"), ending("Sospesa" en "Half", "I ii IV V"),
+        ),
+        TheoryPage(
+            "La sorpresa" en "The surprise",
+            "Il V fa aspettare il I. Se al suo posto arriva il vi, la cadenza è *d’inganno*: i due accordi hanno due note in comune, ma la frase non si chiude." en
+                "The V makes you expect the I. If the vi comes instead, the cadence is *deceptive*: the two chords share two notes, but the phrase doesn’t close.",
+            Picture.NONE, ending("Come te lo aspetti" en "What you expect", "I IV V I"), ending("D’inganno" en "Deceptive", "I IV V vi"), start = 1,
+        ),
+        TheoryPage(
+            "Un finale più morbido" en "A softer ending",
+            "Si torna al I anche dal IV: è la cadenza *plagale*, quella dell’«Amen» cantato in chiesa. Il 7, la nota che tira verso l’1, qui non c’è." en
+                "You can also come back to the I from the IV: that’s the *plagal* cadence, the “Amen” sung in church. The 7, the note that pulls to the 1, isn’t there.",
+            Picture.NONE, ending("Perfetta" en "Perfect", "I vi V I"), ending("Plagale" en "Plagal", "I vi IV I"), start = 1,
+        ),
+    ),
+    MINOR_HARMONY(
+        "Gli accordi in minore" en "Chords in minor", Exercise.MINOR_CHORDS,
+        TheoryPage(
+            "Il V in minore" en "The V in minor",
+            "Con le note della scala minore il V sarebbe minore, *v*, e tirerebbe poco verso casa. Di solito il ♭7 *sale di mezzo tono* e torna 7: così il V è maggiore." en
+                "With the notes of the minor scale the V would be minor, *v*, and pull only weakly toward home. Usually the ♭7 *rises a half step* back to 7, which makes the V major.",
+            Picture.NONE, progression("Con il ♭7" en "With the ♭7", "i iv v i", Mode.MINOR), progression("Con il 7" en "With the 7", "i iv V i", Mode.MINOR),
+        ),
+        TheoryPage(
+            "Tornare a casa a passi" en "Walking back home",
+            "In minore la casa è *i*, un accordo minore, come il iv. Il *♭VI* e il *♭VII* sono maggiori e stanno appena sotto casa: ci si torna un passo alla volta." en
+                "In minor, home is *i*, a minor chord, and so is the iv. The *♭VI* and the *♭VII* are major and sit just below home: you walk back one step at a time.",
+            Picture.NONE, progression("Con il V" en "With the V", "i iv V i", Mode.MINOR), progression("A passi" en "Step by step", "i ♭VI ♭VII i", Mode.MINOR), start = 1,
+        ),
+    ),
     ACCIDENTALS(
         "Diesis e bemolle" en "Sharps and flats", Exercise.OUTSIDE,
         TheoryPage(
@@ -430,6 +523,7 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
     ),
     BLUES_CHORDS("Gli accordi del blues" en "The chords of the blues", Exercise.BLUES_SEVENTH, *BLUES_CHORD_PAGES),
     TWELVE_BARS("Le 12 battute" en "The 12 bars", Exercise.TWELVE_BARS, *TWELVE_BAR_PAGES),
+    SUS_CHORDS("Gli accordi sus" en "Sus chords", Exercise.SUS, *SUS_PAGES),
     PENTATONIC("La pentatonica" en "The pentatonic", Exercise.FIND_NOTE, *PENTATONIC_PAGES),
     BLUE_NOTE("Blue note e bending" en "Blue note and bending", Exercise.BLUE_NOTE, *BLUE_NOTE_PAGES),
     MAJOR_BLUES("La scala blues maggiore" en "The major blues scale", Exercise.BLUES_SCALES, *MAJOR_BLUES_PAGES),
@@ -445,6 +539,9 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
     SECONDARY_DOMINANTS("Le dominanti secondarie" en "Secondary dominants", Exercise.MINOR_OR_DOMINANT, *SECONDARY_PAGES),
     GUITAR_CHORDS("Accordi aperti e capotasto" en "Open chords and capo", Exercise.GUITAR_CHORD, *GUITAR_CHORD_PAGES),
     POWER_CHORDS("I power chord" en "Power chords", Exercise.POWER_CHORDS, *POWER_CHORD_PAGES),
+    TUNING("Calante e crescente" en "Flat and sharp", Exercise.IN_TUNE, *TUNING_PAGES),
+    SINGING("Trovare una nota con la voce" en "Finding a note with your voice", Exercise.SING_DEGREE, *SINGING_PAGES),
+    IMAGINING("L’orecchio interiore" en "The inner ear", Exercise.CONTINUE, *IMAGINING_PAGES),
     ;
 
     /** Il livello del percorso, o la tappa di un percorso facoltativo. */

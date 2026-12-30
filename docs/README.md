@@ -15,6 +15,6 @@ To see it on your computer, run this in the folder and open http://localhost:800
 
 The site is at https://recha.stratodev.org. A push to `main` that changes `docs` runs `.github/workflows/sito.yml`, which copies this folder to the `mbarbieri/recha-web` repository; GitHub Pages serves it from there. The workflow signs in with a deploy key, stored in this repository as the `RECHA_WEB_KEY` secret.
 
-The old address, https://matteo.barbieri.xyz/recha/, serves `vecchio-indirizzo/`, which sends people and their progress to the new one.
+The old address, https://matteo.barbieri.xyz/recha/, still serves this same folder (Settings > Pages, "Deploy from a branch", `main` and `/docs`), so people who already use it keep their progress. `vecchio-indirizzo/` is a page, not active yet, that would send them and their progress to the new one.
 
 The buttons on the page open the web version in `app/`. The site no longer offers the Android APK.

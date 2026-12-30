@@ -2,7 +2,7 @@
 
 **[Try a question](https://recha.stratodev.org/en/)** ([in italiano](https://recha.stratodev.org/)) · **[Open the app](https://recha.stratodev.org/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.42 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.55 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -10,9 +10,11 @@ The app is in English and Italian. It follows the phone's language, and you can 
 
 - **Today's lesson:** 12 questions chosen from your progress. First a review, then a new exercise, then mixed questions.
 - **A bit of theory:** when a new topic arrives, two or three short pages explain it before its first exercise, one idea and one sound at a time: what home is and why it's called the tonic, half steps, intervals, chords, keys.
-  There are 14 short lessons across the eight levels, and 17 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
+  There are 16 short lessons across the eight levels, and 21 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
+- **Moving on:** a level opens when you've reached the last stage of every exercise before it. If an exercise won't budge after three lessons you can leave it behind, but two at most: with more, the lessons go back to them, in turns, with the examples to listen to again.
+  When a stage brings in a new degree or chord, you hear it in a lesson before any question asks about it.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
-- **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day.
+- **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day. From level 4 on, the instrument changes in the reviews and in the mixed questions about acquired skills, so you learn the music and not the sound of the piano.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
   the test ends at the third mistake. Skipped skills come back in the reviews.
 - **Daily session:** after level 8, 12 new questions every day: four reviews, four on the theme of the week,
@@ -20,7 +22,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
   you go up after three correct answers in a row and down after every mistake. At the bottom of the Path you can try it without touching your progress.
 - **Guitar path:** optional, turned on in Settings after level 6; you can try the exercises before that. It is still one lesson a day,
   alternating between the normal path and the guitar; in the daily session four questions out of twelve are about the guitar. First the blues, then the modes. You answer on the screen only.
-- **Rhythm path:** optional, turned on in Settings after level 3, with the same rules; the optional paths you turn on take turns with the normal one. The first part is about long notes and rests:
+- **Rhythm path:** optional, offered once at the end of level 3 and turned on there or in Settings, with the same rules; the optional paths you turn on take turns with the normal one. The first part is about long notes and rests:
   count the music in 3 or 4, tell how many beats a note lasts, build a bar with half notes, rests and dotted quarters. Each tile is as wide as it lasts, and carries its real name; a plain explanation comes with the first listening. The second part goes inside the beat, with sixteenth notes and triplets:
   tell whether a beat is split into two, three or four, recognize a group of sixteenths inside a bar, and repeat fast notes by tapping. The third part is about syncopation:
   tell notes on the beat from notes off the beat, pick the right bar among three similar ones, build a bar with a syncopation. The fourth and last part is about 3/4 and 6/8:
@@ -30,11 +32,16 @@ The app is in English and Italian. It follows the phone's language, and you can 
   The second part adds the iii and the ♭VII, and the III in minor: tell the iii from the I and the vi, tell the ♭VII from the V and the IV, find the missing chord in a loop.
   The third part is about secondary dominants (V7/V, V7/vi, V7/ii, V7/IV): tell a minor chord from a dominant with the same root, tell which chord a dominant pulls toward, write a loop that contains one or two of them.
   The fourth and last part puts the same loops on the guitar: name a chord from its sound, with fingering diagrams, write a strummed loop, also with a capo, follow the roots of power chords on the two low strings. It joins the lessons only if the guitar path is on too.
-- **Settings:** from the gear at the top. Language, light or dark theme (or the same as the phone), guitar in lessons, rhythm path in lessons, chord loops in lessons, left-handed fretboard, tapping the beat, your progress.
+- **Inner ear:** optional, turned on in Settings after level 3, with the same rules. The first part is about tuning and voice: tell whether a note is flat, in tune or sharp, from a quarter tone down to 20 cents, and sing a degree after a cadence, in any octave.
+  The second part joins the lessons after level 4: a melody goes silent halfway, you carry it on in your head, and tell whether it ends on the right note.
+  Singing needs the microphone; nothing is recorded. You can turn it off in Settings, or skip it just for one lesson, and still get all the points.
+- **Settings:** from the gear at the top. Language, light or dark theme (or the same as the phone), guitar in lessons, rhythm path in lessons, chord loops in lessons, inner ear in lessons, singing, left-handed fretboard, tapping the beat, your progress.
 - **Your progress is yours:** from Settings you can export it to a text file, import it on another device or reset everything. The language and the theme stay as they are on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
   Old mistakes can be won back, days off cost nothing, and 1000 takes all eight levels without a recent mistake. In the daily session, missing a question harder than the path costs nothing.
   At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. Each optional path adds up to 100 extra points, shown next to the score (850 +100): they do not count towards the 1000, and turning a path off keeps them.
+- **New exercises on a finished path:** if a later version adds an exercise to the eight levels, the daily session teaches it, starting with its theory. The score has room for it, so it dips a little until you learn it.
+- **Your statistics:** in Progress, a chart of your score day by day, the lessons you have done, your longest streak, and which scale degrees you recognize best and which ones you mix up.
 - **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it.
 
 Some of the exercises:
@@ -50,14 +57,18 @@ Some of the exercises:
 - **Follow the top voice, follow the bass.** Two chords: does that voice go up, stay or go down?
 - **Which chord is it?** A cadence, then a chord: I, IV or V?
 - **Rebuild the progression.** A cadence, then three or four chords to line up by following the bass.
+- **Which note is over the chord?** A cadence, then a piano chord with an electric guitar note over it: is the note the root, the third, the fifth, or a note that isn't in the chord?
+- **How does it end?** A cadence for the key, then a phrase of four chords: does it close (perfect or plagal cadence), stop on the V (half) or go to the vi instead (deceptive)?
+- **Melody in minor.** A cadence in minor, then three to five notes to write with tiles from 1 to ♭7.
+- **Chords in minor.** A cadence in minor, then a chord: i, iv, V, ♭VI or ♭VII?
 - **Complete the progression.** Four chords, in major or minor: one is missing, which one?
 - **Between the degrees.** A cadence, then a note outside the scale: is it the ♭3, the ♯4 or the ♭7?
 - **Where does home go?** The music changes key: which degree of the old scale is the new home?
-- **Write down the tune.** Five to eight notes of a famous melody, to write in numbers.
+- **Write down the tune.** Five to eight notes of a famous melody, to write in numbers. There are 30 melodies, nine of them in minor, with ♭3, ♭6 and ♭7.
 
 The blues, in three parts:
 
-- **The 12 bars:** major or seventh chord; which chord it is, among I7, IV7 and V7; where you are in the 12 bars.
+- **Chords and the 12 bars:** major or seventh chord; which chord it is, among I7, IV7 and V7; where you are in the 12 bars; major, sus2 or sus4, one string at a time, in one strum or inside a strumming pattern.
 - **The notes:** find the note on the fretboard, is the blue note there, minor or major pentatonic, how far the bend goes, repeat the lick.
 - **The major scale:** minor or major blues scale; find the notes of the major one (1, 2, ♭3, 3, 5, 6) on the fretboard; repeat licks where the ♭3 rises to the 3.
 
@@ -94,7 +105,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `text/Language.kt`: the two languages. Every text is written in the code in both, side by side: `tr("Giusto!", "Correct!")` for text shown right away, `"Casa" en "Home"` for text kept in memory.
 - `music/`: degrees, melodies, cadences, rhythms, chords, intervals with their songs, famous melodies to write down (`Phrase.kt`). All the tunes are in the public domain. To switch from numbers to do, re, mi, change `DegreeNames.current`.
 - `audio/`: `SampleRenderer` builds the audio from samples; `AndroidPlayer` and `WebPlayer` play it and report which note is sounding.
-- `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`), question generation and explanations of mistakes.
+- `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`, the note over a chord in `ChordNote.kt`, the cadences in `Ending.kt`, the sus chords in `Sus.kt`), question generation and explanations of mistakes.
 - `lesson/`: `LessonPlan` chooses what to do today, `Progress` saves stages, reviews and days.
 - `lesson/Theory.kt`, `lesson/OptionalTheory.kt` (guitar, rhythm and chord loops) and `ui/TheoryUi.kt`: the short theory lessons, their pages and drawings. Each one is tied to the exercise it introduces.
 - `lesson/Backup.kt`: the progress file, one value per line. Every new value saved by `Progress` must be listed there too, or it would be left out; `BackupTest` checks it.
@@ -124,4 +135,4 @@ The code is under the [MIT license](LICENSE). Sounds and fonts are not: each kee
   Files in `app/src/main/assets/piano`. Samples shortened, tuned and brought to the same volume.
 - Electric guitar: [Electric Guitar FSBS (clean)](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) by FreePats, recordings of a real guitar, public domain (CC0, text in `licenze/`).
 - Classical guitar, vibraphone and clarinet: FluidR3 by Frank Wen, MIT license (text in `licenze/`), played with fluidsynth and prepared the same way.
-- Fonts: Fredoka and Figtree, and Noto Music for ♭ and ♯ on the web, SIL Open Font License 1.1 (texts in `licenze/`). The app's copy of Fredoka has its kerning removed, so that IV does not look like an N.
+- Fonts: Fredoka and Figtree, and Noto Music for ♭ and ♯ on the web, SIL Open Font License 1.1 (texts in `licenze/`). The app's copy of Fredoka has its kerning removed, so that IV does not look like an N, and in its copy of Noto Music the two signs are larger and higher, to match the digits.

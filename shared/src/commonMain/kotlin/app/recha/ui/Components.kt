@@ -50,8 +50,8 @@ import app.recha.exercise.Strip
 import app.recha.music.Cell
 import app.recha.music.Chromatic
 import app.recha.music.Degree
-import app.recha.music.DegreeNames
 import app.recha.music.Figure
+import app.recha.music.Mode
 import app.recha.music.Rhythm
 import app.recha.text.tr
 
@@ -120,6 +120,8 @@ object Icons {
     val topVoice = outline("M4 8L12 4.5L20 8", "M4 14h.1", "M12 14h.1", "M20 14h.1", "M4 19.5h.1", "M12 19.5h.1", "M20 19.5h.1", width = 2.8f)
     val bassVoice = outline("M4 16L12 19.5L20 16", "M4 10h.1", "M12 10h.1", "M20 10h.1", "M4 4.5h.1", "M12 4.5h.1", "M20 4.5h.1", width = 2.8f)
     val bassRoot = outline("M4 19.5h16", "M8 13.5h8", "M8 8.5h8", "M8 3.5h8", width = 2.6f)
+    val finalBar = outline("M3 12h10", "M16 5v14", "M20.5 5v14", width = 2.6f)
+    val overChord = outline("M4 19.5h11", "M4 15h11", "M4 10.5h11", "M15.5 5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", width = 2.5f)
     val bassThird = outline("M4 19.5h16", "M8 13.5h8", "M8 8.5h.1", "M12 8.5h.1", "M16 8.5h.1", "M8 3.5h8", width = 2.6f)
     val bassFifth = outline("M4 19.5h16", "M8 13.5h8", "M8 8.5h8", "M8 3.5h.1", "M12 3.5h.1", "M16 3.5h.1", width = 2.6f)
     val outside = outline("M4 19h5", "M15 19h5", "M10.5 7a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M4 14h5", "M15 14h5", width = 2.4f)
@@ -129,10 +131,12 @@ object Icons {
     val search = outline("M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0", "M15 15l4.5 4.5")
     val question = outline("M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3", "M12 18.5v.1", width = 2.6f)
     val numbers = outline("M5 19v-4h4.5v-4H14V7h5v12z")
+    val gauge = outline("M4 17a8 8 0 0 1 16 0", "M12 17l3-6", "M4 17h1.500", "M18.500 17h1.500")
     val microphone = outline("M9 7a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0z", "M5.5 11.5a6.5 6.5 0 0 0 13 0", "M12 18v3")
     val guitar = outline("M20 4l-7.5 7.5", "M18 3l3 3", "M12.8 9.2a3 3 0 0 0-4.3-.2c-.9.9-.6 1.9-1.6 2.6c-1 .6-2 .4-2.8 1.3a4.3 4.3 0 0 0 6 6c.9-.8.7-1.8 1.3-2.8c.7-1 1.7-.7 2.6-1.6a3 3 0 0 0-.2-4.3", "M9 15h.1", width = 2f)
     val play = outline("M9 6.5v11l8-5.5z", width = 3f)
     val seventh = outline("M7 5h10l-6 14", width = 2.8f)
+    val sus = outline("M4 19.5h16", "M4 4.5h16", "M12 9.5v.1", "M12 14.500v.1", width = 2.8f)
     val bars12 = outline("M3.5 5h17v14h-17z", "M3.5 9.7h17", "M3.5 14.4h17", "M7.7 5v14", "M12 5v14", "M16.3 5v14", width = 1.8f)
     val fretboard = outline("M4 6h16", "M4 12h16", "M4 18h16", "M9 4v16", "M15 4v16", width = 1.8f)
     val blue = outline("M4 14h.1", "M12 9.5a2.5 2.5 0 1 0 .1 0", "M20 14h.1", width = 3f)
@@ -216,20 +220,22 @@ fun ListenButton(text: String, playing: Boolean, onClick: () -> Unit) {
 
 /** Numero del grado; accanto all'1 c'è una casa. */
 @Composable
-fun RowScope.DegreeLabel(degree: Degree, size: Int) {
-    Text(DegreeNames.current.short(degree), style = display(size.sp, Palette.onTile))
+fun RowScope.DegreeLabel(degree: Degree, size: Int, mode: Mode = Mode.MAJOR) {
+    Text(mode.names.short(degree), style = display(size.sp, Palette.onTile))
     if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size((size * 0.7f).dp), tint = Palette.onTile)
 }
 
 /**
  * I gradini della scala, alti quanto la nota. Si accende quello che sta suonando.
  * Sono cinque, oppure otto con la casa in cima quando serve il 6 o il 7.
- * Con [onTap] i gradini colorati si possono ascoltare. Con [flatSeven] il 7 è abbassato, come nel ♭VII.
+ * Con [onTap] i gradini colorati si possono ascoltare. Con [flatSeven] il 7 è abbassato, come nel ♭VII; in minore i numeri sono quelli di [mode].
  */
 @Composable
-fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null, flatSeven: Boolean = false) {
+fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)? = null, flatSeven: Boolean = false, mode: Mode = Mode.MAJOR) {
     val whole = degrees.any { it.homeStep == 7 }
     val last = if (whole) 7 else 4
+    // Nel primo gradino devono starci il numero e, sotto, la casa.
+    val lowest = maxOf(height * 0.32f, if (whole) 64.dp else 0.dp)
     Row(
         modifier.fillMaxWidth().height(height),
         horizontalArrangement = Arrangement.spacedBy(if (whole) 4.dp else 8.dp),
@@ -239,12 +245,12 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
             val degree = degrees.firstOrNull { it == Degree.at(step) }
             val shape = if (whole) RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp) else RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)
             val flat = Chromatic.FLAT_SEVEN.takeIf { flatSeven && degree == Degree.SEVEN }
-            val name = degree?.let { flat?.withArticle ?: DegreeNames.current.withArticle(it) }
+            val name = degree?.let { flat?.withArticle ?: mode.names.withArticle(it) }
             val label = degree?.let { tr("Ascolta $name", "Listen to $name") + if (step == 7) tr(" in alto", " up high") else "" }
             Row(
                 Modifier
                     .weight(1f)
-                    .height(height * (0.32f + 0.68f * step / last))
+                    .height(lowest + (height - lowest) * step.toFloat() / last)
                     .clip(shape)
                     .background(flat?.halves ?: SolidColor(degree?.color ?: if (active == step) Palette.lineStrong else Palette.line))
                     .border(4.dp, if (active == step) Palette.ink else Color.Transparent, shape)
@@ -263,12 +269,12 @@ fun Stairs(degrees: List<Degree>, active: Int?, height: Dp, modifier: Modifier =
                 if (degree != null && whole) {
                     // I gradini sono stretti: la casa sta sotto il numero.
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(flat?.label ?: DegreeNames.current.short(degree), style = display(22.sp, Palette.onTile), maxLines = 1)
+                        Text(flat?.label ?: mode.names.short(degree), style = display(22.sp, Palette.onTile), maxLines = 1)
                         if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = Palette.onTile)
                     }
                 } else if (degree != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        DegreeLabel(degree, 24)
+                        DegreeLabel(degree, 24, mode)
                     }
                 }
             }

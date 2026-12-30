@@ -5,7 +5,7 @@ import app.recha.text.en
 import app.recha.text.tr
 
 /** Un accordo alla chitarra. [frets] va dalla corda più grave alla più sottile; null è una corda che non si suona, 0 una corda a vuoto. */
-data class GuitarChord(private val root: Words, val type: ChordType, val frets: List<Int?>) {
+data class GuitarChord(val root: Words, val type: ChordType, val frets: List<Int?>) {
     /** «Sol», «Mi m», «Re7»: «G», «Em», «D7». */
     val label
         get() = root.text + when (type) {
@@ -88,7 +88,7 @@ private object Shapes {
 private const val GUITAR_BEAT = 0.5
 
 /** Una pennata: in giù sfiora le corde dalla più grave, in su dalla più sottile e solo le ultime tre. */
-private fun stroke(notes: List<Int>, at: Double, seconds: Double, gain: Float, cue: Int?, up: Boolean = false): List<SoundEvent> =
+internal fun stroke(notes: List<Int>, at: Double, seconds: Double, gain: Float, cue: Int?, up: Boolean = false): List<SoundEvent> =
     (if (up) notes.takeLast(3).reversed() else notes).mapIndexed { i, midi ->
         val delay = i * 0.016
         SoundEvent(at + delay, seconds - delay, midi, gain, cue, Instrument.GUITAR)
@@ -97,7 +97,11 @@ private fun stroke(notes: List<Int>, at: Double, seconds: Double, gain: Float, c
 /** Una battuta: una pennata sola o, se [strummed], un ritmo da canzone. */
 fun GuitarChord.bar(capo: Int, strummed: Boolean, cue: Int?): Score {
     val notes = notes(capo)
-    if (!strummed) return Score(stroke(notes, 0.0, 3.4 * GUITAR_BEAT, 0.42f, cue))
+    return if (strummed) strummedBar(notes, cue) else Score(stroke(notes, 0.0, 3.4 * GUITAR_BEAT, 0.42f, cue))
+}
+
+/** Una battuta con un ritmo di pennate da canzone. */
+internal fun strummedBar(notes: List<Int>, cue: Int?): Score {
     fun hit(beat: Double, beats: Double, gain: Float, up: Boolean = false) = stroke(notes, beat * GUITAR_BEAT, beats * GUITAR_BEAT, gain, cue, up)
     return Score(hit(0.0, 1.0, 0.42f) + hit(1.0, 0.5, 0.32f) + hit(1.5, 1.0, 0.24f, up = true) + hit(2.5, 0.5, 0.24f, up = true) + hit(3.0, 0.5, 0.34f) + hit(3.5, 0.5, 0.24f, up = true))
 }
@@ -129,6 +133,6 @@ object PowerLoops {
 
     val SONGS = mapOf(
         listOf(0, -2, 5, 0) to Loops.SONGS.getValue(Loops.of("I ♭VII IV I")),
-        listOf(0, -2, 8, 7) to Loops.SONGS.getValue(Loops.of("i VII VI V", Mode.MINOR)),
+        listOf(0, -2, 8, 7) to Loops.SONGS.getValue(Loops.of("i ♭VII ♭VI V", Mode.MINOR)),
     )
 }

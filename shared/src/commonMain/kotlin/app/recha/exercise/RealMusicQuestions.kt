@@ -130,11 +130,12 @@ data class ChangedBarQuestion(
     }
 }
 
-/** Cadenza, poi un pezzo di una melodia celebre da scrivere con i numeri. L'ottava non conta. */
+/** Cadenza, poi un pezzo di una melodia celebre, in maggiore o in minore, da scrivere con i numeri. L'ottava non conta. */
 data class TranscribeQuestion(val tonic: Int, val fragment: Fragment, val accompanied: Boolean) : TileQuestion {
     override val exercise get() = Exercise.TRANSCRIBE
     override val answer get() = fragment.notes.map { Degree.at(it.step) }
-    override fun tile(tile: Any) = melody(listOf(tonic + (tile as Degree).semitones), cues = listOf(null))
+    val mode get() = fragment.tune.mode
+    override fun tile(tile: Any) = melody(listOf(tonic + scale((tile as Degree).step, mode)), cues = listOf(null))
     val tune get() = fragment.score(tonic, BEAT, accompanied)
 
     /** Metà frammento per volta, come aiuto. */
@@ -150,9 +151,9 @@ data class TranscribeQuestion(val tonic: Int, val fragment: Fragment, val accomp
             val octave = (note.step - degree.step + 3).floorDiv(7)
             note.copy(step = degree.step + 7 * octave)
         }
-        return phraseScore(steps, tonic, BEAT)
+        return phraseScore(steps, tonic, BEAT, mode)
     }
-    override val sound get() = cadence(tonic).then(tune, PAUSE_AFTER_CADENCE)
+    override val sound get() = cadence(tonic, mode).then(tune, PAUSE_AFTER_CADENCE)
 
     companion object {
         private const val BEAT = 0.5
