@@ -1,5 +1,6 @@
 package app.recha.lesson
 
+import app.recha.exercise.EndingQuestion
 import app.recha.exercise.Exercise
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
@@ -10,6 +11,7 @@ import app.recha.music.GuitarKey
 import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Instrument
+import app.recha.music.Loops
 import app.recha.music.Mode
 import app.recha.music.Position
 import app.recha.music.Rhythm
@@ -164,6 +166,9 @@ private fun over(label: Words, harmony: Harmony, vararg notes: Int) = TheoryExam
     })),
     listOf(0, 2, 4).map { (harmony.root.step + it).mod(7) },
 )
+
+/** Una frase di quattro accordi, tutte con lo stesso inizio. */
+private fun ending(label: Words, text: String) = Loops.of(text).let { TheoryExample(label, EndingQuestion.play(it, THEORY_TONIC, listOf(0, 2, 4)), chords = it) }
 
 /** Tre accordi di cui si disegna solo il basso. */
 private fun bass(label: Words, vararg voicings: Voicing) =
@@ -422,6 +427,27 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
                 "With inversions the bass can move by *one step* instead of leaping. The chords are still I, V and I: follow the lowest note.",
             Picture.NONE, bass("Il basso salta" en "The bass leaps", Voicing.close(Harmony.TONIC), Voicing.close(Harmony.DOMINANT), Voicing.close(Harmony.TONIC)),
             bass("Il basso fa un passo" en "The bass takes a step", Voicing.close(Harmony.TONIC), Voicing.close(Harmony.DOMINANT).copy(inversion = 1, lowBass = true), Voicing.close(Harmony.TONIC)),
+        ),
+    ),
+    CADENCES(
+        "Le cadenze" en "Cadences", Exercise.ENDING,
+        TheoryPage(
+            "Il punto e la virgola" en "Full stop and comma",
+            "Gli accordi che chiudono una frase formano una *cadenza*. Dal V al I è *perfetta*, come un punto. Se si ferma sul V è *sospesa*, come una virgola." en
+                "The chords that end a phrase form a *cadence*. From V to I it’s *perfect*, like a full stop. If it stops on the V it’s a *half* cadence, like a comma.",
+            Picture.NONE, ending("Perfetta" en "Perfect", "I IV V I"), ending("Sospesa" en "Half", "I ii IV V"),
+        ),
+        TheoryPage(
+            "La sorpresa" en "The surprise",
+            "Il V fa aspettare il I. Se al suo posto arriva il vi, la cadenza è *d’inganno*: i due accordi hanno due note in comune, ma la frase non si chiude." en
+                "The V makes you expect the I. If the vi comes instead, the cadence is *deceptive*: the two chords share two notes, but the phrase doesn’t close.",
+            Picture.NONE, ending("Come te lo aspetti" en "What you expect", "I IV V I"), ending("D’inganno" en "Deceptive", "I IV V vi"), start = 1,
+        ),
+        TheoryPage(
+            "Un finale più morbido" en "A softer ending",
+            "Si torna al I anche dal IV: è la cadenza *plagale*, quella dell’«Amen» cantato in chiesa. Il 7, la nota che tira verso l’1, qui non c’è." en
+                "You can also come back to the I from the IV: that’s the *plagal* cadence, the “Amen” sung in church. The 7, the note that pulls to the 1, isn’t there.",
+            Picture.NONE, ending("Perfetta" en "Perfect", "I vi V I"), ending("Plagale" en "Plagal", "I vi IV I"), start = 1,
         ),
     ),
     ACCIDENTALS(

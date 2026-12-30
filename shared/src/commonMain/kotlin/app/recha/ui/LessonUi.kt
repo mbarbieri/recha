@@ -84,6 +84,7 @@ import app.recha.exercise.ChordQuestion
 import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
 import app.recha.exercise.CompleteQuestion
+import app.recha.exercise.EndingQuestion
 import app.recha.exercise.ComposeQuestion
 import app.recha.exercise.CompoundQuestion
 import app.recha.exercise.DirectionQuestion
@@ -215,6 +216,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                     is Examples -> ExamplesContent(content, playing, model)
                     is Asking -> when (val question = content.question) {
                         is ChordNoteQuestion -> ChordNoteContent(content, question, playing, model)
+                        is EndingQuestion -> EndingContent(content, question, playing, model)
                         is OptionQuestion -> OptionContent(content, question, playing, model)
                         is TapQuestion -> TapContent(content, playing, model)
                         is FindHomeQuestion -> FindHomeContent(content, question, playing, model)
@@ -373,6 +375,11 @@ private val Examples.explanation
         Exercise.INVERSIONS -> tr("Lo stesso accordo, ogni volta con un’altra sua nota al basso.", "The same chord, each time with another of its notes in the bass.")
         Exercise.COLOR_CHORDS -> tr("Le cifre minuscole indicano accordi minori. ", "Lowercase numerals mean minor chords. ") +
             (if (items.size > 3) tr("Il ii prepara il V, il vi somiglia al I.", "The ii leads to the V, the vi resembles home.") else if (items.first().first.startsWith("ii")) tr("Il ii somiglia al IV e di solito prepara il V.", "The ii resembles the IV and usually leads to the V.") else tr("Il vi somiglia al I, ma è più scuro.", "The vi resembles the I, but it’s darker."))
+        Exercise.ENDING -> tr("Le frasi si somigliano finché non arriva l’ultimo passo: ascolta quello.", "The phrases sound alike until the last move: that’s what to listen to.") + when (items.size) {
+            2 -> tr(" La prima si chiude sul I, la seconda si ferma sul V.", " The first closes on the I, the second stops on the V.")
+            3 -> tr(" La novità è l’ultima: dopo il V arriva il vi al posto del I.", " The last one is new: after the V comes the vi instead of the I.")
+            else -> tr(" La novità è la plagale, che arriva al I dal IV.", " The plagal one is new: it reaches the I from the IV.")
+        }
         Exercise.COMPLETE -> tr("Questi giri si trovano in moltissime canzoni. Nelle domande manca un accordo: segui il basso per trovarlo.", "You’ll find these progressions in countless songs. In the questions one chord is missing: follow the bass to find it.") +
             if (items.first().first.startsWith("i–")) tr(" In minore l’accordo di casa è i, e VI e VII sono maggiori.", " In minor, home is i, and VI and VII are major.") else ""
         Exercise.LOOP -> tr("Tre giri che hai già sentito molte volte, nella stessa tonalità.", "Three loops you’ve heard many times, in the same key.")
@@ -528,6 +535,7 @@ private val Exercise.wording
         Exercise.CHORD_NOTE -> Wording(tr("Che nota è sull’accordo?", "Which note is over the chord?"), tr("Tonalità, accordo e nota", "Key, chord and note"))
         Exercise.MODE -> Wording(tr("La tonalità è maggiore o minore?", "Is the key major or minor?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.INVERSIONS -> Wording(tr("Quale nota dell’accordo sta al basso?", "Which note of the chord is in the bass?"), tr("Ascolta l’accordo", "Hear the chord"))
+        Exercise.ENDING -> Wording(tr("Come finisce?", "How does it end?"), tr("Tonalità e quattro accordi", "Key and four chords"))
         Exercise.OUTSIDE -> Wording(tr("C’è una nota fuori dalla scala?", "Is there a note outside the scale?"), tr("Tonalità e note", "Key and notes"))
         Exercise.KEY_CHANGE -> Wording(tr("Alla fine la tonalità è la stessa?", "Is home the same at the end?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.BLUES_SEVENTH -> Wording(tr("L’accordo è maggiore o di settima?", "Is the chord major or a seventh?"), tr("Ascolta l’accordo", "Hear the chord"))
@@ -563,6 +571,8 @@ private val Option.icon
         Option.THIRD -> Icons.bassThird
         Option.FIFTH -> Icons.bassFifth
         Option.FOREIGN -> Icons.outside
+        Option.PERFECT, Option.PLAGAL -> Icons.home
+        Option.HALF, Option.DECEPTIVE -> Icons.move
         Option.INSIDE -> Icons.scale
         Option.OUTSIDE -> Icons.outside
         Option.SAME_KEY -> Icons.home
@@ -639,7 +649,7 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
 private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Playing?, model: AppViewModel) {
     when (question) {
         // Le sue risposte sono già il disegno.
-        is ContinueQuestion, is ChordNoteQuestion -> {}
+        is ContinueQuestion, is ChordNoteQuestion, is EndingQuestion -> {}
         is InTuneQuestion -> if (!answered) AidText(tr("Dopo la nota ne senti una intonata: è uguale, o si sposta?", "After the note you’ll hear one that’s in tune: is it the same, or does it move?"))
         is SameQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing, connected = false)
         is DirectionQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing)

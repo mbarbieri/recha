@@ -22,6 +22,7 @@ import app.recha.exercise.ChordQuestion
 import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
 import app.recha.exercise.CompleteQuestion
+import app.recha.exercise.EndingQuestion
 import app.recha.exercise.DominantFactory
 import app.recha.exercise.DominantQuestion
 import app.recha.exercise.Exercise
@@ -70,6 +71,7 @@ import app.recha.exercise.TranscribeQuestion
 import app.recha.exercise.TwelveBarQuestion
 import app.recha.exercise.WriteLoopQuestion
 import app.recha.exercise.check
+import app.recha.exercise.example
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
 import app.recha.music.BluesChord
@@ -881,6 +883,10 @@ class AppViewModel(
             }
             Exercise.INVERSIONS -> (factory.question(exercise, 1) as InversionQuestion).let { question ->
                 question.options.map { tr("${it.label} al basso", "${it.label} in the bass") to question.withBass(it) }
+            }
+            // La stessa frase con ogni finale.
+            Exercise.ENDING -> (factory.question(exercise, level) as EndingQuestion).let { question ->
+                question.options.map(question::example).mapIndexed { i, (name, score) -> name to if (i == 0) cadence(question.tonic).then(score, 0.4) else score }
             }
             Exercise.COMPLETE -> {
                 val mode = if (level == 2) Mode.MINOR else Mode.MAJOR

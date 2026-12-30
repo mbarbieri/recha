@@ -129,6 +129,7 @@ private val Exercise.icon
         Exercise.CHORD_TYPES -> Icons.chord
         Exercise.INVERSIONS -> Icons.bassThird
         Exercise.COLOR_CHORDS -> Icons.numbers
+        Exercise.ENDING -> Icons.finalBar
         Exercise.COMPLETE -> Icons.gap
         Exercise.OUTSIDE -> Icons.outside
         Exercise.CHROMATIC -> Icons.sharp

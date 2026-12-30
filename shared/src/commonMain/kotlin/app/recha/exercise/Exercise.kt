@@ -192,6 +192,10 @@ enum class Exercise(
         listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "Anche accordi minori" en "Minor chords too"),
     ),
     COLOR_CHORDS(7, "Cinque accordi" en "Five chords", listOf("I, V o vi" en "I, V or vi", "ii, IV o V" en "ii, IV or V", "Tutti e cinque" en "All five")),
+    ENDING(
+        7, "Come finisce?" en "How does it end?",
+        listOf("Si chiude o resta sospesa" en "Closed or left hanging", "Anche la sorpresa" en "The surprise too", "Tutti e quattro i finali" en "All four endings"),
+    ),
     COMPLETE(
         7, "Completa il giro" en "Complete the progression",
         listOf("In maggiore" en "In major", "In minore" en "In minor", "Con i rivolti" en "With inversions"),
@@ -449,6 +453,7 @@ enum class Exercise(
             CHORD_TYPES -> MODE
             INVERSIONS -> COLOR_CHORDS
             COLOR_CHORDS -> COMPLETE
+            ENDING -> COLOR_CHORDS
             COMPLETE -> COLOR_CHORDS
             OUTSIDE -> CHROMATIC
             CHROMATIC -> OUTSIDE
@@ -520,7 +525,7 @@ enum class Exercise(
     val needsGuitar get() = stage == 21
 
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE || this == CHORD_NOTE
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE || this == CHORD_NOTE || this == ENDING
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -576,6 +581,7 @@ enum class Option(private val words: Words) {
     MAJOR("Maggiore" en "Major"), MINOR("Minore" en "Minor"),
     STILL("Resta" en "Stays"),
     ROOT("Fondamentale" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"), FOREIGN("Estranea" en "Outside"),
+    PERFECT("Perfetta" en "Perfect"), PLAGAL("Plagale" en "Plagal"), HALF("Sospesa" en "Half"), DECEPTIVE("D’inganno" en "Deceptive"),
     INSIDE("Nella scala" en "In the scale"), OUTSIDE("Fuori" en "Outside"),
     SAME_KEY("Stessa tonalità" en "Same home"), NEW_KEY("Tonalità nuova" en "New home"),
     SEVENTH("Settima" en "Seventh"),
@@ -607,6 +613,7 @@ enum class Option(private val words: Words) {
             Exercise.CHORD_NOTE -> listOf(ROOT, THIRD, FIFTH, FOREIGN)
             Exercise.MODE -> listOf(MAJOR, MINOR)
             Exercise.INVERSIONS -> listOf(ROOT, THIRD, FIFTH)
+            Exercise.ENDING -> listOf(PERFECT, PLAGAL, HALF, DECEPTIVE)
             Exercise.OUTSIDE -> listOf(INSIDE, OUTSIDE)
             Exercise.KEY_CHANGE -> listOf(SAME_KEY, NEW_KEY)
             Exercise.BLUES_SEVENTH -> listOf(MAJOR, SEVENTH)
