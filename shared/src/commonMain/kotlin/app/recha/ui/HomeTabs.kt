@@ -176,6 +176,9 @@ private val Exercise.icon
         Exercise.GUITAR_CHORD -> Icons.guitar
         Exercise.WRITE_GUITAR_LOOP -> Icons.write
         Exercise.POWER_CHORDS -> Icons.target
+        Exercise.IN_TUNE -> Icons.gauge
+        Exercise.SING_DEGREE -> Icons.microphone
+        Exercise.CONTINUE -> Icons.notes
     }
 
 @Composable
@@ -193,6 +196,7 @@ fun PathTab(screen: HomeScreen, model: AppViewModel, scroll: ScrollState) {
         }
     }
     RhythmSection(screen, model, scroll) { chosen = it }
+    InnerEarSection(screen, model, scroll) { chosen = it }
     GuitarSection(screen, model, scroll) { chosen = it }
     LoopsSection(screen, model, scroll) { chosen = it }
     if (screen.daily == null) TrialSection(model, scroll)
@@ -309,6 +313,16 @@ private fun RhythmSection(screen: HomeScreen, model: AppViewModel, scroll: Scrol
     }
 }
 
+private val INNER_EAR_STAGES get() = listOf(22 to tr("Intonazione e voce", "Tuning and voice"), 23 to tr("Melodie immaginate", "Imagined melodies"))
+
+/** Il percorso facoltativo dell'orecchio interiore, con le stesse regole. */
+@Composable
+private fun InnerEarSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
+    Section(scroll, tr("Orecchio interiore, facoltativo", "Inner ear, optional"), tr("Sentire nella testa", "Hearing in your head"), Icons.ear, null) {
+        ExtraPath(screen, model, screen.innerEar.on, screen.innerEar.available, 3, INNER_EAR_STAGES, onChoose)
+    }
+}
+
 private val GUITAR_STAGES get() = listOf(9 to tr("Blues, il giro", "Blues, the 12 bars"), 10 to tr("Blues, le note", "Blues, the notes"), 11 to tr("Blues, la scala maggiore", "Blues, the major scale"), 12 to tr("Modi, dorico e misolidio", "Modes, Dorian and Mixolydian"), 13 to tr("Modi, frigio, lidio e locrio", "Modes, Phrygian, Lydian and Locrian"))
 
 /** Il percorso facoltativo per chi suona la chitarra. Gli esercizi si provano sempre; nelle lezioni entrano solo se lo si accende nelle Impostazioni. */
@@ -344,6 +358,9 @@ private fun ExtraPath(screen: HomeScreen, model: AppViewModel, on: Boolean, avai
         Text(tr("Tappa ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}", "Part ${i + 1}: ${name.replaceFirstChar { it.lowercase() }}"), style = display(20.sp), modifier = Modifier.semantics { heading() })
         if (on && stage == 21 && !screen.guitar.on) {
             Text(tr("Entra nelle lezioni se accendi anche il percorso chitarra.", "It joins your lessons if you turn on the guitar path too."), style = body(15.sp, Palette.muted))
+        }
+        if (on && stage == 23 && screen.skills.any { it.exercise.stage == stage && it.ahead }) {
+            Text(tr("Usa tutta la scala: entra nelle lezioni dopo il livello 4.", "It uses the whole scale: it joins your lessons after level 4."), style = body(15.sp, Palette.muted))
         }
         TheoryCards(stage, model)
         StagePath(screen.skills.filter { it.exercise.stage == stage }, screen, onChoose)
@@ -507,11 +524,12 @@ private fun LevelDialog(skill: Skill, onDismiss: () -> Unit, onStart: (Int) -> U
     }
     fun start(chosen: Int) {
         level = chosen
-        if (exercise == Exercise.SING) requestMicrophone() else onStart(chosen)
+        if (exercise.singing) requestMicrophone() else onStart(chosen)
     }
     val text = when {
+        refused && !exercise.optional -> tr("Senza il microfono l’app non può sentirti. Puoi consentirlo dalle impostazioni del telefono, oppure spegnere «Cantare» in quelle di Recha: questo esercizio non entrerà più nelle lezioni.", "Without the microphone the app can’t hear you. You can allow it in your phone’s settings, or turn off “Singing” in Recha’s: this exercise won’t come up in your lessons any more.")
         refused -> tr("Senza il microfono l’app non può sentirti. Puoi consentirlo dalle impostazioni del telefono, oppure lasciar perdere: questo esercizio è facoltativo.", "Without the microphone the app can’t hear you. You can allow it in your phone’s settings, or just leave it: this exercise is optional.")
-        exercise == Exercise.SING -> tr("Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale difficoltà parti?", "Five questions. This needs the microphone: your voice stays on the phone and isn’t recorded. Which stage do you want to start from?")
+        exercise.singing -> tr("Cinque domande. Serve il microfono: la voce resta sul telefono e non viene registrata. Da quale difficoltà parti?", "Five questions. This needs the microphone: your voice stays on the phone and isn’t recorded. Which stage do you want to start from?")
         exercise == Exercise.TAP -> tr("Cinque domande. Da quale difficoltà parti?", "Five questions. Which stage do you want to start from?")
         else -> tr("Dieci domande. Da quale difficoltà parti?", "Ten questions. Which stage do you want to start from?")
     }

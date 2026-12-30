@@ -2,7 +2,7 @@
 
 **[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.41 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are two more optional paths for everyone, about rhythm and about the chord loops behind songs.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.47 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -10,7 +10,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 
 - **Today's lesson:** 12 questions chosen from your progress. First a review, then a new exercise, then mixed questions.
 - **A bit of theory:** when a new topic arrives, two or three short pages explain it before its first exercise, one idea and one sound at a time: what home is and why it's called the tonic, half steps, intervals, chords, keys.
-  There are 14 short lessons across the eight levels, and 17 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
+  There are 14 short lessons across the eight levels, and 20 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
 - **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
@@ -30,7 +30,10 @@ The app is in English and Italian. It follows the phone's language, and you can 
   The second part adds the iii and the ♭VII, and the III in minor: tell the iii from the I and the vi, tell the ♭VII from the V and the IV, find the missing chord in a loop.
   The third part is about secondary dominants (V7/V, V7/vi, V7/ii, V7/IV): tell a minor chord from a dominant with the same root, tell which chord a dominant pulls toward, write a loop that contains one or two of them.
   The fourth and last part puts the same loops on the guitar: name a chord from its sound, with fingering diagrams, write a strummed loop, also with a capo, follow the roots of power chords on the two low strings. It joins the lessons only if the guitar path is on too.
-- **Settings:** from the gear at the top. Language, light or dark theme (or the same as the phone), guitar in lessons, rhythm path in lessons, chord loops in lessons, left-handed fretboard, tapping the beat, your progress.
+- **Inner ear:** optional, turned on in Settings after level 3, with the same rules. The first part is about tuning and voice: tell whether a note is flat, in tune or sharp, from a quarter tone down to 20 cents, and sing a degree after a cadence, in any octave.
+  The second part joins the lessons after level 4: a melody goes silent halfway, you carry it on in your head, and tell whether it ends on the right note.
+  Singing needs the microphone; nothing is recorded. You can turn it off in Settings, or skip it just for one lesson, and still get all the points.
+- **Settings:** from the gear at the top. Language, light or dark theme (or the same as the phone), guitar in lessons, rhythm path in lessons, chord loops in lessons, inner ear in lessons, singing, left-handed fretboard, tapping the beat, your progress.
 - **Your progress is yours:** from Settings you can export it to a text file, import it on another device or reset everything. The language and the theme stay as they are on each device.
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
   Old mistakes can be won back, days off cost nothing, and 1000 takes all eight levels without a recent mistake. In the daily session, missing a question harder than the path costs nothing.

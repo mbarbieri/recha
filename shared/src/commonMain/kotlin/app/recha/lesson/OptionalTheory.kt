@@ -1,5 +1,6 @@
 package app.recha.lesson
 
+import app.recha.exercise.ContinueQuestion
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.BluesChord
 import app.recha.music.BluesNote
@@ -11,6 +12,7 @@ import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Held
 import app.recha.music.HeldBar
+import app.recha.music.Instrument
 import app.recha.music.Loop
 import app.recha.music.Loops
 import app.recha.music.Meter
@@ -18,21 +20,24 @@ import app.recha.music.MeterBar
 import app.recha.music.Position
 import app.recha.music.Score
 import app.recha.music.SixEighthsTune
+import app.recha.music.SoundEvent
 import app.recha.music.SplitBar
 import app.recha.music.Voicing
 import app.recha.music.bar
 import app.recha.music.barsOf
 import app.recha.music.beats
 import app.recha.music.bent
+import app.recha.music.melody
 import app.recha.music.overGround
 import app.recha.music.picked
 import app.recha.music.powerChord
+import app.recha.music.scale
 import app.recha.music.strum
 import app.recha.music.strummed
 import app.recha.text.Words
 import app.recha.text.en
 
-// Le pagine dei percorsi facoltativi: chitarra, ritmo e giri di accordi. Le lezioni che le usano sono in [Topic].
+// Le pagine dei percorsi facoltativi: chitarra, ritmo, giri di accordi e orecchio interiore. Le lezioni che le usano sono in [Topic].
 
 /** Il quinto tasto, cioè il la: la mano sta comoda e le note gravi si sentono anche dal telefono. */
 private const val HOME_FRET = 5
@@ -400,5 +405,65 @@ internal val POWER_CHORD_PAGES = arrayOf(
         "La forma è *sempre la stessa*: si sposta sulla tastiera, e la nota più grave ti dice su quale grado sei." en
             "The shape is *always the same*: it moves around the fretboard, and the lowest note tells you which degree you’re on.",
         Picture.BOARD, power("Sull’1" en "On the 1", 5, 5), power("Sul 4" en "On the 4", 4, 5), power("Sul 5" en "On the 5", 4, 7),
+    ),
+)
+
+/** Note tenute dal clarinetto, spostate di qualche centesimo dal do centrale. */
+private fun tuned(label: Words, vararg cents: Int) =
+    TheoryExample(label, Score(cents.mapIndexed { i, value -> SoundEvent(i * 1.3, 1.3, THEORY_TONIC, 0.7f, instrument = Instrument.CLARINET, cents = value) }))
+
+internal val TUNING_PAGES = arrayOf(
+    TheoryPage(
+        "Nel punto giusto" en "Right on pitch",
+        "Una nota è *intonata* quando sta nel punto giusto. Se sta un po’ sotto è *calante*, se sta un po’ sopra è *crescente*." en
+            "A note is *in tune* when it’s right on pitch. A little too low and it’s *flat*, a little too high and it’s *sharp*.",
+        Picture.NONE, tuned("Calante" en "Flat", 0, -50), tuned("Intonata" en "In tune", 0, 0), tuned("Crescente" en "Sharp", 0, 50), start = 1,
+    ),
+    TheoryPage(
+        "I centesimi" en "Cents",
+        "Tra due tasti vicini del pianoforte c’è mezzo tono, cioè *100 centesimi*. Un *quarto di tono* sono 50: sta a metà tra i due." en
+            "Two neighboring piano keys are a half step apart, or *100 cents*. A *quarter tone* is 50: right in the middle between them.",
+        Picture.NONE, tuned("100 centesimi" en "100 cents", 0, 100), tuned("50 centesimi" en "50 cents", 0, 50), tuned("20 centesimi" en "20 cents", 0, 20),
+    ),
+)
+
+internal val SINGING_PAGES = arrayOf(
+    TheoryPage(
+        "Prima nella testa" en "First in your head",
+        "Prima di cantare una nota, *immaginala*. Se la senti già nella testa, la voce sa *dove andare*." en
+            "Before you sing a note, *imagine it*. If you can already hear it in your head, your voice knows *where to go*.",
+        Picture.STEPS, steps("Il 3" en "The 3", 0, 2, inKey = true), steps("Il 5" en "The 5", 0, 4, inKey = true),
+    ),
+    TheoryPage(
+        "La strada dall’1" en "The way from the 1",
+        "Se la nota non arriva, *parti dall’1* e cammina sulla scala fino a lei. Con il tempo la strada *non serve più*." en
+            "If the note won’t come, *start from the 1* and walk along the scale to reach it. In time you *won’t need* the walk.",
+        Picture.STEPS, steps("Fino al 3" en "Up to the 3", 0, 1, 2), steps("Fino al 5" en "Up to the 5", 0, 1, 2, 3, 4),
+    ),
+    TheoryPage(
+        "L’ottava che vuoi" en "Any octave you like",
+        "Le voci sono più gravi o più acute. Canta dove ti viene *comodo*: un 3 in un’altra ottava *resta un 3*." en
+            "Some voices are lower, some are higher. Sing where it’s *comfortable*: a 3 in another octave is *still a 3*.",
+        Picture.STEPS, steps("Un 3 acuto" en "A high 3", 0, 2), steps("Un 3 grave" en "A low 3", 0, 2, tonic = THEORY_TONIC - 12),
+    ),
+)
+
+/** Una melodia in do. Le note di [silent] si vedono ma non si sentono. */
+private fun imagined(label: Words, steps: List<Int>, silent: IntRange = IntRange.EMPTY) = steps.map { THEORY_TONIC + scale(it) }.let { notes ->
+    TheoryExample(label, Score(melody(notes, ContinueQuestion.BEAT).events.mapIndexed { i, note -> if (i in silent) note.copy(gain = 0f) else note }), line = Line(notes, THEORY_TONIC))
+}
+
+internal val IMAGINING_PAGES = arrayOf(
+    TheoryPage(
+        "Una melodia senza suono" en "A melody without sound",
+        "Se il suono si ferma, la melodia può andare avanti *nella tua testa*. È l’*orecchio interiore*, quello che usi quando ricordi una canzone." en
+            "When the sound stops, a melody can carry on *in your head*. That’s your *inner ear*, the one you use when you remember a song.",
+        Picture.NONE, imagined("Con il silenzio" en "With the silence", listOf(0, 1, 2, 3, 4, 3, 2), 3..5), imagined("Tutta intera" en "All of it", listOf(0, 1, 2, 3, 4, 3, 2)),
+    ),
+    TheoryPage(
+        "Una nota per battito" en "One note per beat",
+        "Tieni il tempo anche nel silenzio e immagina *una nota per battito*. Così, quando suona l’ultima, sai già *come deve essere*." en
+            "Keep the beat through the silence and imagine *one note per beat*. Then, when the last one plays, you already know *how it should sound*.",
+        Picture.NONE, imagined("La fine giusta" en "The right ending", listOf(4, 3, 2, 1, 0), 3..3), imagined("Una sbagliata" en "A wrong one", listOf(4, 3, 2, 1, -1), 3..3),
     ),
 )

@@ -49,6 +49,7 @@ import kotlin.math.abs
  * Anche [Track.RHYTHM] è facoltativo: 14 = Note lunghe e pause, 15 = Dentro il battito, 16 = Le sincopi, 17 = 3/4 e 6/8.
  * Il terzo facoltativo è [Track.LOOPS]: 18 = I giri più comuni, 19 = iii e ♭VII, 20 = Le dominanti secondarie,
  * 21 = Alla chitarra, che entra nelle lezioni solo se è acceso anche il percorso chitarra.
+ * L'ultimo facoltativo è [Track.INNER_EAR]: 22 = Intonazione e voce, 23 = Melodie immaginate, che usa tutta la scala e quindi aspetta il livello 4.
  * @param optional non entra nelle lezioni e non serve a completare il livello.
  */
 enum class Exercise(
@@ -379,6 +380,18 @@ enum class Exercise(
         21, "Segui i power chord" en "Follow the power chords",
         listOf("1, 4 e 5" en "1, 4 and 5", "Anche ♭3 e ♭7" en "♭3 and ♭7 too", "Anche ♭6, senza numeri" en "♭6 too, no numbers"), track = Track.LOOPS,
     ),
+    IN_TUNE(
+        22, "È intonata?" en "Is it in tune?",
+        listOf("50 centesimi, un quarto di tono" en "50 cents, a quarter tone", "35 centesimi" en "35 cents", "20 centesimi" en "20 cents", "12 centesimi (facoltativo)" en "12 cents (optional)"), required = 3, track = Track.INNER_EAR,
+    ),
+    SING_DEGREE(
+        22, "Canta il grado" en "Sing the degree",
+        listOf("3 o 5, con la riga da raggiungere" en "3 or 5, with a line to reach", "3 o 5, a orecchio" en "3 or 5, by ear", "Dal 2 al 5" en "From 2 to 5", "Dal 2 al 7 (facoltativo)" en "From 2 to 7 (optional)"), required = 3, track = Track.INNER_EAR,
+    ),
+    CONTINUE(
+        23, "Continua nella testa" en "Carry on in your head",
+        listOf("Due note nella testa" en "Two notes in your head", "Tre note, con un salto" en "Three notes, with a leap", "Tre note, senza numeri" en "Three notes, no numbers"), track = Track.INNER_EAR,
+    ),
     ;
 
     val title get() = words.text
@@ -478,10 +491,16 @@ enum class Exercise(
             GUITAR_CHORD -> WRITE_GUITAR_LOOP
             WRITE_GUITAR_LOOP -> GUITAR_CHORD
             POWER_CHORDS -> WRITE_GUITAR_LOOP
+            IN_TUNE -> SING_DEGREE
+            SING_DEGREE -> IN_TUNE
+            CONTINUE -> SING_DEGREE
         }
 
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
     val tapping get() = this == TAP || this == TAP_RHYTHM || this == TAP_GROUPS || this == TAP_METERS
+
+    /** Si risponde cantando, con il microfono: in una lezione chi non può usa il [sibling]. */
+    val singing get() = this == SING || this == SING_DEGREE
 
     /** Dopo il percorso può farsi più lungo o più fine dell'ultimo gradino richiesto. */
     val goesBeyond
@@ -495,7 +514,7 @@ enum class Exercise(
     val needsGuitar get() = stage == 21
 
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -509,13 +528,16 @@ enum class Exercise(
 
         /** Gli esercizi dei giri di accordi, con la stessa regola. */
         val loops = entries.filter { it.track == Track.LOOPS }
+
+        /** Gli esercizi dell'orecchio interiore, con la stessa regola. */
+        val innerEar = entries.filter { it.track == Track.INNER_EAR }
         val stages get() = listOf(tr("Suoni", "Sounds"), tr("La nota di casa", "Home"), tr("Primi gradi", "First degrees"), tr("Scala maggiore", "Major scale"), tr("Intervalli", "Intervals"), tr("Accordi", "Chords"), tr("Minore e colori", "Minor and color"), tr("Musica vera", "Real music"))
     }
 }
 
 /** Il percorso di tutti e quelli facoltativi, nell'ordine in cui si danno il turno. Il nome si salva nei progressi: non va cambiato. */
 enum class Track {
-    MAIN, GUITAR, RHYTHM, LOOPS;
+    MAIN, GUITAR, RHYTHM, LOOPS, INNER_EAR;
 
     /** I suoi livelli, o le sue tappe. */
     val stages get() = Exercise.entries.filter { it.track == this }.let { it.first().stage..it.last().stage }
@@ -556,6 +578,7 @@ enum class Option(private val words: Words) {
     THREE("In 3" en "In 3"), FOUR("In 4" en "In 4"),
     THREE_FOUR("3/4" en "3/4"), SIX_EIGHT("6/8" en "6/8"),
     ON_CLICK("Sul battito" en "On the beat"), OFF_CLICK("In levare" en "Off the beat"),
+    FLAT("Calante" en "Flat"), TUNED("Intonata" en "In tune"), SHARP("Crescente" en "Sharp"),
     ;
 
     val label get() = words.text
@@ -586,6 +609,8 @@ enum class Option(private val words: Words) {
             Exercise.METER -> listOf(THREE, FOUR)
             Exercise.COMPOUND -> listOf(THREE_FOUR, SIX_EIGHT)
             Exercise.OFFBEAT -> listOf(ON_CLICK, OFF_CLICK)
+            Exercise.IN_TUNE -> listOf(FLAT, TUNED, SHARP)
+            Exercise.CONTINUE -> listOf(YES, NO)
             else -> null
         }
     }
@@ -750,15 +775,15 @@ data class RebuildQuestion(
 }
 
 /** Si risponde con l'altezza cantata, in semitoni MIDI. [answer] è la tonica: vale in ogni ottava. */
-data class SingQuestion(val tonic: Int, val steps: List<Int>, val noteGiven: Boolean) : Question {
+data class SingQuestion(val tonic: Int, val steps: List<Int>, val noteGiven: Boolean) : SungQuestion {
     override val exercise get() = Exercise.SING
     override val answer get() = tonic
     val home get() = melody(listOf(tonic), 1.2, listOf(null))
     override val sound
         get() = phrase(steps.map { tonic + scale(it) }).let { if (noteGiven) it.then(home, 0.6) else it }
 
-    /** Distanza da casa in semitoni, da -6 a 6, ignorando l'ottava. */
-    fun distance(midi: Double) = (midi - tonic + 6).mod(12.0) - 6
+    override fun height(midi: Double) = distance(midi)
+    override fun distance(midi: Double) = (midi - tonic + 6).mod(12.0) - 6
 }
 
 /** Due gradini della scala, da 0 a 4. [leap] è l'ampiezza dei salti di questo gradino di difficoltà. */

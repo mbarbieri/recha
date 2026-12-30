@@ -57,7 +57,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
      */
     fun startStages() = Track.entries.filter { reached(it) == null }.forEach { track ->
         // Chi ha riacceso gli esercizi da battere può non averli mai incontrati.
-        val met = Exercise.entries.filter { it.track == track && !it.optional && !it.tapping }.takeWhile(::isMet)
+        val met = Exercise.entries.filter { it.track == track && !it.optional && !it.tapping && !it.singing }.takeWhile(::isMet)
         val stage = if (track == Track.MAIN && pathFinished) track.stages.last else met.lastOrNull()?.stage ?: (track.stages.first - 1)
         store.edit { putInt("$REACHED${track.name}", stage) }
     }
@@ -275,7 +275,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
 
     private fun points(max: Int, all: List<Exercise>): Int {
         // Chi non può battere il tempo deve poter arrivare comunque al massimo, e così chi non suona la chitarra.
-        val exercises = all.filter { !(skipsTapping && it.tapping) }
+        val exercises = all.filter { !(skipsTapping && it.tapping) && !(skipsSinging && it.singing) }
         return Rating.points(max, exercises.map { if (isAhead(it)) 0.0 else Rating.share(it, level(it), answers(it)) }, exercises.count { !it.needsGuitar })
     }
 
@@ -339,6 +339,11 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         get() = store.getBoolean("senza_battere", false)
         set(value) = store.edit { putBoolean("senza_battere", value) }
 
+    /** Chi non vuole cantare completa il suo percorso con gli altri esercizi. */
+    var skipsSinging: Boolean
+        get() = store.getBoolean("senza_cantare", false)
+        set(value) = store.edit { putBoolean("senza_cantare", value) }
+
     /** Il percorso chitarra è acceso. Spegnerlo non cancella niente. */
     var guitar: Boolean
         get() = store.getBoolean("chitarra", false)
@@ -354,8 +359,14 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         get() = store.getBoolean("percorso_giri", false)
         set(value) = store.edit { putBoolean("percorso_giri", value) }
 
+    /** Il percorso dell'orecchio interiore è acceso. Spegnerlo non cancella niente. */
+    var innerEar: Boolean
+        get() = store.getBoolean("percorso_interiore", false)
+        set(value) = store.edit { putBoolean("percorso_interiore", value) }
+
     /** I percorsi facoltativi accesi. */
-    val extraTracks get() = setOfNotNull(Track.GUITAR.takeIf { guitar }, Track.RHYTHM.takeIf { rhythm }, Track.LOOPS.takeIf { loops })
+    val extraTracks
+        get() = setOfNotNull(Track.GUITAR.takeIf { guitar }, Track.RHYTHM.takeIf { rhythm }, Track.LOOPS.takeIf { loops }, Track.INNER_EAR.takeIf { innerEar })
 
     /** Il percorso dell'ultima lezione: la prossima tocca a un altro. Fino alla 0.19 si salvava solo se era quello per chitarra. */
     var lastTrack: Track

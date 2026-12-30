@@ -249,6 +249,7 @@ private val Track.label
         Track.GUITAR -> tr("Chitarra", "Guitar")
         Track.RHYTHM -> tr("Ritmo", "Rhythm")
         Track.LOOPS -> tr("Giri di accordi", "Chord loops")
+        Track.INNER_EAR -> tr("Orecchio interiore", "Inner ear")
     }
 
 @Composable

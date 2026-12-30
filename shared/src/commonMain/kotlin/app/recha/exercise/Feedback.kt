@@ -78,6 +78,9 @@ fun Question.check(given: Any): Feedback = when (this) {
     is FindHomeQuestion -> checkFindHome(given as Int)
     is HomeOrNotQuestion -> checkHome(given)
     is SingQuestion -> checkSing(given as Double)
+    is SingDegreeQuestion -> checkSung(given as Double)
+    is InTuneQuestion -> checkTuning(given)
+    is ContinueQuestion -> checkEnd(given)
     is NumberQuestion -> checkNumber(given as Degree)
     is RebuildQuestion -> {
         @Suppress("UNCHECKED_CAST")

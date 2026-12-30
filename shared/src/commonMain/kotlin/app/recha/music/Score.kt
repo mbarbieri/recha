@@ -26,6 +26,8 @@ data class SoundEvent(
     val cue: Int? = null,
     val instrument: Instrument = Instrument.PIANO,
     val bend: Bend? = null,
+    /** Di quanti centesimi di semitono è spostata: positiva è crescente, negativa calante. */
+    val cents: Int = 0,
 ) {
     val end get() = start + duration
 }

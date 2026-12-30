@@ -57,9 +57,13 @@ import app.recha.exercise.QuestionFactory
 import app.recha.exercise.RepeatQuestion
 import app.recha.exercise.SeventhQuestion
 import app.recha.exercise.Shape
+import app.recha.exercise.ContinueQuestion
+import app.recha.exercise.InTuneQuestion
 import app.recha.exercise.SingQuestion
+import app.recha.exercise.SungQuestion
 import app.recha.exercise.TapQuestion
 import app.recha.exercise.TileQuestion
+import app.recha.exercise.InnerEarFactory
 import app.recha.exercise.Track
 import app.recha.exercise.TranscribeQuestion
 import app.recha.exercise.TwelveBarQuestion
@@ -120,6 +124,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -149,6 +154,7 @@ data class HomeScreen(
     val guitar: Guitar,
     val rhythm: OptionalPath,
     val loops: OptionalPath,
+    val innerEar: OptionalPath,
     val rating: Rating,
     val stats: Stats,
 ) : Screen {
@@ -159,6 +165,7 @@ data class HomeScreen(
         Track.GUITAR -> guitar.on
         Track.RHYTHM -> rhythm.on
         Track.LOOPS -> loops.on
+        Track.INNER_EAR -> innerEar.on
     }
 }
 
@@ -166,15 +173,17 @@ data class HomeScreen(
 data class RatingScreen(val rating: Rating) : Screen
 
 /**
- * Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni.
+ * Le scelte che restano da un giorno all'altro. [tapping]: gli esercizi in cui si batte il tempo entrano nelle lezioni. [singing]: anche quelli in cui si canta.
  * [statistics] è null dove l'app non ne raccoglie.
  */
 data class SettingsScreen(
     val guitar: Guitar,
     val rhythm: OptionalPath,
     val loops: OptionalPath,
+    val innerEar: OptionalPath,
     val daily: Boolean,
     val tapping: Boolean,
+    val singing: Boolean,
     val language: LanguageChoice,
     val statistics: Boolean?,
 ) : Screen
@@ -185,7 +194,7 @@ data class TheoryScreen(val reading: Reading) : Screen
 /** Il percorso chitarra. Entra nelle lezioni se è [on]; si può accendere quando il livello 6 è completo. */
 data class Guitar(val on: Boolean, val available: Boolean, val leftHanded: Boolean)
 
-/** Un altro percorso facoltativo. Il ritmo si può accendere quando il livello 3 è completo, i giri di accordi dopo il 7. */
+/** Un altro percorso facoltativo. Il ritmo e l'orecchio interiore si possono accendere quando il livello 3 è completo, i giri di accordi dopo il 7. */
 data class OptionalPath(val on: Boolean, val available: Boolean)
 
 data class Daily(val week: WeekTheme, val themes: Map<Theme, ThemeProgress>)
@@ -251,8 +260,8 @@ data class Asking(
         }
 }
 
-/** Ciò che il microfono sente in «Canta casa». [distances] sono i semitoni da casa, null quando non si canta. */
-data class Voice(val listening: Boolean = false, val distances: List<Double?> = emptyList())
+/** Ciò che il microfono sente quando si canta. [heights] sono i semitoni da casa, null quando non si canta. [denied]: il microfono non c'è o non è consentito. */
+data class Voice(val listening: Boolean = false, val heights: List<Double?> = emptyList(), val denied: Boolean = false)
 
 data class EndScreen(
     val title: String,
@@ -346,7 +355,7 @@ class AppViewModel(
     private var changes = mutableListOf<Pair<Exercise, LevelChange>>()
 
     private fun plan() = LessonPlan(
-        progress.skills(), progress.today(), progress.skipsTapping, extra = progress.extraTracks, last = progress.lastTrack,
+        progress.skills(), progress.today(), progress.skipsTapping, extra = progress.extraTracks, last = progress.lastTrack, skipsSinging = progress.skipsSinging,
     )
 
     /** Il percorso resta finito anche se più avanti un'abilità cala: la si recupera nella sessione. */
@@ -359,7 +368,7 @@ class AppViewModel(
     private fun openStages() {
         progress.startStages()
         plan().openStages.forEach { (track, stage) -> progress.reach(track, stage) }
-        val available = mapOf(Track.GUITAR to guitar().available, Track.RHYTHM to rhythm().available, Track.LOOPS to loops().available)
+        val available = mapOf(Track.GUITAR to guitar().available, Track.RHYTHM to rhythm().available, Track.LOOPS to loops().available, Track.INNER_EAR to innerEar().available)
         available.filterValues { it }.keys.forEach { progress.reach(it, it.stages.first) }
     }
 
@@ -370,7 +379,7 @@ class AppViewModel(
             tab, progress.skills(), plan().let { if (finished) it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
-            guitar(), rhythm(), loops(), progress.rating(), progress.stats(),
+            guitar(), rhythm(), loops(), innerEar(), progress.rating(), progress.stats(),
         )
     }
 
@@ -384,10 +393,15 @@ class AppViewModel(
 
     private fun loops() = OptionalPath(progress.loops, progress.loops || pathFinished() || done(7))
 
+    private fun innerEar() = OptionalPath(progress.innerEar, progress.innerEar || pathFinished() || done(3))
+
     private fun done(stage: Int) = plan().testStage.let { it == null || it > stage }
 
     fun openSettings() {
-        screen = SettingsScreen(guitar(), rhythm(), loops(), pathFinished(), !progress.skipsTapping, progress.languageChoice, progress.statistics.takeIf { statistics != null })
+        screen = SettingsScreen(
+            guitar(), rhythm(), loops(), innerEar(), pathFinished(), !progress.skipsTapping, !progress.skipsSinging, progress.languageChoice,
+            progress.statistics.takeIf { statistics != null },
+        )
     }
 
     fun setAppearance(choice: Appearance) {
@@ -413,6 +427,16 @@ class AppViewModel(
 
     fun setLoops(on: Boolean) {
         progress.loops = on
+        openSettings()
+    }
+
+    fun setInnerEar(on: Boolean) {
+        progress.innerEar = on
+        openSettings()
+    }
+
+    fun setSinging(on: Boolean) {
+        progress.skipsSinging = !on
         openSettings()
     }
 
@@ -569,6 +593,9 @@ class AppViewModel(
 
     /** Test e prove non toccano i progressi. */
     private val saving get() = mode != TEST && mode != TRIAL
+
+    /** Domande di esercizi diversi, scelte dall'app. */
+    val mixed get() = mode in MIXED_MODES
 
     /** Un esercizio scelto dal Percorso oltre il proprio livello. */
     private val trying get() = mode !in MIXED_MODES && steps.any { it is Ask && progress.isAhead(it.exercise) }
@@ -729,6 +756,7 @@ class AppViewModel(
             exercise.stage == 20 -> dominantExamples(exercise)
             exercise.stage == 19 -> newChordExamples(exercise)
             exercise.track == Track.LOOPS -> loopExamples(exercise)
+            exercise.track == Track.INNER_EAR -> innerEarExamples(exercise)
             exercise == Exercise.NUMBER || exercise == Exercise.REBUILD -> Guided(
                 factory.nextTonic(1),
                 if (exercise == Exercise.NUMBER) QuestionFactory.knownDegrees(level(exercise)) else knownDegrees(),
@@ -782,6 +810,17 @@ class AppViewModel(
                 Examples(exercise, listOf(tr("Una melodia", "A melody") to phrase(steps.map { tonic + scale(it) }), tr("La sua nota di casa", "Its home") to home))
             }
         }
+    }
+
+    private fun innerEarExamples(exercise: Exercise): Content = when (val question = factory.question(exercise, level(exercise))) {
+        // La stessa nota, così cambia solo l'intonazione.
+        is InTuneQuestion -> Examples(exercise, question.options.mapIndexed { i, option ->
+            option.label to question.note(option).let { if (i == 0) cadence(question.tonic).then(it, 0.4) else it }
+        })
+        is ContinueQuestion -> question.steps.last().let { end ->
+            Examples(exercise, listOf(tr("Con il silenzio", "With the silence") to cadence(question.tonic).then(question.line(end, whole = false), 0.4), tr("Tutta intera", "All of it") to question.line(end, whole = true)))
+        }
+        else -> Guided(factory.nextTonic(1), listOf(Degree.ONE) + InnerEarFactory.toSing(level(exercise)))
     }
 
     /** Gli intervalli del gradino, ognuno con la sua canzone se si sentono due note in fila. */
@@ -1211,7 +1250,7 @@ class AppViewModel(
             null -> return
         }
         play(Clip.QUESTION to score, delayMillis = delayMillis)
-        if (asking?.question is SingQuestion && asking?.feedback == null) sing()
+        if (asking?.question is SungQuestion && asking?.feedback == null) sing()
     }
 
     private fun Examples.score(i: Int) = items[i].second.withCue(i)
@@ -1349,7 +1388,7 @@ class AppViewModel(
 
     /** Finito l'ascolto si accende il microfono; una nota tenuta vale come risposta. */
     private fun sing() {
-        val question = asking?.question as? SingQuestion ?: return
+        val question = asking?.question as? SungQuestion ?: return
         singing = viewModelScope.launch {
             player.playing.first { it != null }
             player.playing.first { it == null }
@@ -1359,12 +1398,13 @@ class AppViewModel(
             microphone.pitches().collect { pitch ->
                 heard.addLast(pitch)
                 if (heard.size > HELD_WRONG) heard.removeFirst()
-                voice = Voice(true, (voice.distances + pitch?.let(question::distance)).takeLast(VOICE_TRACE))
+                voice = Voice(true, (voice.heights + pitch?.let(question::height)).takeLast(VOICE_TRACE))
                 val answer = held(heard, HELD_RIGHT)?.takeIf { abs(question.distance(it)) <= 0.5 } ?: held(heard, HELD_WRONG)
                 if (answer != null) select(answer)
             }
-            // Il microfono non è disponibile.
-            voice = Voice()
+            // Dopo la risposta il disegno resta com'è; altrimenti il microfono non è disponibile.
+            ensureActive()
+            voice = Voice(denied = true)
         }
     }
 
@@ -1377,9 +1417,25 @@ class AppViewModel(
         return if (trimmed.last() - trimmed.first() <= 1.5) trimmed[trimmed.size / 2] else null
     }
 
-    /** Passa oltre senza rispondere, solo negli esercizi facoltativi. */
+    /**
+     * Chi adesso non può cantare passa oltre. In una lezione le domande cantate che restano diventano quelle dell'esercizio simile,
+     * solo per questa volta: per non averle più c'è l'interruttore nelle Impostazioni.
+     */
     fun skip() {
-        if (asking?.question is SingQuestion) next()
+        val exercise = asking?.question?.exercise?.takeIf { it.singing } ?: return
+        if (mode !in MIXED_MODES) return next()
+        steps = steps.take(index) + steps.drop(index).mapNotNull { step ->
+            when {
+                step is Ask && step.exercise.singing -> step.copy(exercise = step.exercise.sibling, forced = null)
+                step is GuidedListening && step.exercise.singing -> GuidedListening(step.exercise.sibling)
+                step is Study && step.topic.before.singing -> null
+                else -> step
+            }
+        }
+        if (focus == exercise) focus = exercise.sibling
+        stopSinging()
+        player.stop()
+        show()
     }
 
     fun showAid() {
@@ -1593,7 +1649,7 @@ class AppViewModel(
         /** Misure del microfono, circa 43 al secondo: una nota giusta si accetta prima di una sbagliata. */
         private const val HELD_RIGHT = 26
         private const val HELD_WRONG = 48
-        private const val VOICE_TRACE = 130
+        const val VOICE_TRACE = 130
         const val LAST_TILE_MILLIS = 700L
 
         /** Dopo quanti battiti di silenzio un ritmo battuto si considera finito. */

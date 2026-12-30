@@ -129,6 +129,7 @@ object Icons {
     val search = outline("M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0", "M15 15l4.5 4.5")
     val question = outline("M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3", "M12 18.5v.1", width = 2.6f)
     val numbers = outline("M5 19v-4h4.5v-4H14V7h5v12z")
+    val gauge = outline("M4 17a8 8 0 0 1 16 0", "M12 17l3-6", "M4 17h1.500", "M18.500 17h1.500")
     val microphone = outline("M9 7a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0z", "M5.5 11.5a6.5 6.5 0 0 0 13 0", "M12 18v3")
     val guitar = outline("M20 4l-7.5 7.5", "M18 3l3 3", "M12.8 9.2a3 3 0 0 0-4.3-.2c-.9.9-.6 1.9-1.6 2.6c-1 .6-2 .4-2.8 1.3a4.3 4.3 0 0 0 6 6c.9-.8.7-1.8 1.3-2.8c.7-1 1.7-.7 2.6-1.6a3 3 0 0 0-.2-4.3", "M9 15h.1", width = 2f)
     val play = outline("M9 6.5v11l8-5.5z", width = 3f)

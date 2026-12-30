@@ -29,6 +29,7 @@ import app.recha.exercise.ResolvedQuestion
 import app.recha.exercise.RhythmQuestion
 import app.recha.exercise.SameQuestion
 import app.recha.exercise.Shape
+import app.recha.exercise.SingDegreeQuestion
 import app.recha.exercise.SingQuestion
 import app.recha.exercise.StepQuestion
 import app.recha.exercise.TapQuestion
@@ -261,6 +262,7 @@ class QuestionTest {
                 is OptionQuestion -> q.options
                 is FindHomeQuestion -> listOf(0, 1, 2)
                 is SingQuestion -> listOf(q.tonic + 0.0, q.tonic + 12.4, q.tonic - 1.0, q.tonic + 4.0)
+                is SingDegreeQuestion -> (0..11).map { q.tonic + it + 0.0 } + (q.tonic + 12.4)
                 is NumberQuestion -> q.choices
                 is RhythmQuestion -> q.choices
                 is ChangedQuestion -> q.first.indices.toList()
