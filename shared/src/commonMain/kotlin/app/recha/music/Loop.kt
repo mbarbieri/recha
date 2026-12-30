@@ -17,7 +17,7 @@ data class LoopSong(val title: String, val artist: String)
 
 object Loops {
     private val MAJOR = Harmony.MAJOR_KEY + Harmony.MEDIANT + Harmony.SUBTONIC + Harmony.SECONDARY
-    private val MINOR = Harmony.MINOR_KEY + Harmony.MINOR_MEDIANT
+    private val MINOR = Harmony.MINOR_KEY + Harmony.MINOR_MEDIANT + Harmony.MINOR_DOMINANT
 
     fun of(text: String, mode: Mode = Mode.MAJOR): Loop =
         text.split(" ").map { label -> (if (mode == Mode.MAJOR) MAJOR else MINOR).first { it.label == label } }
@@ -53,7 +53,7 @@ object Loops {
         of("I ♭VII IV I") to LoopSong("Hey Jude", "The Beatles"),
         of("I V7/V IV I") to LoopSong("Eight Days a Week", "The Beatles"),
         of("V7/ii V7/V V I") to LoopSong("Alice’s Restaurant", "Arlo Guthrie"),
-        of("i VII VI V", Mode.MINOR) to LoopSong("Hit the Road Jack", "Ray Charles"),
+        of("i ♭VII ♭VI V", Mode.MINOR) to LoopSong("Hit the Road Jack", "Ray Charles"),
     )
 
     /** I giri che hanno un nome. */
@@ -81,8 +81,8 @@ class CompleteLoops private constructor(val chord: Harmony, val mode: Mode, with
         )
         val MINOR_THIRD = CompleteLoops(
             Harmony.MINOR_MEDIANT, Mode.MINOR,
-            listOf("i VI III VII", "i III VII iv", "i VII III VI", "i III VI V", "i III iv V", "i iv III VII", "i VI VII III", "i III VI VII", "i V III VI"),
-            listOf("i VII VI V", "i VI VII i", "i iv V i", "i VI iv V", "i iv VII i", "i VII iv V", "i V VI iv", "i iv VI V", "i iv VI VII"),
+            listOf("i ♭VI ♭III ♭VII", "i ♭III ♭VII iv", "i ♭VII ♭III ♭VI", "i ♭III ♭VI V", "i ♭III iv V", "i iv ♭III ♭VII", "i ♭VI ♭VII ♭III", "i ♭III ♭VI ♭VII", "i V ♭III ♭VI"),
+            listOf("i ♭VII ♭VI V", "i ♭VI ♭VII i", "i iv V i", "i ♭VI iv V", "i iv ♭VII i", "i ♭VII iv V", "i V ♭VI iv", "i iv ♭VI V", "i iv ♭VI ♭VII"),
         )
 
         fun of(level: Int) = when (level) { 1 -> THIRD; 2 -> FLAT_SEVEN; else -> MINOR_THIRD }

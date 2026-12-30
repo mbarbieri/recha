@@ -782,10 +782,11 @@ class AppViewModel(
             exercise == Exercise.PULL || exercise == Exercise.TOP_VOICE || exercise == Exercise.BASS_VOICE ->
                 Examples(exercise, options!!.map { it.label to factory.question(exercise, 1, it).aidedSound })
             exercise == Exercise.CHORD_NOTE -> chordNoteExamples()
-            exercise.stage == 6 || exercise == Exercise.COLOR_CHORDS -> chordExamples(exercise)
+            exercise.stage == 6 || exercise == Exercise.COLOR_CHORDS || exercise == Exercise.MINOR_CHORDS -> chordExamples(exercise)
             // Tra i gradi del minore si sente sempre casa.
             exercise == Exercise.MINOR_DEGREES ->
                 Guided(factory.nextTonic(1), (listOf(Degree.ONE) + QuestionFactory.minorChoices(level(exercise))).distinct(), Mode.MINOR)
+            exercise == Exercise.MINOR_MELODY -> Guided(factory.nextTonic(1), Degree.entries, Mode.MINOR)
             exercise.stage > 6 -> advancedExamples(exercise)
             exercise == Exercise.CHANGED -> Examples(
                 exercise,
@@ -1208,9 +1209,9 @@ class AppViewModel(
         val tonic = factory.nextTonic(1, QuestionFactory.CHORD_TONICS)
         fun chords(vararg harmonies: Harmony) = ProgressionQuestion(exercise, tonic, harmonies.map(Voicing::close))
         val items = when (exercise) {
-            Exercise.CHORDS, Exercise.COLOR_CHORDS -> QuestionFactory.harmonies(exercise, level).map { harmony ->
+            Exercise.CHORDS, Exercise.COLOR_CHORDS, Exercise.MINOR_CHORDS -> QuestionFactory.harmonies(exercise, level).map { harmony ->
                 val chord = Voicing.close(harmony)
-                tr("${harmony.label}: il basso è ${DegreeNames.current.withArticle(harmony.root)}", "${harmony.label}: the bass is ${DegreeNames.current.withArticle(harmony.root)}") to ChordQuestion(tonic, chord, emptyList()).withBass(chord)
+                tr("${harmony.label}: il basso è ${harmony.rootName}", "${harmony.label}: the bass is ${harmony.rootName}") to ChordQuestion(tonic, chord, emptyList()).withBass(chord)
             }
             Exercise.BASS_LINE -> chords(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.DOMINANT).let {
                 listOf(tr("Tre accordi", "Three chords") to it.play(it.chords), tr("Solo il loro basso", "Just their bass") to it.bassLine(it.chords))
@@ -1222,7 +1223,8 @@ class AppViewModel(
             ).map { question -> question.answer.joinToString("–") { it.label } to question.play(question.chords) }
         }
         // La cadenza prima del primo esempio dà la tonalità.
-        return Examples(exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic).then(score, 0.4) else score })
+        val mode = if (exercise == Exercise.MINOR_CHORDS) Mode.MINOR else Mode.MAJOR
+        return Examples(exercise, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(tonic, mode).then(score, 0.4) else score })
     }
 
     private fun reference(first: Int, interval: Interval, up: Boolean): Score {
@@ -1329,7 +1331,7 @@ class AppViewModel(
                 is MissingQuestion -> question.tonic
                 is KeyIntervalQuestion -> question.tonic
                 // Nel registro del basso, come nella domanda.
-                is ChordQuestion -> question.tonic - 12
+                is ChordQuestion -> (question.tonic - 12).also { mode = question.mode }
                 is NewChordQuestion -> (question.tonic - 12).also { if (step == 6 && question.exercise == Exercise.FLAT_SEVEN_CHORD) mode = Mode.MINOR }
                 is ChromaticQuestion -> question.tonic
                 is NewKeyQuestion -> question.path.tonic
@@ -1501,7 +1503,7 @@ class AppViewModel(
         } else {
             when (val given = asking.selection) {
                 is Degree -> if (question is NumberQuestion) {
-                    confusions += listOf(question.answer, given).sorted().map(DegreeNames.current::withArticle).joined()
+                    confusions += listOf(question.answer, given).sorted().map(question.mode.names::withArticle).joined()
                 }
                 is Interval -> confusions += listOf(question.answer as Interval, given).sorted().map { it.definite }.joined()
                 is BluesChord -> confusions += listOf(question.answer as BluesChord, given).sorted().map { it.withArticle }.joined()

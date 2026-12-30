@@ -316,13 +316,14 @@ internal fun Listen(text: String, playing: Playing?, model: AppViewModel) {
 
 @Composable
 private fun GuidedContent(guided: Guided, playing: Playing?, model: AppViewModel) {
+    val names = guided.mode.names
     val list = guided.degrees.map(names::short)
     Title(if (guided.degrees == Degree.entries) tr("Ascolta tutta la scala", "Listen to the whole ") + (if (guided.mode == Mode.MINOR) tr(" minore", "minor ") else "") else tr("Ascolta ${list.joined()}", "Listen to ${list.joined()}"), 30)
     val one = names.withArticle(Degree.ONE).replaceFirstChar { it.uppercase() }
     fun name(degree: Degree) = names.withArticle(degree)
     val explanation = tr("$one è la nota di casa, quella di riposo. ", "$one is home, the note of rest. ") + when {
-        guided.mode == Mode.MINOR && Degree.THREE !in guided.degrees -> tr("In minore anche ${name(Degree.SIX)} e ${name(Degree.SEVEN)} sono mezzo tono più bassi.", "In minor, ${name(Degree.SIX)} and ${name(Degree.SEVEN)} are a half step lower too.")
-        guided.mode == Mode.MINOR && guided.degrees.size == 3 -> tr("In minore i numeri non cambiano, ma ${name(Degree.THREE)} è mezzo tono più basso: è lui a rendere scura la scala.", "In minor the numbers don’t change, but ${name(Degree.THREE)} is a half step lower: that’s what makes the scale dark.")
+        guided.mode == Mode.MINOR && Degree.THREE !in guided.degrees -> tr("In minore scendono di mezzo tono anche il 6 e il 7, che diventano ♭6 e ♭7.", "In minor the 6 and the 7 go down a half step too, and become ♭6 and ♭7.")
+        guided.mode == Mode.MINOR && guided.degrees.size == 3 -> tr("In minore il 3 scende di mezzo tono e diventa ♭3: è lui a rendere scura la scala. Il segno ♭ si legge «bemolle».", "In minor the 3 goes down a half step and becomes ♭3: that’s what makes the scale dark. The ♭ sign is read “flat”.")
         guided.degrees == Degree.entries -> tr("La scala sale di un passo alla volta e dopo ${name(Degree.SEVEN)} ritrova ${name(Degree.ONE)}, più in alto.", "The scale goes up one step at a time and after ${name(Degree.SEVEN)} it finds home again, higher up.")
         Degree.SEVEN in guided.degrees -> tr("La novità è ${name(Degree.SEVEN)}: sta appena sotto ${name(Degree.ONE)} più in alto e tende a salirci.", "What’s new is ${name(Degree.SEVEN)}: it sits just below the higher home and tends to rise to it.")
         Degree.SIX in guided.degrees -> tr("La novità è ${name(Degree.SIX)}: sta un passo sopra ${name(Degree.FIVE)} e tende a tornarci.", "What’s new is ${name(Degree.SIX)}: it sits one step above ${name(Degree.FIVE)} and tends to fall back to it.")
@@ -333,7 +334,7 @@ private fun GuidedContent(guided: Guided, playing: Playing?, model: AppViewModel
         else -> tr("${name(Degree.FIVE).replaceFirstChar { it.uppercase() }} sta quattro passi più in alto.", "${name(Degree.FIVE).replaceFirstChar { it.uppercase() }} sits four steps higher.")
     }
     Text(tr("$explanation Tocca i numeri colorati: qui non devi rispondere.", "$explanation Tap the colored steps: you don’t have to answer here."), style = body(17.sp, Palette.muted))
-    Stairs(guided.degrees, playing?.cue, 270.dp, Modifier.padding(vertical = 24.dp), model::playStep)
+    Stairs(guided.degrees, playing?.cue, 270.dp, Modifier.padding(vertical = 24.dp), model::playStep, mode = guided.mode)
     Listen(tr("Riascolta", "Listen again"), playing, model)
     SecondaryButton(tr("Sentili in un’altra tonalità", "Hear them in another key"), model::changeKey, Modifier.fillMaxWidth().padding(top = 12.dp))
 }
@@ -371,8 +372,8 @@ private val Examples.explanation
         Exercise.CHORD_NOTE -> if (items.size == 4 && items.last().first.contains("V")) tr("Sempre l’1, su quattro accordi diversi: la nota è identica, ma cambia ruolo.", "Always the 1, over four different chords: the note is identical, but its role changes.")
         else tr("Lo stesso accordo al pianoforte, ogni volta con un’altra nota sopra: è la più acuta, alla chitarra elettrica.", "The same chord on the piano, each time with another note over it: the highest one, on the electric guitar.") +
             if (items.size == 4) tr(" L’ultima è estranea: non fa parte dell’accordo.", " The last one is outside: it isn’t part of the chord.") else ""
-        Exercise.MODE -> tr("La stessa musica, prima in maggiore e poi in minore. Cambia soprattutto il 3.", "The same music, first in major and then in minor. What changes most is the 3.")
-        Exercise.MINOR_DEGREES -> ""
+        Exercise.MODE -> tr("La stessa musica, prima in maggiore e poi in minore. Cambia soprattutto il 3, che diventa ♭3.", "The same music, first in major and then in minor. What changes most is the 3, which becomes ♭3.")
+        Exercise.MINOR_DEGREES, Exercise.MINOR_MELODY -> ""
         Exercise.CHORD_TYPES -> tr("Dalla stessa fondamentale, senti le note una alla volta e poi insieme.", "From the same root, you’ll hear the notes one at a time and then together.")
         Exercise.INVERSIONS -> tr("Lo stesso accordo, ogni volta con un’altra sua nota al basso.", "The same chord, each time with another of its notes in the bass.")
         Exercise.COLOR_CHORDS -> tr("Le cifre minuscole indicano accordi minori. ", "Lowercase numerals mean minor chords. ") +
@@ -382,8 +383,11 @@ private val Examples.explanation
             3 -> tr(" La novità è l’ultima: dopo il V arriva il vi al posto del I.", " The last one is new: after the V comes the vi instead of the I.")
             else -> tr(" La novità è la plagale, che arriva al I dal IV.", " The plagal one is new: it reaches the I from the IV.")
         }
+        Exercise.MINOR_CHORDS -> if (items.size > 3) tr("Il i e il iv sono minori, gli altri tre sono maggiori.", "The i and the iv are minor, the other three are major.")
+        else if (items.first().first.startsWith("iv")) tr("Il iv è minore e si allontana da casa. Il ♭VII è maggiore e sta un tono sotto l’1.", "The iv is minor and moves away from home. The ♭VII is major and sits a whole step below the 1.")
+        else tr("In minore l’accordo di casa è i, minore. Il V è lo stesso che conosci, il ♭VI è maggiore e porta un po’ di luce.", "In minor, home is i, a minor chord. The V is the one you know, the ♭VI is major and brings in some light.")
         Exercise.COMPLETE -> tr("Questi giri si trovano in moltissime canzoni. Nelle domande manca un accordo: segui il basso per trovarlo.", "You’ll find these progressions in countless songs. In the questions one chord is missing: follow the bass to find it.") +
-            if (items.first().first.startsWith("i–")) tr(" In minore l’accordo di casa è i, e VI e VII sono maggiori.", " In minor, home is i, and VI and VII are major.") else ""
+            if (items.first().first.startsWith("i–")) tr(" In minore l’accordo di casa è i, e ♭VI e ♭VII sono maggiori.", " In minor, home is i, and ♭VI and ♭VII are major.") else ""
         Exercise.LOOP -> tr("Tre giri che hai già sentito molte volte, nella stessa tonalità.", "Three loops you’ve heard many times, in the same key.")
         Exercise.LOOP_START -> tr("Lo stesso giro può partire da accordi diversi: l’ordine resta uguale, ma cambia l’effetto. Senti quando arriva il I, l’accordo di riposo.", "The same loop can start from different chords: the order stays the same, but the effect changes. Listen for when the I, the chord of rest, arrives.")
         Exercise.WRITE_LOOP -> tr("Ora scrivi tu il giro, un accordo alla volta. Il basso dice quasi sempre qual è.", "Now you write the loop, one chord at a time. The bass almost always tells you which one it is.")
@@ -1328,16 +1332,16 @@ private fun NumberContent(asking: Asking, question: NumberQuestion, playing: Pla
     if (asking.aidVisible || answered) {
         Stairs(
             question.choices, playing?.cue, 190.dp, Modifier.padding(top = 18.dp),
-            onTap = model::playStep,
+            onTap = model::playStep, mode = question.mode,
         )
     }
     val many = question.choices.size > 3
-    DegreeChoices(question.choices, asking, model, if (many) 8.dp else 12.dp)
+    DegreeChoices(question.choices, asking, model, if (many) 8.dp else 12.dp, question.mode)
 }
 
 /** I gradi come risposte: un tocco basta. */
 @Composable
-internal fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppViewModel, spacing: Dp) {
+internal fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppViewModel, spacing: Dp, mode: Mode = Mode.MAJOR) {
     val many = choices.size > 3
     DegreeRows(choices, spacing, Modifier.padding(top = 18.dp)) { degree ->
         val corner = RoundedCornerShape(22.dp)
@@ -1351,7 +1355,7 @@ internal fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppView
                 .selectable(degree == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(degree) },
             horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
-        ) { DegreeLabel(degree, if (many) 25 else 34) }
+        ) { DegreeLabel(degree, if (many) 25 else 34, mode) }
     }
 }
 
@@ -1504,7 +1508,7 @@ internal fun VersionButtons(model: AppViewModel, labels: List<String> = listOf(t
 private fun RebuildContent(asking: Asking, question: RebuildQuestion, playing: Playing?, model: AppViewModel) {
     Title(if (question.exercise == Exercise.REBUILD) tr("Rimetti in ordine le note", "Put the notes back in order") else tr("Quali note hai sentito?", "Which notes did you hear?"))
     Listen(tr("Tonalità e melodia", "Key and melody"), playing, model)
-    DegreeSequence(asking, question, question.choices, question.choices, playing, model)
+    DegreeSequence(asking, question, question.choices, question.choices, playing, model, mode = question.mode)
 }
 
 @Composable
@@ -1521,10 +1525,10 @@ private fun ProgressionContent(asking: Asking, question: ProgressionQuestion, pl
  */
 @Composable
 internal fun DegreeSequence(
-    asking: Asking, question: TileQuestion, tiles: List<Any>, degrees: List<Degree>, playing: Playing?, model: AppViewModel, roman: Boolean = false,
+    asking: Asking, question: TileQuestion, tiles: List<Any>, degrees: List<Degree>, playing: Playing?, model: AppViewModel, roman: Boolean = false, mode: Mode = Mode.MAJOR,
 ) {
     fun degree(tile: Any?) = degrees[tiles.indexOf(tile)]
-    fun name(degree: Degree) = if (roman) Harmony.MAIN.first { it.root == degree }.label else names.short(degree)
+    fun name(degree: Degree) = if (roman) Harmony.MAIN.first { it.root == degree }.label else mode.names.short(degree)
     val answer = question.answer.map(::degree)
     val placed = (asking.selection as? List<*>).orEmpty().map(::degree)
     val shown = if (asking.feedback != null && playing?.clip == Clip.RIGHT) answer else placed
@@ -1571,7 +1575,7 @@ internal fun DegreeSequence(
                 .clickable(role = Role.Button) { model.addTile(tiles[degrees.indexOf(degree)]) },
             horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
-        ) { if (roman) Text(name(degree), style = display(34.sp, Palette.onTile)) else DegreeLabel(degree, if (many) 25 else 34) }
+        ) { if (roman) Text(name(degree), style = display(34.sp, Palette.onTile)) else DegreeLabel(degree, if (many) 25 else 34, mode) }
     }
     if (asking.feedback == null) {
         Text(
@@ -1589,7 +1593,7 @@ private fun ChordContent(asking: Asking, question: ChordQuestion, playing: Playi
     Title(tr("Quale accordo è l’ultimo?", "Which chord is the last one?"))
     Listen(tr("Tonalità e accordo", "Key and chord"), playing, model)
     if (asking.aidVisible || answered) {
-        Stairs(question.choices.map { it.root }, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
+        Stairs(question.choices.map { it.root }, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep, mode = question.mode)
         if (!answered) AidText(tr("Dopo l’accordo senti il suo basso da solo: su quale grado sta?", "After the chord you’ll hear its bass on its own: which degree is it on?"))
     }
     HarmonyChoices(question.choices, asking, model)
@@ -1617,7 +1621,7 @@ internal fun HarmonyChoices(choices: List<Harmony>, asking: Asking, model: AppVi
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(harmony.label, style = display(if (many) 28.sp else 36.sp, Palette.onTile), maxLines = 1)
+                Text(harmony.label, style = display(if (!many) 36.sp else if (choices.size > 4 && harmony.label.length > 3) 22.sp else 28.sp, Palette.onTile), maxLines = 1, softWrap = false)
                 val kind = if (harmony.target == null) tr("minore", "minor") else tr("dominante", "dominant")
                 if (bass) Text(if (sameRoot) kind else tr("basso ${harmony.rootLabel}", "bass ${harmony.rootLabel}"), style = body(14.sp, Palette.onTile, FontWeight.SemiBold), maxLines = 1)
             }

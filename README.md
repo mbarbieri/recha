@@ -2,7 +2,7 @@
 
 **[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.51 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.52 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -59,6 +59,8 @@ Some of the exercises:
 - **Rebuild the progression.** A cadence, then three or four chords to line up by following the bass.
 - **Which note is over the chord?** A cadence, then a piano chord with an electric guitar note over it: is the note the root, the third, the fifth, or a note that isn't in the chord?
 - **How does it end?** A cadence for the key, then a phrase of four chords: does it close (perfect or plagal cadence), stop on the V (half) or go to the vi instead (deceptive)?
+- **Melody in minor.** A cadence in minor, then three to five notes to write with tiles from 1 to ♭7.
+- **Chords in minor.** A cadence in minor, then a chord: i, iv, V, ♭VI or ♭VII?
 - **Complete the progression.** Four chords, in major or minor: one is missing, which one?
 - **Between the degrees.** A cadence, then a note outside the scale: is it the ♭3, the ♯4 or the ♭7?
 - **Where does home go?** The music changes key: which degree of the old scale is the new home?

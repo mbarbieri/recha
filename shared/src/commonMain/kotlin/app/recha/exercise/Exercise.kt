@@ -182,7 +182,11 @@ enum class Exercise(
         7, "Che colore ha?" en "What color is it?",
         listOf("Gli accordi" en "The chords", "Melodia e accordo" en "Melody and chord", "Solo la melodia" en "Melody only"),
     ),
-    MINOR_DEGREES(7, "I gradi in minore" en "Minor scale degrees", listOf("1, 3 o 5" en "1, 3 or 5", "5, 6 o 7" en "5, 6 or 7", "Da 1 a 7" en "From 1 to 7")),
+    MINOR_DEGREES(7, "I gradi in minore" en "Minor scale degrees", listOf("1, ♭3 o 5" en "1, ♭3 or 5", "5, ♭6 o ♭7" en "5, ♭6 or ♭7", "Tutta la scala" en "The whole scale")),
+    MINOR_MELODY(
+        7, "Melodia in minore" en "Melody in minor",
+        listOf("Tre note" en "Three notes", "Quattro note" en "Four notes", "Cinque note" en "Five notes"),
+    ),
     CHORD_TYPES(
         7, "Che tipo di accordo è?" en "What type of chord is it?",
         listOf("Maggiore, minore, settima" en "Major, minor, seventh", "Tre accordi di settima" en "Three seventh chords", "Tutti e cinque" en "All five"),
@@ -196,6 +200,7 @@ enum class Exercise(
         7, "Come finisce?" en "How does it end?",
         listOf("Si chiude o resta sospesa" en "Closed or left hanging", "Anche la sorpresa" en "The surprise too", "Tutti e quattro i finali" en "All four endings"),
     ),
+    MINOR_CHORDS(7, "Accordi in minore" en "Chords in minor", listOf("i, V o ♭VI" en "i, V or ♭VI", "iv, V o ♭VII" en "iv, V or ♭VII", "Tutti e cinque" en "All five")),
     COMPLETE(
         7, "Completa il giro" en "Complete the progression",
         listOf("In maggiore" en "In major", "In minore" en "In minor", "Con i rivolti" en "With inversions"),
@@ -367,7 +372,7 @@ enum class Exercise(
     ),
     MISSING_CHORD(
         19, "Quale accordo manca?" en "Which chord is missing?",
-        listOf("Con il iii" en "With the iii", "Con il ♭VII" en "With the ♭VII", "In minore, con il III" en "In minor, with the III"), track = Track.LOOPS,
+        listOf("Con il iii" en "With the iii", "Con il ♭VII" en "With the ♭VII", "In minore, con il ♭III" en "In minor, with the ♭III"), track = Track.LOOPS,
     ),
     MINOR_OR_DOMINANT(
         20, "Minore o dominante?" en "Minor or dominant?",
@@ -454,10 +459,12 @@ enum class Exercise(
             PROGRESSION -> BASS_LINE
             MODE -> MINOR_DEGREES
             MINOR_DEGREES -> MODE
+            MINOR_MELODY -> MINOR_DEGREES
             CHORD_TYPES -> MODE
             INVERSIONS -> COLOR_CHORDS
             COLOR_CHORDS -> COMPLETE
             ENDING -> COLOR_CHORDS
+            MINOR_CHORDS -> COLOR_CHORDS
             COMPLETE -> COLOR_CHORDS
             OUTSIDE -> CHROMATIC
             CHROMATIC -> OUTSIDE
@@ -521,7 +528,7 @@ enum class Exercise(
     /** Dopo il percorso può farsi più lungo o più fine dell'ultimo gradino richiesto. */
     val goesBeyond
         get() = levelWords.size > required ||
-            this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
+            this in setOf(MEMORY, MELODY, REBUILD, DEGREE_MELODY, CHANGED, SCALE_MELODY, MINOR_MELODY, BASS_LINE, PROGRESSION, OUTSIDE)
 
     /** Un esercizio sui modi, sopra la nota di fondo. */
     val modal get() = stage in 12..13
@@ -535,7 +542,7 @@ enum class Exercise(
     /** Al secondo gradino presenta un grado, un accordo o una tonalità mai sentiti. */
     val newAtTwo
         get() = this in setOf(
-            NUMBER, DEGREES, SCALE_DEGREES, CHORDS, MINOR_DEGREES, CHORD_TYPES, COLOR_CHORDS, COMPLETE, CHROMATIC, NEW_KEY,
+            NUMBER, DEGREES, SCALE_DEGREES, CHORDS, MINOR_DEGREES, CHORD_TYPES, COLOR_CHORDS, MINOR_CHORDS, COMPLETE, CHROMATIC, NEW_KEY,
             BLUES_CHORDS, FIND_NOTE, MAJOR_NOTE,
         )
 
@@ -796,10 +803,11 @@ data class RebuildQuestion(
     override val answer: List<Degree>,
     val choices: List<Degree>,
     override val exercise: Exercise = Exercise.REBUILD,
+    val mode: Mode = Mode.MAJOR,
 ) : TileQuestion {
-    override fun tile(tile: Any) = (tile as Degree).let { melody(listOf(tonic + it.semitones), cues = listOf(it.step)) }
-    fun play(degrees: List<Degree>) = melody(degrees.map { tonic + it.semitones })
-    override val sound get() = cadence(tonic).then(play(answer), PAUSE_AFTER_CADENCE)
+    override fun tile(tile: Any) = (tile as Degree).let { melody(listOf(tonic + scale(it.step, mode)), cues = listOf(it.step)) }
+    fun play(degrees: List<Degree>) = melody(degrees.map { tonic + scale(it.step, mode) })
+    override val sound get() = cadence(tonic, mode).then(play(answer), PAUSE_AFTER_CADENCE)
 }
 
 /** Si risponde con l'altezza cantata, in semitoni MIDI. [answer] è la tonica: vale in ogni ottava. */
@@ -1136,13 +1144,14 @@ data class ChordQuestion(
     override val exercise: Exercise = Exercise.CHORDS,
 ) : Question {
     override val answer get() = chord.harmony
+    val mode get() = if (exercise == Exercise.MINOR_CHORDS) Mode.MINOR else Mode.MAJOR
 
     /** Un accordo e poi il suo basso da solo. */
     fun withBass(chord: Voicing) = chord.harmony.root.step.let { step ->
         chord.score(tonic, 1.6, step).then(melody(listOf(chord.bass(tonic)), 1.0, listOf(step)), 0.3)
     }
-    override val sound get() = cadence(tonic).then(chord.score(tonic, 1.6, null), PAUSE_AFTER_CADENCE)
-    override val aidedSound get() = cadence(tonic).then(withBass(chord), PAUSE_AFTER_CADENCE)
+    override val sound get() = cadence(tonic, mode).then(chord.score(tonic, 1.6, null), PAUSE_AFTER_CADENCE)
+    override val aidedSound get() = cadence(tonic, mode).then(withBass(chord), PAUSE_AFTER_CADENCE)
 }
 
 /** Cadenza, poi tre o quattro accordi da rimettere in fila: solo il loro basso in «Scrivi il basso», interi nell'altro esercizio. */

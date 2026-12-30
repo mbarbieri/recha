@@ -170,6 +170,10 @@ private fun over(label: Words, harmony: Harmony, vararg notes: Int) = TheoryExam
     listOf(0, 2, 4).map { (harmony.root.step + it).mod(7) },
 )
 
+/** Accordi in fila, scritti con i numeri romani. */
+private fun progression(label: Words, text: String, mode: Mode = Mode.MAJOR) =
+    Loops.of(text, mode).let { TheoryExample(label, chords(it.map(Voicing::close), THEORY_TONIC, 1.1), chords = it) }
+
 /** Una frase di quattro accordi, tutte con lo stesso inizio. */
 private fun ending(label: Words, text: String) = Loops.of(text).let { TheoryExample(label, EndingQuestion.play(it, THEORY_TONIC, listOf(0, 2, 4)), chords = it) }
 
@@ -389,8 +393,8 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
         "La scala minore" en "The minor scale", Exercise.MODE,
         TheoryPage(
             "La scala minore" en "The minor scale",
-            "Parte dalla stessa tonica, ma il *3*, il *6* e il *7* sono mezzo tono più bassi. Per questo ha un suono più scuro." en
-                "It starts from the same tonic, but the *3*, the *6* and the *7* are a half step lower. That’s why it sounds darker.",
+            "Parte dalla stessa tonica, ma il 3, il 6 e il 7 scendono di mezzo tono: diventano *♭3*, *♭6* e *♭7*. Il segno ♭ si legge «bemolle». Il suono è più scuro." en
+                "It starts from the same tonic, but the 3, the 6 and the 7 go down a half step: they become *♭3*, *♭6* and *♭7*. The ♭ sign is read “flat”. It sounds darker.",
             Picture.KEYS, played("Maggiore" en "Major", scaleKeys(Mode.MAJOR), seconds = 0.45), played("Minore" en "Minor", scaleKeys(Mode.MINOR), seconds = 0.45),
         ),
         TheoryPage(
@@ -432,6 +436,21 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             bass("Il basso fa un passo" en "The bass takes a step", Voicing.close(Harmony.TONIC), Voicing.close(Harmony.DOMINANT).copy(inversion = 1, lowBass = true), Voicing.close(Harmony.TONIC)),
         ),
     ),
+    MINOR_IN_MAJOR(
+        "Il ii e il vi" en "The ii and the vi", Exercise.COLOR_CHORDS,
+        TheoryPage(
+            "Il ii" en "The ii",
+            "Anche una tonalità maggiore ha accordi *minori*, scritti in cifre minuscole. Il *ii* sta sul 2 e di solito prepara il V." en
+                "A major key has *minor* chords too, written in lowercase numerals. The *ii* sits on the 2 and usually leads to the V.",
+            Picture.NONE, progression("Dal I al V" en "From I to V", "I V I"), progression("Passando dal ii" en "By way of the ii", "I ii V I"), start = 1,
+        ),
+        TheoryPage(
+            "Il vi" en "The vi",
+            "Il *vi* sta sul 6 e ha *due note in comune* con il I: gli somiglia, ma è più scuro." en
+                "The *vi* sits on the 6 and shares *two notes* with the I: it resembles it, but it’s darker.",
+            Picture.NONE, progression("Dal I al vi" en "From I to vi", "I vi"), progression("Nel giro di do" en "In the ’50s progression", "I vi IV V"),
+        ),
+    ),
     CADENCES(
         "Le cadenze" en "Cadences", Exercise.ENDING,
         TheoryPage(
@@ -451,6 +470,21 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             "Si torna al I anche dal IV: è la cadenza *plagale*, quella dell’«Amen» cantato in chiesa. Il 7, la nota che tira verso l’1, qui non c’è." en
                 "You can also come back to the I from the IV: that’s the *plagal* cadence, the “Amen” sung in church. The 7, the note that pulls to the 1, isn’t there.",
             Picture.NONE, ending("Perfetta" en "Perfect", "I vi V I"), ending("Plagale" en "Plagal", "I vi IV I"), start = 1,
+        ),
+    ),
+    MINOR_HARMONY(
+        "Gli accordi in minore" en "Chords in minor", Exercise.MINOR_CHORDS,
+        TheoryPage(
+            "Il V in minore" en "The V in minor",
+            "Con le note della scala minore il V sarebbe minore, *v*, e tirerebbe poco verso casa. Di solito il ♭7 *sale di mezzo tono* e torna 7: così il V è maggiore." en
+                "With the notes of the minor scale the V would be minor, *v*, and pull only weakly toward home. Usually the ♭7 *rises a half step* back to 7, which makes the V major.",
+            Picture.NONE, progression("Con il ♭7" en "With the ♭7", "i iv v i", Mode.MINOR), progression("Con il 7" en "With the 7", "i iv V i", Mode.MINOR),
+        ),
+        TheoryPage(
+            "Tornare a casa a passi" en "Walking back home",
+            "In minore la casa è *i*, un accordo minore, come il iv. Il *♭VI* e il *♭VII* sono maggiori e stanno appena sotto casa: ci si torna un passo alla volta." en
+                "In minor, home is *i*, a minor chord, and so is the iv. The *♭VI* and the *♭VII* are major and sit just below home: you walk back one step at a time.",
+            Picture.NONE, progression("Con il V" en "With the V", "i iv V i", Mode.MINOR), progression("A passi" en "Step by step", "i ♭VI ♭VII i", Mode.MINOR), start = 1,
         ),
     ),
     ACCIDENTALS(
