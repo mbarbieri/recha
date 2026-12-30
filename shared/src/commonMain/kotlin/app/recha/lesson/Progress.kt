@@ -32,6 +32,8 @@ data class Skill(
     val lastHeard: LocalDate? = null,
     /** Oltre il livello a cui si è arrivati: si può provare, ma non cambia niente. */
     val ahead: Boolean = false,
+    /** Aggiunto quando il percorso era già finito, e ancora da imparare. */
+    val added: Boolean = false,
 )
 
 /** Il tema di questa settimana, suggerito dai punti deboli o [chosen] da chi usa l'app. */
@@ -108,10 +110,14 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
             lastWrong = store.getString("risposte_$name", "")!!.endsWith("0"),
             fromTest = due != null && store.getBoolean("dal_test_$name", false) && history.size < MASTERY_WINDOW,
             lastHeard = store.getString("sentito_$name", null)?.let(LocalDate::parse),
+            added = due == null && store.getBoolean("aggiunto_$name", false),
         )
     }
 
     fun skills() = Exercise.entries.map(::skill)
+
+    /** Il percorso era già finito e la sessione comincia a insegnare questo esercizio. */
+    fun markAdded(exercise: Exercise) = store.edit { putBoolean("aggiunto_${exercise.name}", true) }
 
     /** L'esercizio è stato incontrato, anche solo rispondendo con un aiuto. */
     fun markIntroduced(exercise: Exercise) = store.edit { putBoolean("incontrato_${exercise.name}", true) }

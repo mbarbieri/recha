@@ -54,6 +54,7 @@ import app.recha.exercise.MissingQuestion
 import app.recha.exercise.NewChordQuestion
 import app.recha.exercise.NewKeyQuestion
 import app.recha.exercise.NumberQuestion
+import app.recha.exercise.Option
 import app.recha.exercise.OptionQuestion
 import app.recha.exercise.PowerChordQuestion
 import app.recha.exercise.ProgressionQuestion
@@ -95,6 +96,7 @@ import app.recha.lesson.Milestone
 import app.recha.lesson.Progress
 import app.recha.lesson.Reading
 import app.recha.lesson.Tab
+import app.recha.lesson.Topic
 import app.recha.lesson.Theme
 import app.recha.lesson.TrackRating
 import app.recha.music.Bar
@@ -427,6 +429,35 @@ class AppTest {
         shot("oltre_il_livello_fine")
         model.goHome()
         assertTrue(progress.skills().none { it.introduced })
+    }
+
+    /** Le schermate della nota sull'accordo che gli altri test non mostrano. */
+    private fun chordNotes(name: String) {
+        progress.markWelcomed()
+        openAll()
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        for (level in listOf(1, 3, 4)) for (foreign in if (level == 1) listOf(false) else listOf(true, false)) {
+            fun outside() = asking().question.let { it.answer == Option.FOREIGN }
+            do { model.goHome(); practice(Exercise.CHORD_NOTE, level); model.next() } while (outside() != foreign)
+            if (!foreign) shot("${name}_${level}_domanda")
+            compose.onNodeWithText("Fondamentale").performScrollTo()
+            answer(wrong(asking()))
+            passTime(1_000)
+            shot("${name}_${level}_${if (foreign) "estranea" else "errore"}")
+        }
+        model.goHome()
+        model.openTheory(Topic.CHORD_ROLES)
+        repeat(3) { shot("${name}_teoria_${it + 1}"); if (it < 2) model.turnPage() }
+    }
+
+    @Test fun notaSullAccordo() = chordNotes("nota_accordo")
+
+    @Test @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun notaSullAccordoSuUnTelefonoPiccolo() = chordNotes("nota_accordo_piccolo")
+
+    @Test fun notaSullAccordoAlBuio() {
+        model.setAppearance(Appearance.DARK)
+        chordNotes("nota_accordo_buio")
     }
 
     @Test fun percorsoChitarra() {

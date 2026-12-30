@@ -2,7 +2,7 @@
 
 **[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.47 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.48 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -10,7 +10,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 
 - **Today's lesson:** 12 questions chosen from your progress. First a review, then a new exercise, then mixed questions.
 - **A bit of theory:** when a new topic arrives, two or three short pages explain it before its first exercise, one idea and one sound at a time: what home is and why it's called the tonic, half steps, intervals, chords, keys.
-  There are 14 short lessons across the eight levels, and 20 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
+  There are 15 short lessons across the eight levels, and 20 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
 - **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
@@ -38,6 +38,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **Skill score:** from 0 to 1000, at the top of Progress. It measures how good you are, not how much you play: what counts is the stage you've reached and your last 20 answers in each exercise.
   Old mistakes can be won back, days off cost nothing, and 1000 takes all eight levels without a recent mistake. In the daily session, missing a question harder than the path costs nothing.
   At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. Each optional path adds up to 100 extra points, shown next to the score (850 +100): they do not count towards the 1000, and turning a path off keeps them.
+- **New exercises on a finished path:** if a later version adds an exercise to the eight levels, the daily session teaches it, starting with its theory. The score has room for it, so it dips a little until you learn it.
 - **Your statistics:** in Progress, a chart of your score day by day, the lessons you have done, your longest streak, and which scale degrees you recognize best and which ones you mix up.
 - **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it.
 
@@ -53,6 +54,7 @@ Some of the exercises:
 - **Intervals going up, going down, together.** Two notes: a second, a third, a fifth? At first, reference songs help.
 - **Follow the top voice, follow the bass.** Two chords: does that voice go up, stay or go down?
 - **Which chord is it?** A cadence, then a chord: I, IV or V?
+- **Which note is over the chord?** A cadence, then a piano chord with an electric guitar note over it: is the note the root, the third, the fifth, or a note that isn't in the chord?
 - **Rebuild the progression.** A cadence, then three or four chords to line up by following the bass.
 - **Complete the progression.** Four chords, in major or minor: one is missing, which one?
 - **Between the degrees.** A cadence, then a note outside the scale: is it the ♭3, the ♯4 or the ♭7?
@@ -98,7 +100,7 @@ Android and the web share almost everything, with Kotlin Multiplatform and Compo
 - `text/Language.kt`: the two languages. Every text is written in the code in both, side by side: `tr("Giusto!", "Correct!")` for text shown right away, `"Casa" en "Home"` for text kept in memory.
 - `music/`: degrees, melodies, cadences, rhythms, chords, intervals with their songs, famous melodies to write down (`Phrase.kt`). All the tunes are in the public domain. To switch from numbers to do, re, mi, change `DegreeNames.current`.
 - `audio/`: `SampleRenderer` builds the audio from samples; `AndroidPlayer` and `WebPlayer` play it and report which note is sounding.
-- `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`), question generation and explanations of mistakes.
+- `exercise/`: the list of exercises (questions for levels 7 and 8 are in `MinorQuestions.kt` and `RealMusicQuestions.kt`, the note over a chord in `ChordNote.kt`), question generation and explanations of mistakes.
 - `lesson/`: `LessonPlan` chooses what to do today, `Progress` saves stages, reviews and days.
 - `lesson/Theory.kt`, `lesson/OptionalTheory.kt` (guitar, rhythm and chord loops) and `ui/TheoryUi.kt`: the short theory lessons, their pages and drawings. Each one is tied to the exercise it introduces.
 - `lesson/Backup.kt`: the progress file, one value per line. Every new value saved by `Progress` must be listed there too, or it would be left out; `BackupTest` checks it.

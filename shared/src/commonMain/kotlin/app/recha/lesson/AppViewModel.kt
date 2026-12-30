@@ -17,6 +17,7 @@ import app.recha.exercise.BluesScaleQuestion
 import app.recha.exercise.ChangedBarQuestion
 import app.recha.exercise.ChangedQuestion
 import app.recha.exercise.ChordQualityQuestion
+import app.recha.exercise.ChordNoteQuestion
 import app.recha.exercise.ChordQuestion
 import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
@@ -376,7 +377,7 @@ class AppViewModel(
         openStages()
         val finished = pathFinished()
         return HomeScreen(
-            tab, progress.skills(), plan().let { if (finished) it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
+            tab, progress.skills(), plan().let { if (finished) it.newcomer ?: it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
             guitar(), rhythm(), loops(), innerEar(), progress.rating(), progress.stats(),
@@ -387,15 +388,17 @@ class AppViewModel(
         screen = RatingScreen(progress.rating())
     }
 
-    private fun guitar() = Guitar(progress.guitar, progress.guitar || pathFinished() || done(6), progress.leftHanded)
+    private fun guitar() = Guitar(progress.guitar, progress.guitar || available(Track.GUITAR, 6), progress.leftHanded)
 
-    private fun rhythm() = OptionalPath(progress.rhythm, progress.rhythm || pathFinished() || done(3))
+    private fun rhythm() = OptionalPath(progress.rhythm, progress.rhythm || available(Track.RHYTHM, 3))
 
-    private fun loops() = OptionalPath(progress.loops, progress.loops || pathFinished() || done(7))
+    private fun loops() = OptionalPath(progress.loops, progress.loops || available(Track.LOOPS, 7))
 
-    private fun innerEar() = OptionalPath(progress.innerEar, progress.innerEar || pathFinished() || done(3))
+    private fun innerEar() = OptionalPath(progress.innerEar, progress.innerEar || available(Track.INNER_EAR, 3))
 
-    private fun done(stage: Int) = plan().testStage.let { it == null || it > stage }
+    /** Un percorso facoltativo si può accendere quando il livello [after] è completo. Da lì in poi resta aperto, anche se a quel livello si aggiunge un esercizio. */
+    private fun available(track: Track, after: Int) =
+        pathFinished() || plan().testStage.let { it == null || it > after } || Exercise.entries.filter { it.stage == after + 1 || it.stage == track.stages.first }.none(progress::isAhead)
 
     fun openSettings() {
         screen = SettingsScreen(
@@ -538,9 +541,10 @@ class AppViewModel(
         laddersBefore = Theme.entries.associateWith(progress::ladder)
         val plan = plan()
         // Un percorso facoltativo si può ancora stare imparando: conta le lezioni come nel percorso.
-        focus = plan.extraFocus
+        focus = plan.newcomer ?: plan.extraFocus
         // I percorsi facoltativi accesi si alternano, una sessione per uno.
-        sessionTrack = plan.extraTrack
+        sessionTrack = if (plan.newcomer != null) Track.MAIN else plan.extraTrack
+        plan.newcomer?.let(progress::markAdded)
         val steps = SessionPlan(progress.skills(), progress.weekTheme().theme, progress.today(), progress.skipsTapping, random, plan.extraSteps()).steps()
         start(SESSION, steps)
     }
@@ -771,6 +775,7 @@ class AppViewModel(
             // Dopo ogni nota si sente anche dove si ferma; dopo gli accordi, la voce da seguire.
             exercise == Exercise.PULL || exercise == Exercise.TOP_VOICE || exercise == Exercise.BASS_VOICE ->
                 Examples(exercise, options!!.map { it.label to factory.question(exercise, 1, it).aidedSound })
+            exercise == Exercise.CHORD_NOTE -> chordNoteExamples()
             exercise.stage == 6 || exercise == Exercise.COLOR_CHORDS -> chordExamples(exercise)
             // Tra i gradi del minore si sente sempre casa.
             exercise == Exercise.MINOR_DEGREES ->
@@ -810,6 +815,19 @@ class AppViewModel(
                 Examples(exercise, listOf(tr("Una melodia", "A melody") to phrase(steps.map { tonic + scale(it) }), tr("La sua nota di casa", "Its home") to home))
             }
         }
+    }
+
+    private fun chordNoteExamples(): Examples {
+        val question = factory.question(Exercise.CHORD_NOTE, level(Exercise.CHORD_NOTE)) as ChordNoteQuestion
+        val names = DegreeNames.current
+        val items = if (question.before == null) question.options.map { option ->
+            question.stepOf(option).let { "${option.label}: ${names.withArticle(Degree.at(it))}" to question.over(it) }
+        } else listOf(Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.SUBMEDIANT, Harmony.DOMINANT).map { harmony ->
+            // Sempre l'1, così cambia solo l'accordo.
+            val home = question.copy(chord = Voicing.close(harmony), step = 7, before = null)
+            tr("L’1 sul ${harmony.label}: ${home.answer.label.midSentence()}", "The 1 over ${harmony.label}: ${home.answer.label.midSentence()}") to home.over(home.step)
+        }
+        return Examples(Exercise.CHORD_NOTE, items.mapIndexed { i, (name, score) -> name to if (i == 0) cadence(question.tonic).then(score, 0.4) else score })
     }
 
     private fun innerEarExamples(exercise: Exercise): Content = when (val question = factory.question(exercise, level(exercise))) {

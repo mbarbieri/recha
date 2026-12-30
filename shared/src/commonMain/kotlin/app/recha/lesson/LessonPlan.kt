@@ -96,11 +96,22 @@ class LessonPlan(
     /** Vero quando negli otto livelli non resta niente da imparare. */
     val pathFinished = mainFocus == null
 
+    /**
+     * Un esercizio degli otto livelli ancora da imparare quando il percorso è già finito, perché è stato aggiunto dopo: lo insegna la sessione.
+     * La prima volta passa davanti ai percorsi facoltativi, poi si dà il turno con loro.
+     */
+    val newcomer: Exercise? = main.firstOrNull { !it.introduced || it.added }
+        ?.takeIf { !it.introduced || extraTrack == null || last != Track.MAIN }?.exercise
+
     /** L'esercizio al centro della lezione, o null quando tutto è acquisito. */
     val focus: Exercise? = turns.firstNotNullOfOrNull { focuses[it] }
 
-    /** Le quattro domande di [extraTrack] nella sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza percorsi facoltativi. */
+    /** Le quattro domande di [extraTrack] nella sessione quotidiana, con l'ascolto se l'esercizio è nuovo. Nessuna senza percorsi facoltativi. Prima di loro viene [newcomer]. */
     fun extraSteps(): List<Step> {
+        if (newcomer != null) {
+            val met = skills.first { it.exercise == newcomer }.introduced
+            return (if (met) listOf(GuidedListening(newcomer)) + List(3) { Ask(TODAY, newcomer) } else novelty(newcomer)) + Ask(TODAY, newcomer)
+        }
         val track = extraTrack ?: return emptyList()
         val phase = when (track) { Track.GUITAR -> GUITAR; Track.RHYTHM -> RHYTHM; Track.INNER_EAR -> INNER_EAR; else -> LOOPS }
         val known = (due + introduced.shuffled(random)).filter { it.exercise.track == track }.map { it.exercise }.distinct()
