@@ -47,6 +47,7 @@ import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonScreen
 import app.recha.lesson.RatingScreen
 import app.recha.lesson.Reading
+import app.recha.lesson.RhythmOfferScreen
 import app.recha.lesson.SettingsScreen
 import app.recha.lesson.Tab
 import app.recha.lesson.TheoryScreen
@@ -64,6 +65,7 @@ fun RechaApp(model: AppViewModel, files: Files = Files.none) {
         is LessonScreen -> (screen.content as? Reading).let { if (it != null) TheoryLesson(it, screen, model) else Lesson(screen, model) }
         is TheoryScreen -> TheoryAgain(screen.reading, model)
         is EndScreen -> End(screen, model)
+        is RhythmOfferScreen -> RhythmOffer(screen, model)
     }
     ImportDialogs(model)
 }

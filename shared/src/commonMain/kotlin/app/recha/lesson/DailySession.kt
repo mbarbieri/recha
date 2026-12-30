@@ -73,16 +73,22 @@ data class Ladder(val step: Int = 1, val run: Int = 0) {
     }
 }
 
-/** Come cambia una domanda della sessione. Con [beyond] è più lunga, o più fine, dell'ultimo gradino del percorso. */
+/** Come cambia una domanda della sessione, o un ripasso delle lezioni. Con [beyond] è più lunga, o più fine, dell'ultimo gradino del percorso. */
 data class Variation(val instrument: Instrument, val speed: Double, val beyond: Boolean) {
     companion object {
         private val SPEEDS = listOf(1.0, 1.25, 1.4, 1.6)
 
+        /** Per seguire il tempo serve un attacco netto. */
+        private fun instrument(exercise: Exercise, random: Random) =
+            (Instrument.VARIED - setOfNotNull(Instrument.CLARINET.takeIf { Theme.of(exercise) == Theme.RHYTHM })).random(random)
+
+        /** In un ripasso delle lezioni cambia solo lo strumento: si riconosce la musica, non il suono del pianoforte. */
+        fun review(exercise: Exercise, random: Random) = Variation(instrument(exercise, random), speed = 1.0, beyond = false)
+
         fun of(exercise: Exercise, step: Int, random: Random): Variation {
             val beyond = step >= 3 && exercise.goesBeyond
             return Variation(
-                // Per seguire il tempo serve un attacco netto.
-                instrument = (Instrument.VARIED - setOfNotNull(Instrument.CLARINET.takeIf { Theme.of(exercise) == Theme.RHYTHM })).random(random),
+                instrument = instrument(exercise, random),
                 speed = when {
                     // La velocità di chi batte si misura su quella scritta nella domanda.
                     exercise.tapping -> 1.0

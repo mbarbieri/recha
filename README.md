@@ -2,7 +2,7 @@
 
 **[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.52 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.53 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -14,7 +14,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **Moving on:** a level opens when you've reached the last stage of every exercise before it. If an exercise won't budge after three lessons you can leave it behind, but two at most: with more, the lessons go back to them, in turns, with the examples to listen to again.
   When a stage brings in a new degree or chord, you hear it in a lesson before any question asks about it.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
-- **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day.
+- **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day. From level 4 on, the instrument changes in the reviews and in the mixed questions about acquired skills, so you learn the music and not the sound of the piano.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
   the test ends at the third mistake. Skipped skills come back in the reviews.
 - **Daily session:** after level 8, 12 new questions every day: four reviews, four on the theme of the week,
@@ -22,7 +22,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
   you go up after three correct answers in a row and down after every mistake. At the bottom of the Path you can try it without touching your progress.
 - **Guitar path:** optional, turned on in Settings after level 6; you can try the exercises before that. It is still one lesson a day,
   alternating between the normal path and the guitar; in the daily session four questions out of twelve are about the guitar. First the blues, then the modes. You answer on the screen only.
-- **Rhythm path:** optional, turned on in Settings after level 3, with the same rules; the optional paths you turn on take turns with the normal one. The first part is about long notes and rests:
+- **Rhythm path:** optional, offered once at the end of level 3 and turned on there or in Settings, with the same rules; the optional paths you turn on take turns with the normal one. The first part is about long notes and rests:
   count the music in 3 or 4, tell how many beats a note lasts, build a bar with half notes, rests and dotted quarters. Each tile is as wide as it lasts, and carries its real name; a plain explanation comes with the first listening. The second part goes inside the beat, with sixteenth notes and triplets:
   tell whether a beat is split into two, three or four, recognize a group of sixteenths inside a bar, and repeat fast notes by tapping. The third part is about syncopation:
   tell notes on the beat from notes off the beat, pick the right bar among three similar ones, build a bar with a syncopation. The fourth and last part is about 3/4 and 6/8:

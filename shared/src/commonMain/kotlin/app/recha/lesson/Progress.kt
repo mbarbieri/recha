@@ -388,6 +388,11 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         get() = store.getBoolean("percorso_ritmo", false)
         set(value) = store.edit { putBoolean("percorso_ritmo", value) }
 
+    /** La schermata che propone il percorso ritmo si è già vista: compare una volta sola. */
+    var rhythmOffered: Boolean
+        get() = store.getBoolean("ritmo_proposto", false)
+        set(value) = store.edit { putBoolean("ritmo_proposto", value) }
+
     /** I giri di accordi sono accesi. Spegnerli non cancella niente. */
     var loops: Boolean
         get() = store.getBoolean("percorso_giri", false)

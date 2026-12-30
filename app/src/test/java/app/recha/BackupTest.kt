@@ -64,6 +64,7 @@ class BackupTest {
         skipsTapping = true
         guitar = true
         rhythm = true
+        rhythmOffered = true
         loops = true
         innerEar = true
         skipsSinging = true
@@ -76,7 +77,7 @@ class BackupTest {
     }
 
     private fun Progress.all() = listOf(
-        skills(), themes(), weekTheme(), streak(), week(), challengeWeek(), pathFinished, skipsTapping, guitar, rhythm, loops, innerEar, skipsSinging, leftHanded, lastTrack, isNew(), summary(), rating(), stats(),
+        skills(), themes(), weekTheme(), streak(), week(), challengeWeek(), pathFinished, skipsTapping, guitar, rhythm, rhythmOffered, loops, innerEar, skipsSinging, leftHanded, lastTrack, isNew(), summary(), rating(), stats(),
     )
 
     @Test fun `da Android al web e ritorno non si perde niente`() {

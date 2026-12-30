@@ -316,6 +316,8 @@ class AppTest {
         shot("${prefix}_99_fine")
         assertEquals(1, progress.streak())
         compose.onNodeWithText("Fine").performClick()
+        // Finito il livello 3, la prima volta si propone il ritmo.
+        if (progress.rhythmOffered) compose.onNodeWithText("No, grazie").performClick()
         assertTrue(model.screen is HomeScreen)
     }
 
@@ -1129,6 +1131,90 @@ class AppTest {
         finishLesson()
     }
 
+    /** Finito il livello 3 si propone il percorso ritmo, una volta sola. */
+    @Test fun ilRitmoSiProponeDopoIlLivelloTre() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 2 })
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.startLesson()
+        finishLesson()
+        compose.onNodeWithText("Fine").performClick()
+        assertTrue(model.screen is HomeScreen)
+        assertFalse(progress.rhythmOffered)
+
+        progress.acquireFromTest(Exercise.path.filter { it.stage == 3 })
+        // Una prova non lo propone.
+        model.startTrial(1)
+        finishLesson()
+        model.closeEnd()
+        assertTrue(model.screen is HomeScreen)
+        model.startLesson()
+        finishLesson()
+        compose.onNodeWithText("Fine").performClick()
+        compose.onNodeWithText("Vuoi allenare anche il ritmo?").assertExists()
+        shot("ritmo_proposta")
+        compose.onNodeWithText("No, grazie").performClick()
+        assertTrue(model.screen is HomeScreen)
+        assertFalse(progress.rhythm)
+        model.startLesson()
+        finishLesson()
+        compose.onNodeWithText("Fine").performClick()
+        assertTrue(model.screen is HomeScreen)
+    }
+
+    @Test
+    @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun accettareIlRitmoLoAccende() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= 3 })
+        progress.loops = true
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        model.startLesson()
+        finishLesson()
+        model.closeEnd()
+        shot("piccolo_ritmo_proposta")
+        compose.onNodeWithText("Sì, aggiungilo").performClick()
+        assertTrue(progress.rhythm)
+        assertTrue((model.screen as HomeScreen).rhythm.on)
+        // Spegnendolo non si torna a proporlo.
+        progress.rhythm = false
+        model.startLesson()
+        finishLesson()
+        model.closeEnd()
+        assertTrue(model.screen is HomeScreen)
+    }
+
+    /** Gli strumenti delle lezioni con i livelli fino a [stage] già imparati: ripassi e miste su abilità imparate, e tutto il resto. */
+    private fun instruments(stage: Int): Pair<Set<Instrument?>, Set<Instrument?>> {
+        progress.reset()
+        progress.acquireFromTest(Exercise.path.filter { it.stage <= stage })
+        model.show(Tab.PATH)
+        val known = mutableSetOf<Instrument?>()
+        val others = mutableSetOf<Instrument?>()
+        repeat(12) {
+            model.startLesson()
+            while (model.screen is LessonScreen) {
+                val screen = model.screen as LessonScreen
+                (screen.content as? Asking)?.let {
+                    val review = screen.phase in setOf("Ripasso", "Domande miste") && progress.skill(it.question.exercise).acquired
+                    (if (review) known else others) += it.variation?.instrument
+                    it.variation?.let { v -> assertTrue(v.speed == 1.0 && !v.beyond) }
+                }
+                model.next()
+            }
+            model.goHome()
+        }
+        return known to others
+    }
+
+    @Test fun dalLivelloQuattroIRipassiCambianoStrumento() {
+        assertEquals(setOf<Instrument?>(null) to setOf<Instrument?>(null), instruments(2))
+        assertEquals(Instrument.VARIED.toSet<Instrument?>() to setOf<Instrument?>(null), instruments(3))
+        // Si sente davvero lo strumento scelto.
+        model.startLesson()
+        val variation = asking().variation!!
+        passTime(500)
+        assertEquals(asking().question.sound.played(variation.instrument, 1.0), player.played.last().second)
+    }
+
     private fun finishLesson(correct: Boolean = true) {
         while (model.screen is LessonScreen) {
             val content = (model.screen as LessonScreen).content
@@ -1754,6 +1840,8 @@ class AppTest {
         shot("test_fine_superato")
         assertEquals(1, progress.streak())
         compose.onNodeWithText("Fine").performClick()
+        shot("test_ritmo_proposta")
+        compose.onNodeWithText("No, grazie").performClick()
         shot("test_percorso_superato")
         assertNull((model.screen as HomeScreen).testStage)
         model.show(Tab.PROGRESS)

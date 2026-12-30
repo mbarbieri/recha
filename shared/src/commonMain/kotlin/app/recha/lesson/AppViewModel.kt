@@ -192,6 +192,9 @@ data class SettingsScreen(
     val statistics: Boolean?,
 ) : Screen
 
+/** Propone il percorso ritmo, una volta sola. [daily]: le lezioni sono già finite e c'è la sessione. [others]: ci sono altri percorsi facoltativi accesi. */
+data class RhythmOfferScreen(val daily: Boolean, val others: Boolean) : Screen
+
 /** Una lezione di teoria riletta dal Percorso. */
 data class TheoryScreen(val reading: Reading) : Screen
 
@@ -250,7 +253,7 @@ data class Asking(
     /** La risposta data; con le tessere e con i tocchi ciò che è stato composto o battuto finora. */
     val selection: Any? = null,
     val feedback: Feedback? = null,
-    /** Strumento, velocità e lunghezza, nella sessione quotidiana. */
+    /** Strumento, velocità e lunghezza, nella sessione quotidiana. Nei ripassi delle lezioni solo lo strumento. */
     val variation: Variation? = null,
     val leftHanded: Boolean = false,
 ) : Content {
@@ -609,11 +612,16 @@ class AppViewModel(
 
     private fun ladder(theme: Theme) = if (mode == TRIAL) trialLadders.getValue(theme) else progress.ladder(theme)
 
-    /** Un'abilità calata si riprende com'era nelle lezioni, senza variazioni. */
-    private fun variation(exercise: Exercise): Variation? = when {
+    /**
+     * Un'abilità calata si riprende com'era nelle lezioni, senza variazioni.
+     * Nelle lezioni, dal livello 4, cambia lo strumento dei ripassi e delle domande miste su ciò che si sa già.
+     */
+    private fun variation(step: Ask): Variation? = when {
+        mode == LESSON && step.phase in REVIEW_PHASES && !progress.isAhead(FIRST_VARIED) ->
+            step.exercise.takeIf { Theme.of(it) != null && progress.skill(it).acquired }?.let { Variation.review(it, random) }
         mode != SESSION && mode != TRIAL -> null
-        mode == SESSION && !progress.skill(exercise).acquired -> null
-        else -> Theme.of(exercise)?.let { Variation.of(exercise, ladder(it).step, random) }
+        mode == SESSION && !progress.skill(step.exercise).acquired -> null
+        else -> Theme.of(step.exercise)?.let { Variation.of(step.exercise, ladder(it).step, random) }
     }
 
     private fun level(exercise: Exercise) = if (!saving) exercise.required else fixedLevel ?: progress.askedLevel(exercise)
@@ -664,6 +672,21 @@ class AppViewModel(
         stopSinging()
         player.stop()
         screen = home()
+    }
+
+    /** Dalla fine di una lezione si torna al Percorso. La prima volta che si può accendere il percorso ritmo, prima lo si propone. */
+    fun closeEnd() {
+        val trial = mode == TRIAL
+        goHome()
+        val new = Exercise.entries.none { it.track == Track.RHYTHM && progress.skill(it).introduced }
+        if (trial || progress.rhythmOffered || progress.rhythm || !rhythm().available || !new) return
+        progress.rhythmOffered = true
+        screen = RhythmOfferScreen(pathFinished(), progress.extraTracks.isNotEmpty())
+    }
+
+    fun answerRhythmOffer(accepted: Boolean) {
+        if (accepted) progress.rhythm = true
+        goHome()
     }
 
     /** Rilegge una lezione dal Percorso. */
@@ -719,7 +742,7 @@ class AppViewModel(
                 if (saving && fixedLevel == null) progress.markHeard(step.exercise)
                 guided(step.exercise)
             }
-            is Ask -> variation(step.exercise).let { variation ->
+            is Ask -> variation(step).let { variation ->
                 val question = factory.question(step.exercise, level(step.exercise), step.forced, knownDegrees(), variation?.beyond == true)
                 Asking(
                     question, step.aidVisible, aidAvailable(step), selection = (question as? TileQuestion)?.given?.ifEmpty { null },
@@ -1249,7 +1272,7 @@ class AppViewModel(
         lesson?.let { screen = it.copy(content = content) }
     }
 
-    /** Nella sessione cambia lo strumento; la velocità solo per la domanda, così un errore si riascolta con calma. */
+    /** Nella sessione e nei ripassi cambia lo strumento; la velocità solo per la domanda, così un errore si riascolta con calma. */
     private fun play(vararg clips: Pair<Clip, Score>, delayMillis: Long = 0) {
         val variation = asking?.variation ?: return player.play(*clips, delayMillis = delayMillis)
         val played = clips.map { (clip, score) -> clip to score.played(variation.instrument, if (clip == Clip.QUESTION) variation.speed else 1.0) }
@@ -1680,6 +1703,10 @@ class AppViewModel(
 
         /** Più esercizi insieme, scelti dal piano e non dall'utente. */
         private val MIXED_MODES = setOf(LESSON, CHALLENGE, TEST, SESSION, TRIAL)
+
+        /** Le domande delle lezioni su ciò che si è già incontrato, e il primo esercizio del livello da cui cambia lo strumento. */
+        private val REVIEW_PHASES = setOf(LessonPlan.REVIEW, LessonPlan.MIXED)
+        private val FIRST_VARIED = Exercise.PULL
 
         /** Misure del microfono, circa 43 al secondo: una nota giusta si accetta prima di una sbagliata. */
         private const val HELD_RIGHT = 26
