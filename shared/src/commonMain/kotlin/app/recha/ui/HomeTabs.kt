@@ -121,6 +121,7 @@ private val Exercise.icon
         Exercise.TOP_VOICE -> Icons.topVoice
         Exercise.BASS_VOICE -> Icons.bassVoice
         Exercise.CHORDS -> Icons.chord
+        Exercise.CHORD_NOTE -> Icons.overChord
         Exercise.BASS_LINE -> Icons.tiles
         Exercise.PROGRESSION -> Icons.tiles
         Exercise.MODE -> Icons.moon

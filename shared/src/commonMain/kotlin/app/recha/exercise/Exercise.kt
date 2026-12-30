@@ -165,6 +165,11 @@ enum class Exercise(
         6, "Quale accordo è?" en "Which chord is it?",
         listOf("I o V" en "I or V", "I, IV o V" en "I, IV or V", "Note sopra il basso in ordine diverso" en "Different positions"),
     ),
+    CHORD_NOTE(
+        6, "Che nota è sull’accordo?" en "Which note is over the chord?",
+        listOf("Sull’accordo I" en "Over the I chord", "Sul I, sul IV o sul V" en "Over I, IV or V", "Anche note estranee" en "Notes outside the chord too", "L’accordo cambia (facoltativo)" en "The chord changes (optional)"),
+        required = 3,
+    ),
     BASS_LINE(
         6, "Scrivi il basso" en "Write the bass line",
         listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "Quattro accordi" en "Four chords"),
@@ -436,6 +441,7 @@ enum class Exercise(
             TOP_VOICE -> BASS_VOICE
             BASS_VOICE -> TOP_VOICE
             CHORDS -> BASS_LINE
+            CHORD_NOTE -> CHORDS
             BASS_LINE -> CHORDS
             PROGRESSION -> BASS_LINE
             MODE -> MINOR_DEGREES
@@ -514,7 +520,7 @@ enum class Exercise(
     val needsGuitar get() = stage == 21
 
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
-    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE
+    val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE || this == CHORD_NOTE
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
@@ -556,7 +562,7 @@ enum class Shape(private val words: Words, val first: Int, val second: Int) {
     val label get() = words.text
 }
 
-/** Le risposte degli esercizi con due o tre scelte fisse. */
+/** Le risposte degli esercizi con poche scelte fisse. */
 enum class Option(private val words: Words) {
     SAME("Uguale" en "Same"), DIFFERENT("Diverso" en "Different"),
     UP("Sale" en "Up"), DOWN("Scende" en "Down"),
@@ -569,7 +575,7 @@ enum class Option(private val words: Words) {
     FIRST("Il primo" en "The first"), SECOND("Il secondo" en "The second"),
     MAJOR("Maggiore" en "Major"), MINOR("Minore" en "Minor"),
     STILL("Resta" en "Stays"),
-    ROOT("Fondamentale" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"),
+    ROOT("Fondamentale" en "Root"), THIRD("Terza" en "Third"), FIFTH("Quinta" en "Fifth"), FOREIGN("Estranea" en "Outside"),
     INSIDE("Nella scala" en "In the scale"), OUTSIDE("Fuori" en "Outside"),
     SAME_KEY("Stessa tonalità" en "Same home"), NEW_KEY("Tonalità nuova" en "New home"),
     SEVENTH("Settima" en "Seventh"),
@@ -598,6 +604,7 @@ enum class Option(private val words: Words) {
             Exercise.WIDER -> listOf(FIRST, SECOND)
             Exercise.CHORD_QUALITY -> listOf(MAJOR, MINOR)
             Exercise.TOP_VOICE, Exercise.BASS_VOICE -> listOf(UP, STILL, DOWN)
+            Exercise.CHORD_NOTE -> listOf(ROOT, THIRD, FIFTH, FOREIGN)
             Exercise.MODE -> listOf(MAJOR, MINOR)
             Exercise.INVERSIONS -> listOf(ROOT, THIRD, FIFTH)
             Exercise.OUTSIDE -> listOf(INSIDE, OUTSIDE)
@@ -626,7 +633,7 @@ sealed interface Question {
     val aidedSound: Score get() = sound
 }
 
-/** Domanda con due o tre scelte fisse. */
+/** Domanda con scelte fisse, da due a quattro. */
 sealed interface OptionQuestion : Question {
     override val answer: Option
     val options get() = Option.of(exercise)!!

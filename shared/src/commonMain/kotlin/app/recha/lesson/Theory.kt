@@ -156,6 +156,15 @@ private fun harmonies(label: Words, vararg harmonies: Harmony) = TheoryExample(
     harmonies.map { it.root.step }.distinct(),
 )
 
+/** Un accordo di pianoforte e sopra una nota di chitarra, che può scendere su un'altra. Sono accesi i gradini dell'accordo. */
+private fun over(label: Words, harmony: Harmony, vararg notes: Int) = TheoryExample(
+    label,
+    Voicing.close(harmony).score(THEORY_TONIC, 3.0, null).with(Score(notes.mapIndexed { i, step ->
+        SoundEvent(0.6 + i * 1.1, if (i < notes.lastIndex) 1.1 else 2.4 - i * 1.1, THEORY_TONIC + scale(step), 0.65f, step.mod(7), Instrument.ELECTRIC_GUITAR)
+    })),
+    listOf(0, 2, 4).map { (harmony.root.step + it).mod(7) },
+)
+
 /** Tre accordi di cui si disegna solo il basso. */
 private fun bass(label: Words, vararg voicings: Voicing) =
     TheoryExample(label, chords(voicings.toList(), THEORY_TONIC, 1.1, strongBass = true), line = Line(voicings.map { it.bass(THEORY_TONIC) }, THEORY_TONIC - 12))
@@ -345,6 +354,27 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
                 "The I is the *tonic*, the place of rest. The IV is the *subdominant*, which moves away. The V is the *dominant*, which wants to go back to the I.",
             Picture.STEPS, harmonies("I–IV–I" en "I–IV–I", Harmony.TONIC, Harmony.SUBDOMINANT, Harmony.TONIC),
             harmonies("I–V–I" en "I–V–I", Harmony.TONIC, Harmony.DOMINANT, Harmony.TONIC),
+        ),
+    ),
+    CHORD_ROLES(
+        "Le note sopra un accordo" en "Notes over a chord", Exercise.CHORD_NOTE,
+        TheoryPage(
+            "Tre note, tre ruoli" en "Three notes, three roles",
+            "La *fondamentale* è ferma, è la nota su cui si costruisce l’accordo. La *terza* è dolce e dice se è maggiore o minore. La *quinta* è aperta e stabile." en
+                "The *root* is firm, the note the chord is built on. The *third* is sweet and tells you if it’s major or minor. The *fifth* is open and stable.",
+            Picture.STEPS, over("Fondamentale" en "Root", Harmony.TONIC, 7), over("Terza" en "Third", Harmony.TONIC, 9), over("Quinta" en "Fifth", Harmony.TONIC, 11),
+        ),
+        TheoryPage(
+            "La stessa nota cambia ruolo" en "The same note changes role",
+            "Tieni fermo l’1 e cambia l’accordo sotto. Sul I è la *fondamentale*, sul IV è la *quinta*, del V *non fa parte*. La nota è identica, l’effetto no." en
+                "Hold the 1 and change the chord under it. Over the I it’s the *root*, over the IV it’s the *fifth*, and the V *doesn’t contain it*. Same note, different feeling.",
+            Picture.STEPS, over("L’1 sul I" en "1 over I", Harmony.TONIC, 7), over("L’1 sul IV" en "1 over IV", Harmony.SUBDOMINANT, 7), over("L’1 sul V" en "1 over V", Harmony.DOMINANT, 7),
+        ),
+        TheoryPage(
+            "Le note estranee" en "Notes outside the chord",
+            "Una nota che non fa parte dell’accordo è *estranea*. Non è sbagliata: crea tensione, e di solito si scioglie sulla nota accanto." en
+                "A note that isn’t part of the chord is *outside* it. It’s not wrong: it creates tension, and it usually resolves to the note next to it.",
+            Picture.STEPS, over("Il 4, tenuto" en "The 4, held", Harmony.TONIC, 10), over("Il 4 scende al 3" en "4 falls to 3", Harmony.TONIC, 10, 9),
         ),
     ),
     MINOR(

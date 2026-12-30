@@ -62,6 +62,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
     private val newChords = NewChordFactory(random)
     private val dominants = DominantFactory(random)
     private val guitarLoops = GuitarLoopFactory(random)
+    private val chordNotes = ChordNoteFactory(random)
     private val innerEar = InnerEarFactory(random)
 
     /**
@@ -128,6 +129,7 @@ class QuestionFactory(private val random: Random = Random.Default) {
             Exercise.TOP_VOICE -> voice(level, Voice.TOP, option())
             Exercise.BASS_VOICE -> voice(level, Voice.BASS, option())
             Exercise.CHORDS, Exercise.COLOR_CHORDS -> chord(exercise, level, forced as? Harmony)
+            Exercise.CHORD_NOTE -> chordNotes.question(level, forced as? Option, nextTonic(level, ChordNoteFactory.TONICS))
             Exercise.BASS_LINE, Exercise.PROGRESSION -> progression(exercise, level, sequence?.filterIsInstance<Harmony>(), extra)
             Exercise.MODE -> mode(level, option())
             Exercise.MINOR_DEGREES ->

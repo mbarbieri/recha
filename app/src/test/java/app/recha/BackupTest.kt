@@ -48,6 +48,7 @@ class BackupTest {
     private fun practise() = with(progress) {
         markWelcomed()
         Exercise.entries.forEach { markIntroduced(it); record(it, true); countLesson(it) }
+        markAdded(Exercise.CHORD_NOTE)
         acquireFromTest(Exercise.path)
         pathFinished = true
         repeat(9) { i -> Exercise.entries.forEach { recordSession(it, i % 4 != 0) }; markToday(); weekTheme(); day = day.plusDays(1) }

@@ -79,6 +79,7 @@ import app.recha.exercise.CellsQuestion
 import app.recha.exercise.ChangedBarQuestion
 import app.recha.exercise.ChangedQuestion
 import app.recha.exercise.ChordQualityQuestion
+import app.recha.exercise.ChordNoteQuestion
 import app.recha.exercise.ChordQuestion
 import app.recha.exercise.ChordTypeQuestion
 import app.recha.exercise.ChromaticQuestion
@@ -213,6 +214,7 @@ fun Lesson(screen: LessonScreen, model: AppViewModel) {
                     is GuidedBoard -> GuidedBoardContent(content, playing, model)
                     is Examples -> ExamplesContent(content, playing, model)
                     is Asking -> when (val question = content.question) {
+                        is ChordNoteQuestion -> ChordNoteContent(content, question, playing, model)
                         is OptionQuestion -> OptionContent(content, question, playing, model)
                         is TapQuestion -> TapContent(content, playing, model)
                         is FindHomeQuestion -> FindHomeContent(content, question, playing, model)
@@ -362,6 +364,9 @@ private val Examples.explanation
         Exercise.BASS_VOICE -> tr("Il basso è la nota più grave, quella che regge l’accordo. Dopo gli accordi lo senti da solo.", "The bass is the lowest note, the one that holds up the chord. After the chords you’ll hear it on its own.")
         Exercise.CHORDS -> tr("Qui al basso c’è sempre la fondamentale: è lei a dirti che accordo è.", "Here the root is always in the bass: it tells you which chord it is.") +
             if (items.size > 2) tr(" La novità è il IV, che si allontana dal I.", " What’s new is the IV, which moves away from the I.") else ""
+        Exercise.CHORD_NOTE -> if (items.size == 4 && items.last().first.contains("V")) tr("Sempre l’1, su quattro accordi diversi: la nota è identica, ma cambia ruolo.", "Always the 1, over four different chords: the note is identical, but its role changes.")
+        else tr("Lo stesso accordo al pianoforte, ogni volta con un’altra nota sopra: è la più acuta, alla chitarra elettrica.", "The same chord on the piano, each time with another note over it: the highest one, on the electric guitar.") +
+            if (items.size == 4) tr(" L’ultima è estranea: non fa parte dell’accordo.", " The last one is outside: it isn’t part of the chord.") else ""
         Exercise.MODE -> tr("La stessa musica, prima in maggiore e poi in minore. Cambia soprattutto il 3.", "The same music, first in major and then in minor. What changes most is the 3.")
         Exercise.MINOR_DEGREES -> ""
         Exercise.CHORD_TYPES -> tr("Dalla stessa fondamentale, senti le note una alla volta e poi insieme.", "From the same root, you’ll hear the notes one at a time and then together.")
@@ -520,6 +525,7 @@ private val Exercise.wording
         Exercise.CHORD_QUALITY -> Wording(tr("L’accordo è maggiore o minore?", "Is the chord major or minor?"), tr("Ascolta l’accordo", "Hear the chord"))
         Exercise.TOP_VOICE -> Wording(tr("La voce più acuta sale, resta o scende?", "Does the top voice go up, stay or go down?"), tr("Ascolta i due accordi", "Hear the two chords"))
         Exercise.BASS_VOICE -> Wording(tr("Il basso sale, resta o scende?", "Does the bass go up, stay or go down?"), tr("Ascolta i due accordi", "Hear the two chords"))
+        Exercise.CHORD_NOTE -> Wording(tr("Che nota è sull’accordo?", "Which note is over the chord?"), tr("Tonalità, accordo e nota", "Key, chord and note"))
         Exercise.MODE -> Wording(tr("La tonalità è maggiore o minore?", "Is the key major or minor?"), tr("Ascolta la musica", "Hear the music"))
         Exercise.INVERSIONS -> Wording(tr("Quale nota dell’accordo sta al basso?", "Which note of the chord is in the bass?"), tr("Ascolta l’accordo", "Hear the chord"))
         Exercise.OUTSIDE -> Wording(tr("C’è una nota fuori dalla scala?", "Is there a note outside the scale?"), tr("Tonalità e note", "Key and notes"))
@@ -556,6 +562,7 @@ private val Option.icon
         Option.ROOT -> Icons.bassRoot
         Option.THIRD -> Icons.bassThird
         Option.FIFTH -> Icons.bassFifth
+        Option.FOREIGN -> Icons.outside
         Option.INSIDE -> Icons.scale
         Option.OUTSIDE -> Icons.outside
         Option.SAME_KEY -> Icons.home
@@ -631,7 +638,8 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
 @Composable
 private fun OptionAid(question: OptionQuestion, answered: Boolean, playing: Playing?, model: AppViewModel) {
     when (question) {
-        is ContinueQuestion -> {}
+        // Le sue risposte sono già il disegno.
+        is ContinueQuestion, is ChordNoteQuestion -> {}
         is InTuneQuestion -> if (!answered) AidText(tr("Dopo la nota ne senti una intonata: è uguale, o si sposta?", "After the note you’ll hear one that’s in tune: is it the same, or does it move?"))
         is SameQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing, connected = false)
         is DirectionQuestion -> NoteDrawing(listOf(question.first, question.second), answered, playing)

@@ -109,6 +109,7 @@ fun Question.check(given: Any): Feedback = when (this) {
     is ChordQualityQuestion -> checkQuality(given)
     is VoiceQuestion -> checkVoice(given)
     is ChordQuestion -> checkChord(given as Harmony)
+    is ChordNoteQuestion -> checkChordNote(given as Option)
     is ProgressionQuestion -> checkProgression((given as List<*>).filterIsInstance<Harmony>())
     is ModeQuestion -> checkMode(given as Option)
     is ChordTypeQuestion -> checkType(given as ChordType)

@@ -120,6 +120,7 @@ object Icons {
     val topVoice = outline("M4 8L12 4.5L20 8", "M4 14h.1", "M12 14h.1", "M20 14h.1", "M4 19.5h.1", "M12 19.5h.1", "M20 19.5h.1", width = 2.8f)
     val bassVoice = outline("M4 16L12 19.5L20 16", "M4 10h.1", "M12 10h.1", "M20 10h.1", "M4 4.5h.1", "M12 4.5h.1", "M20 4.5h.1", width = 2.8f)
     val bassRoot = outline("M4 19.5h16", "M8 13.5h8", "M8 8.5h8", "M8 3.5h8", width = 2.6f)
+    val overChord = outline("M4 19.5h11", "M4 15h11", "M4 10.5h11", "M15.5 5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", width = 2.5f)
     val bassThird = outline("M4 19.5h16", "M8 13.5h8", "M8 8.5h.1", "M12 8.5h.1", "M16 8.5h.1", "M8 3.5h8", width = 2.6f)
     val bassFifth = outline("M4 19.5h16", "M8 13.5h8", "M8 8.5h8", "M8 3.5h.1", "M12 3.5h.1", "M16 3.5h.1", width = 2.6f)
     val outside = outline("M4 19h5", "M15 19h5", "M10.5 7a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0", "M4 14h5", "M15 14h5", width = 2.4f)
