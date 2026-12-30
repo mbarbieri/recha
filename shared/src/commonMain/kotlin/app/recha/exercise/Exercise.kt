@@ -136,12 +136,12 @@ enum class Exercise(
         5, "Qual è più ampio?" en "Which one is wider?",
         listOf("Differenza grande" en "Big difference", "Differenza media" en "Medium difference", "Un tono di differenza" en "A whole step apart"),
     ),
-    INTERVALS_UP(5, "Intervalli in salita" en "Intervals going up", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
-    INTERVALS_DOWN(5, "Intervalli in discesa" en "Intervals going down", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
     INTERVALS_IN_KEY(
         5, "Intervalli nella scala" en "Intervals in the scale",
         listOf("Partendo dall’1" en "Starting from home", "Da ogni grado" en "From any degree", "In salita e in discesa" en "Going up and down"),
     ),
+    INTERVALS_UP(5, "Intervalli in salita" en "Intervals going up", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
+    INTERVALS_DOWN(5, "Intervalli in discesa" en "Intervals going down", INTERVAL_LEVELS + ("Tutti e dodici (facoltativo)" en "All twelve (optional)"), required = 4),
     FIND_INTERVAL(
         5, "Trova l’intervallo" en "Find the interval",
         listOf("Molto diversi" en "Very different sizes", "Poco diversi" en "Similar sizes", "Mezzo tono di differenza" en "A half step apart"),
@@ -165,11 +165,6 @@ enum class Exercise(
         6, "Quale accordo è?" en "Which chord is it?",
         listOf("I o V" en "I or V", "I, IV o V" en "I, IV or V", "Note sopra il basso in ordine diverso" en "Different positions"),
     ),
-    CHORD_NOTE(
-        6, "Che nota è sull’accordo?" en "Which note is over the chord?",
-        listOf("Sull’accordo I" en "Over the I chord", "Sul I, sul IV o sul V" en "Over I, IV or V", "Anche note estranee" en "Notes outside the chord too", "L’accordo cambia (facoltativo)" en "The chord changes (optional)"),
-        required = 3,
-    ),
     BASS_LINE(
         6, "Scrivi il basso" en "Write the bass line",
         listOf("Basso in primo piano" en "Bass up front", "Volume normale" en "Normal volume", "Quattro accordi" en "Four chords"),
@@ -177,6 +172,11 @@ enum class Exercise(
     PROGRESSION(
         6, "Ricostruisci il giro" en "Rebuild the progression",
         listOf("Tre accordi" en "Three chords", "Quattro accordi" en "Four chords", "Note sopra il basso in ordine diverso" en "Different positions"),
+    ),
+    CHORD_NOTE(
+        6, "Che nota è sull’accordo?" en "Which note is over the chord?",
+        listOf("Sull’accordo I" en "Over the I chord", "Sul I, sul IV o sul V" en "Over I, IV or V", "Anche note estranee" en "Notes outside the chord too", "L’accordo cambia (facoltativo)" en "The chord changes (optional)"),
+        required = 3,
     ),
     MODE(
         7, "Che colore ha?" en "What color is it?",
@@ -531,6 +531,13 @@ enum class Exercise(
 
     /** A ogni gradino arrivano intervalli, modi, figure o accordi nuovi: prima di rispondere si ascoltano. */
     val listensAtEveryLevel get() = stage == 5 && this != WIDER || modal || this == RESTS || this == GROUPS || this == SYNCOPATIONS || this == BUILD_METERS || stage in 19..21 || this == IN_TUNE || this == CHORD_NOTE || this == ENDING || this == SUS
+
+    /** Al secondo gradino presenta un grado, un accordo o una tonalità mai sentiti. */
+    val newAtTwo
+        get() = this in setOf(
+            NUMBER, DEGREES, SCALE_DEGREES, CHORDS, MINOR_DEGREES, CHORD_TYPES, COLOR_CHORDS, COMPLETE, CHROMATIC, NEW_KEY,
+            BLUES_CHORDS, FIND_NOTE, MAJOR_NOTE,
+        )
 
     companion object {
         /** Gli esercizi degli otto livelli che entrano in lezioni, ripassi e sfide. */
