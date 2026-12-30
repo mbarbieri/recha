@@ -378,7 +378,7 @@ class AppTest {
             val name = "es_${exercise.ordinal.toString().padStart(2, '0')}_${exercise.name}_$level"
             practice(exercise, level)
             if ((model.screen as LessonScreen).content !is Asking) {
-                assertTrue(level == 1 || exercise.listensAtEveryLevel)
+                assertTrue(level == 1 || exercise.listensAtEveryLevel || level == 2 && exercise.newAtTwo)
                 shot("${name}_0_ascolto")
                 model.next()
             }
@@ -1344,7 +1344,7 @@ class AppTest {
         progress.markIntroduced(Exercise.WIDER)
         progress.setLevel(Exercise.WIDER, 3)
         progress.markIntroduced(Exercise.INTERVALS_UP)
-        Exercise.path.filter { it > Exercise.INTERVALS_UP }.forEach { progress.markIntroduced(it); progress.setLevel(it, it.required) }
+        (Exercise.path.filter { it > Exercise.INTERVALS_UP } + Exercise.INTERVALS_IN_KEY).forEach { progress.markIntroduced(it); progress.setLevel(it, it.required) }
         for (level in 1..3) {
             progress.setLevel(Exercise.INTERVALS_UP, level)
             model.startLesson()

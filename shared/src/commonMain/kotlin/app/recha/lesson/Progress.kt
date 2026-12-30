@@ -34,6 +34,10 @@ data class Skill(
     val ahead: Boolean = false,
     /** Aggiunto quando il percorso era già finito, e ancora da imparare. */
     val added: Boolean = false,
+    /** Salita al secondo gradino, che ha un grado o un accordo nuovo non ancora presentato. */
+    val unheard: Boolean = false,
+    /** Le lezioni su questo gradino senza salire. */
+    val lessons: Int = 0,
 )
 
 /** Il tema di questa settimana, suggerito dai punti deboli o [chosen] da chi usa l'app. */
@@ -84,6 +88,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
      * delle risposte giuste restano solo quelle che valgono altrettanto al gradino nuovo.
      */
     fun chooseLevel(exercise: Exercise, level: Int) {
+        markHeard(exercise)
         val before = minOf(level(exercise), exercise.required)
         val after = minOf(level, exercise.required)
         val answers = answers(exercise).let { if (after > before) "1".repeat(it.count { right -> right == '1' } * before / after) else it }
@@ -110,9 +115,26 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
             lastWrong = store.getString("risposte_$name", "")!!.endsWith("0"),
             fromTest = due != null && store.getBoolean("dal_test_$name", false) && history.size < MASTERY_WINDOW,
             lastHeard = store.getString("sentito_$name", null)?.let(LocalDate::parse),
+            unheard = isUnheard(exercise),
+            lessons = store.getInt("lezioni_$name", 0),
             added = due == null && store.getBoolean("aggiunto_$name", false),
         )
     }
+
+    /**
+     * Chi è salito con una versione precedente ha già risposto al secondo gradino, e quindi conosce la novità.
+     * A percorso finito non c'è più una lezione che la presenti.
+     */
+    private fun isUnheard(exercise: Exercise) = exercise.newAtTwo && level(exercise) == 2 && !store.getBoolean("presentato_${exercise.name}", false) &&
+        store.getString("risposte_${exercise.name}", "")!!.isEmpty() && !(exercise.track == Track.MAIN && pathFinished)
+
+    /** Si sono ascoltati gli esempi del gradino attuale. */
+    fun markHeard(exercise: Exercise) {
+        if (exercise.newAtTwo && level(exercise) >= 2) store.edit { putBoolean("presentato_${exercise.name}", true) }
+    }
+
+    /** Il gradino delle domande: finché la novità del secondo non è stata presentata si resta al primo. */
+    fun askedLevel(exercise: Exercise) = if (isUnheard(exercise)) 1 else level(exercise)
 
     fun skills() = Exercise.entries.map(::skill)
 
@@ -126,19 +148,25 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
      * Registra una risposta data senza aiuti al gradino attuale. Si sale con almeno 8 giuste sulle ultime 10,
      * si scende con meno di 6; il cambio arriva appena l'esito è certo.
      * L'abilità è acquisita con 17 giuste su 20 all'ultimo gradino richiesto, in almeno due giorni diversi.
+     * Una domanda [asked] a un gradino più basso, prima di presentare la novità di questo, non dice niente sul gradino attuale.
      */
-    fun record(exercise: Exercise, correct: Boolean): LevelChange? {
+    fun record(exercise: Exercise, correct: Boolean, asked: Int = level(exercise)): LevelChange? {
         val name = exercise.name
         val level = level(exercise)
         // Prima del resto: la prima volta si ricavano dai progressi delle versioni precedenti.
         val answers = answers(exercise)
         store.edit { putString("ultime_$name", (answers + if (correct) "1" else "0").takeLast(Rating.ANSWERS)) }
+        if (asked < level) {
+            store.edit { putString("sentito_$name", today().toString()) }
+            return null
+        }
         val recent = (store.getString("risposte_$name", "") + if (correct) "1" else "0").takeLast(WINDOW)
         store.edit { putString("risposte_$name", recent); putString("sentito_$name", today().toString()) }
         val due = skill(exercise).due
         if (due != null) review(exercise, due, correct)
 
         if (recent.count { it == '0' } > WINDOW - 6 && level > 1) {
+            markHeard(exercise)
             setLevel(exercise, level - 1)
             if (level - 1 < exercise.required) store.edit { remove("storico_$name"); remove("ripasso_$name"); remove("intervallo_$name"); remove("dal_test_$name") }
             return LevelChange.DOWN
@@ -166,8 +194,8 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
      * Registra una risposta della sessione. Se la domanda andava oltre il percorso, un errore non fa perdere l'abilità:
      * la riporta soltanto al ripasso di domani, e non toglie punti di bravura. Un'abilità calata si recupera al suo gradino e non sposta il tema.
      */
-    fun recordSession(exercise: Exercise, correct: Boolean): LevelChange? {
-        val theme = Theme.of(exercise) ?: return record(exercise, correct)
+    fun recordSession(exercise: Exercise, correct: Boolean, asked: Int = level(exercise)): LevelChange? {
+        val theme = Theme.of(exercise) ?: return record(exercise, correct, asked)
         val ladder = ladder(theme)
         val acquired = skill(exercise).acquired
         val change = if (correct || !acquired || ladder.step == 1) {

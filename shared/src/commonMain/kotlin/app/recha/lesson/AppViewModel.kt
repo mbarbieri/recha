@@ -595,7 +595,7 @@ class AppViewModel(
         val skill = progress.skill(exercise)
         fixedLevel = level.takeIf { it != skill.level }
         focus = null
-        start("${exercise.name}_$level", LessonPlan.practice(exercise, level, skill.introduced))
+        start("${exercise.name}_$level", LessonPlan.practice(exercise, level, skill.introduced, exercise.newAtTwo && level == 2 && (skill.unheard || skill.level == 1)))
     }
 
     /** Test e prove non toccano i progressi. */
@@ -616,7 +616,7 @@ class AppViewModel(
         else -> Theme.of(exercise)?.let { Variation.of(exercise, ladder(it).step, random) }
     }
 
-    private fun level(exercise: Exercise) = if (!saving) exercise.required else fixedLevel ?: progress.level(exercise)
+    private fun level(exercise: Exercise) = if (!saving) exercise.required else fixedLevel ?: progress.askedLevel(exercise)
 
     private fun start(mode: String, steps: List<Step>) {
         this.mode = mode
@@ -715,7 +715,10 @@ class AppViewModel(
         val step = steps[index]
         val content = when (step) {
             is Study -> Reading(step.topic)
-            is GuidedListening -> guided(step.exercise)
+            is GuidedListening -> {
+                if (saving && fixedLevel == null) progress.markHeard(step.exercise)
+                guided(step.exercise)
+            }
             is Ask -> variation(step.exercise).let { variation ->
                 val question = factory.question(step.exercise, level(step.exercise), step.forced, knownDegrees(), variation?.beyond == true)
                 Asking(
@@ -749,7 +752,7 @@ class AppViewModel(
 
     /** In lezioni e sfide si usano solo i gradi già presentati. */
     private fun knownDegrees() =
-        if (mode == LESSON || mode == CHALLENGE || mode == SESSION) QuestionFactory.knownDegrees(progress.level(Exercise.NUMBER)) else Degree.TRIAD
+        if (mode == LESSON || mode == CHALLENGE || mode == SESSION) QuestionFactory.knownDegrees(progress.askedLevel(Exercise.NUMBER)) else Degree.TRIAD
 
     private fun guided(exercise: Exercise): Content {
         fun example(name: String, forced: Any?, level: Int = level(exercise)) =
@@ -1484,6 +1487,7 @@ class AppViewModel(
             // La difficoltà scelta vale dalla prima risposta: aprire un esercizio e uscire non cambia niente.
             fixedLevel?.takeIf { !progress.skill(question.exercise).acquired }?.let {
                 progress.chooseLevel(question.exercise, it)
+                progress.markHeard(question.exercise)
                 fixedLevel = null
             }
             progress.markIntroduced(question.exercise)
@@ -1532,8 +1536,8 @@ class AppViewModel(
         when {
             mode == TRIAL -> Theme.of(exercise)?.let { theme -> trialLadders = trialLadders + (theme to ladder(theme).after(correct)) }
             progress.isAhead(exercise) -> {}
-            mode == SESSION -> progress.recordSession(exercise, correct)?.let { changes += exercise to it }
-            saving && fixedLevel == null -> progress.record(exercise, correct)?.let { changes += exercise to it }
+            mode == SESSION -> progress.recordSession(exercise, correct, progress.askedLevel(exercise))?.let { changes += exercise to it }
+            saving && fixedLevel == null -> progress.record(exercise, correct, progress.askedLevel(exercise))?.let { changes += exercise to it }
         }
     }
 

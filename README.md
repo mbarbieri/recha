@@ -2,7 +2,7 @@
 
 **[Try a question](https://matteo.barbieri.xyz/recha/en/)** ([in italiano](https://matteo.barbieri.xyz/recha/)) · **[Open the app](https://matteo.barbieri.xyz/recha/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.50 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.51 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -11,6 +11,8 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **Today's lesson:** 12 questions chosen from your progress. First a review, then a new exercise, then mixed questions.
 - **A bit of theory:** when a new topic arrives, two or three short pages explain it before its first exercise, one idea and one sound at a time: what home is and why it's called the tonic, half steps, intervals, chords, keys.
   There are 16 short lessons across the eight levels, and 21 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
+- **Moving on:** a level opens when you've reached the last stage of every exercise before it. If an exercise won't budge after three lessons you can leave it behind, but two at most: with more, the lessons go back to them, in turns, with the examples to listen to again.
+  When a stage brings in a new degree or chord, you hear it in a lesson before any question asks about it.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
 - **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
@@ -54,8 +56,8 @@ Some of the exercises:
 - **Intervals going up, going down, together.** Two notes: a second, a third, a fifth? At first, reference songs help.
 - **Follow the top voice, follow the bass.** Two chords: does that voice go up, stay or go down?
 - **Which chord is it?** A cadence, then a chord: I, IV or V?
-- **Which note is over the chord?** A cadence, then a piano chord with an electric guitar note over it: is the note the root, the third, the fifth, or a note that isn't in the chord?
 - **Rebuild the progression.** A cadence, then three or four chords to line up by following the bass.
+- **Which note is over the chord?** A cadence, then a piano chord with an electric guitar note over it: is the note the root, the third, the fifth, or a note that isn't in the chord?
 - **How does it end?** A cadence for the key, then a phrase of four chords: does it close (perfect or plagal cadence), stop on the V (half) or go to the vi instead (deceptive)?
 - **Complete the progression.** Four chords, in major or minor: one is missing, which one?
 - **Between the degrees.** A cadence, then a note outside the scale: is it the ♭3, the ♯4 or the ♭7?
