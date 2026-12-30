@@ -33,6 +33,7 @@ import org.jetbrains.compose.resources.preloadFont
 fun main() {
     val model = AppViewModel(Progress(WebStore()), microphone = WebMicrophone(), statistics = WebStatistics()) { scope -> WebPlayer(scope) }
     val files = WebFiles(model)
+    Bridge.arrived()?.let { model.onArrived(it, Bridge::settled) }
     Bridge.onVisible(model::onVisible)
     listenForBack()
     ComposeViewport("app") {

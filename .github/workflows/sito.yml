@@ -1,0 +1,32 @@
+name: Site
+# Copia docs/ in mbarbieri/recha-web, che GitHub Pages pubblica su recha.stratodev.org.
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, .github/workflows/sito.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: sito
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: recha
+      - uses: actions/checkout@v4
+        with:
+          repository: mbarbieri/recha-web
+          ssh-key: ${{ secrets.RECHA_WEB_KEY }}
+          path: recha-web
+      # CNAME e README sono di recha-web.
+      - run: rsync -a --delete --exclude=/.git --exclude=/CNAME --exclude=/README.md recha/docs/ recha-web/
+      - working-directory: recha-web
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "recha ${GITHUB_SHA::7}"
+          git push

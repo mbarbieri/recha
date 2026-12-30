@@ -13,9 +13,8 @@ To see it on your computer, run this in the folder and open http://localhost:800
 
 ## Publishing on GitHub Pages
 
-The folder is called `docs` because GitHub Pages can serve it directly. The repository has to be public (or on a paid plan).
+The site is at https://recha.stratodev.org. A push to `main` that changes `docs` runs `.github/workflows/sito.yml`, which copies this folder to the `mbarbieri/recha-web` repository; GitHub Pages serves it from there. The workflow signs in with a deploy key, stored in this repository as the `RECHA_WEB_KEY` secret.
 
-1. In Settings > Pages choose "Deploy from a branch", then `main` and `/docs`.
-2. The site appears at https://matteo.barbieri.xyz/recha/. From then on, every change to `docs` on `main` updates it. At a different address, update the `hreflang` and `og:` lines in the two pages.
+The old address, https://matteo.barbieri.xyz/recha/, still serves this same folder (Settings > Pages, "Deploy from a branch", `main` and `/docs`), so people who already use it keep their progress. `vecchio-indirizzo/` is a page, not active yet, that would send them and their progress to the new one.
 
 The buttons on the page open the web version in `app/`. The site no longer offers the Android APK.

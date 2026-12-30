@@ -30,6 +30,12 @@ external object Bridge : JsAny {
     /** Fa scegliere un file e ne passa il testo, o null se è più grande di [limit] byte o non si legge. */
     fun openFile(limit: Int, done: (String?) -> Unit)
 
+    /** I progressi portati dal vecchio indirizzo, nel formato del file, o null se non ce ne sono di nuovi. */
+    fun arrived(): String?
+
+    /** I progressi arrivati sono stati presi o rifiutati: non vanno proposti di nuovo. */
+    fun settled()
+
     /** I nomi di tutti i valori salvati, uno per riga. */
     fun keys(): String
     fun read(key: String): String?

@@ -4,6 +4,36 @@ globalThis.ponte = (() => {
     // Il sito personale sta sullo stesso dominio: le chiavi dell'app si distinguono dal prefisso.
     const PREFIX = "recha.";
 
+    // Chi arriva da matteo.barbieri.xyz porta con sé i progressi nell'indirizzo, dopo il «#»: quella parte non viene mai inviata in rete.
+    // La pagina che li manda è in vecchio-indirizzo/. Gli stessi progressi non si propongono due volte.
+    const ARRIVAL = "#progressi=";
+    const SETTLED = "recha-passaggio";
+    const arrival = receive();
+
+    function receive() {
+        if (!location.hash.startsWith(ARRIVAL)) return null;
+        const code = location.hash.slice(ARRIVAL.length);
+        history.replaceState(null, "", location.pathname + location.search);
+        let text;
+        try { text = decodeURIComponent(code); } catch { return null; }
+        const print = String([...text].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) | 0, text.length));
+        // Se il browser non lascia salvare, i progressi arrivano lo stesso e durano finché l'app resta aperta.
+        const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+        const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+        if (saved(SETTLED) === print) return null;
+        // Le scelte del dispositivo, che nel file dei progressi non ci sono, valgono solo se qui non se ne sono già fatte.
+        const choice = (key, valid) => {
+            const value = text.match(new RegExp(`^${key}=(.*)$`, "m"))?.[1];
+            if (!valid.includes(value) || saved(PREFIX + key) !== null) return false;
+            save(PREFIX + key, value);
+            return true;
+        };
+        choice("lingua", ["PHONE", "ITALIAN", "ENGLISH"]);
+        choice("aspetto", ["PHONE", "LIGHT", "DARK"]);
+        if (choice("statistiche", ["false"])) save("umami.disabled", "1");
+        return { text, print };
+    }
+
     let context = null;
     let current = null;
     let microphone = null;
@@ -157,6 +187,8 @@ globalThis.ponte = (() => {
         // Solo ciò che si invia da qui: nessun ascolto dei tocchi.
         script.dataset.autoTrack = "false";
         script.dataset.excludeSearch = "true";
+        // Dopo il «#» possono arrivare i progressi dal vecchio indirizzo: sono già stati tolti, ma non devono partire mai.
+        script.dataset.excludeHash = "true";
         script.onload = () => {
             const events = waiting;
             waiting = null;
@@ -217,6 +249,9 @@ globalThis.ponte = (() => {
 
         saveFile,
         openFile,
+
+        arrived: () => arrival?.text ?? null,
+        settled: () => { try { if (arrival) localStorage.setItem(SETTLED, arrival.print); } catch {} },
 
         keys: () => [...new Set([...savedKeys(), ...unsaved.keys()])].join("\n"),
         read: (key) => {
