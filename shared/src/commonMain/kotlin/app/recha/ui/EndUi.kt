@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,7 +35,9 @@ import app.recha.lesson.AppViewModel
 import app.recha.lesson.Curiosity
 import app.recha.lesson.EndScreen
 import app.recha.lesson.FirstToday
+import app.recha.lesson.RhythmOfferScreen
 import app.recha.resources.Res
+import app.recha.resources.fennec
 import app.recha.resources.fennec_felice
 import app.recha.resources.fennec_festa_100
 import app.recha.resources.fennec_festa_30
@@ -45,11 +48,11 @@ import org.jetbrains.compose.resources.painterResource
 /** La fine di una lezione. In alto c'è una cosa sola: il traguardo di bravura, i giorni di fila da festeggiare o il titolo. */
 @Composable
 internal fun End(screen: EndScreen, model: AppViewModel) {
-    BackHandler(onBack = model::goHome)
+    BackHandler(onBack = model::closeEnd)
     ScreenLayout(
         bottom = {
             Column(Modifier.bottomInsetPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp)) {
-                PrimaryButton(tr("Fine", "Done"), model::goHome)
+                PrimaryButton(tr("Fine", "Done"), model::closeEnd)
             }
         },
     ) {
@@ -70,6 +73,47 @@ internal fun End(screen: EndScreen, model: AppViewModel) {
                 if (first != null && party == null && !first.back) WeekCard(first)
                 Results(screen, withTitle = screen.milestone != null || party != null && !screen.plainTitle)
                 first?.let { CuriosityCard(it.curiosity) }
+            }
+        }
+    }
+}
+
+/** Dopo il livello 3 il ritmo continua solo nel percorso facoltativo, che altrimenti si trova soltanto nelle Impostazioni. */
+@Composable
+internal fun RhythmOffer(screen: RhythmOfferScreen, model: AppViewModel) {
+    BackHandler { model.answerRhythmOffer(false) }
+    ScreenLayout(
+        bottom = {
+            Column(
+                Modifier.bottomInsetPadding().padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PrimaryButton(tr("Sì, aggiungilo", "Yes, add it"), { model.answerRhythmOffer(true) })
+                SecondaryButton(tr("No, grazie", "No, thanks"), { model.answerRhythmOffer(false) }, Modifier.fillMaxWidth())
+                Text(
+                    tr("Puoi cambiare idea quando vuoi, nelle Impostazioni.", "You can change your mind anytime, in Settings."),
+                    style = body(14.sp, Palette.muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+    ) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(painterResource(Res.drawable.fennec), mascot(), Modifier.size(170.dp))
+            Heading(tr("Vuoi allenare anche il ritmo?", "Want to train rhythm too?"))
+            Subtitle(tr("Le lezioni continuano con note e accordi. Per il ritmo c’è un percorso facoltativo.", "The lessons go on with notes and chords. For rhythm there’s an optional path."))
+            EndCard {
+                ResultRow(
+                    Icons.notes, tr("Oltre semiminime e crome", "Beyond quarter and eighth notes"),
+                    tr("Pause, note puntate, terzine, sincopi, 3/4 e 6/8.", "Rests, dotted notes, triplets, syncopation, 3/4 and 6/8."),
+                )
+                when {
+                    screen.daily -> ResultRow(Icons.flame, tr("Sempre 5 minuti al giorno", "Still 5 minutes a day"), if (screen.others) tr("Quattro domande della sessione, a turno con gli altri percorsi.", "Four questions of the session, taking turns with the other paths.") else tr("Quattro domande della sessione sono sul ritmo.", "Four questions of the session are about rhythm."))
+                    else -> ResultRow(Icons.flame, tr("Sempre una lezione al giorno", "Still one lesson a day"), if (screen.others) tr("A turno con gli altri percorsi.", "Taking turns with the other paths.") else tr("Una volta il percorso normale, una volta il ritmo.", "One from the normal path, then one about rhythm."))
+                }
             }
         }
     }
