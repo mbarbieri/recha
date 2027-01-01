@@ -145,6 +145,8 @@ data class HomeScreen(
     val skills: List<Skill>,
     /** L'esercizio al centro della prossima lezione. */
     val focus: Exercise?,
+    /** L'esercizio su cui il Percorso si deve portare, o null se resta dov'era. */
+    val place: Exercise?,
     val today: LocalDate,
     val streak: Int,
     val practisedToday: Boolean,
@@ -320,6 +322,13 @@ class AppViewModel(
     }
 
     private var tab = Tab.PATH
+
+    /** L'esercizio al centro della lezione appena fatta: il Percorso torna lì, anche quando il prossimo è molto più avanti. */
+    private var place: Exercise? = null
+
+    /** All'apertura, e quando i progressi cambiano tutti insieme, il Percorso va sull'esercizio di oggi. */
+    private var placeToday = true
+
     var screen by mutableStateOf(if (progress.isNew()) WelcomeScreen else home())
         private set
     var voice by mutableStateOf(Voice())
@@ -382,12 +391,24 @@ class AppViewModel(
     private fun home(): HomeScreen {
         openStages()
         val finished = pathFinished()
+        val focus = plan().let { if (finished) it.newcomer ?: it.extraFocus else it.focus }
         return HomeScreen(
-            tab, progress.skills(), plan().let { if (finished) it.newcomer ?: it.extraFocus else it.focus }, progress.today(), progress.streak(), progress.practisedToday(),
+            tab, progress.skills(), focus, place ?: focus.takeIf { placeToday }, progress.today(), progress.streak(), progress.practisedToday(),
             progress.canRepair(), progress.week(), progress.challengeWeek(), plan().testStage.takeIf { !finished },
             if (finished) Daily(progress.weekTheme(), progress.themes()) else null,
             guitar(), rhythm(), loops(), innerEar(), progress.rating(), progress.stats(),
         )
+    }
+
+    /** Il Percorso si è portato dove doveva: da qui in poi resta dove lo lascia chi lo scorre. */
+    fun onPlaced() {
+        place = null
+        placeToday = false
+    }
+
+    private fun placeOnToday() {
+        place = null
+        placeToday = true
     }
 
     fun openRating() {
@@ -530,11 +551,13 @@ class AppViewModel(
         openStages()
         progress.startRating()
         closeImport()
+        placeOnToday()
         show(Tab.PROGRESS)
     }
 
     fun reset() {
         progress.reset()
+        placeOnToday()
         tab = Tab.PATH
         screen = WelcomeScreen
     }
@@ -554,6 +577,7 @@ class AppViewModel(
         val plan = plan()
         fixedLevel = null
         focus = plan.focus
+        place = focus
         start(LESSON, plan.lesson())
     }
 
@@ -563,6 +587,7 @@ class AppViewModel(
         val plan = plan()
         // Un percorso facoltativo si può ancora stare imparando: conta le lezioni come nel percorso.
         focus = plan.newcomer ?: plan.extraFocus
+        place = focus
         // I percorsi facoltativi accesi si alternano, una sessione per uno.
         sessionTrack = if (plan.newcomer != null) Track.MAIN else plan.extraTrack
         plan.newcomer?.let(progress::markAdded)
@@ -1587,6 +1612,7 @@ class AppViewModel(
     /** Superato un livello si salta subito, poi si prova il successivo. */
     private fun finishTest() {
         report(finished = true)
+        placeOnToday()
         val stage = testing!!
         val firstToday = markToday()
         val passed = right >= LessonPlan.TEST_PASS
