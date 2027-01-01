@@ -18,13 +18,16 @@ import androidx.test.core.app.ApplicationProvider
 import app.recha.audio.Clip
 import app.recha.audio.Playing
 import app.recha.exercise.Exercise
+import app.recha.exercise.IsolatedIntervalQuestion
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.SusChords
 import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
 import app.recha.lesson.Appearance
 import app.recha.lesson.Ask
+import app.recha.lesson.Asking
 import app.recha.lesson.Examples
+import app.recha.lesson.GuidedListening
 import app.recha.lesson.HomeScreen
 import app.recha.lesson.LessonPlan
 import app.recha.lesson.LessonScreen
@@ -75,11 +78,12 @@ class TheoryTest {
     private val reading get() = (model.screen as? TheoryScreen)?.reading ?: (model.screen as LessonScreen).content as Reading
 
     @Test fun `ogni pagina ha un'idea e suoni che la illustrano`() {
-        assertEquals(Topic.entries.size, Topic.entries.map { it.before }.toSet().size)
+        val theory = Topic.entries.filter { it.explains.isEmpty() }
+        assertEquals(theory.size, theory.map { it.before }.toSet().size)
         // L'ordine è quello del percorso.
         assertEquals(Topic.entries.map { it.before }, Topic.entries.map { it.before }.sorted())
         for (topic in Topic.entries) {
-            assertTrue(topic.name, topic.pages.size in 2..3)
+            assertTrue(topic.name, topic.pages.size in if (topic.explains.isEmpty()) 2..3 else 1..2)
             for (page in topic.pages) for (text in listOf(page.text.it, page.text.en)) {
                 assertTrue(text, text.count { it == '*' }.let { it > 0 && it % 2 == 0 })
                 assertTrue(text, "  " !in text && text.last() == '.' && text.length < 185)
@@ -103,7 +107,7 @@ class TheoryTest {
     }
 
     @Test fun `in inglese ogni pagina e in inglese`() {
-        for (topic in Topic.entries) for (words in listOf(topic.title) + topic.pages.flatMap { page -> listOf(page.title, page.text) + page.examples.flatMap { e -> listOf(e.label) + e.keys.map { it.label } } }) {
+        for (topic in Topic.entries) for (words in listOf(topic.title) + topic.pages.flatMap { page -> listOf(page.title, page.text) + page.examples.flatMap { e -> listOfNotNull(e.label, e.note, e.answer) + e.keys.map { it.label } } }) {
             assertEnglish(words.en)
         }
     }
@@ -118,7 +122,7 @@ class TheoryTest {
         progress.acquireFromTest(Exercise.path.filter { it.stage == 1 })
         assertEquals(listOf(Topic.HOME), LessonPlan(progress.skills(), today).lesson().filterIsInstance<Study>().map { it.topic })
         for (exercise in Exercise.entries) {
-            assertEquals(listOfNotNull(Topic.introducing(exercise)), LessonPlan.practice(exercise, 1, introduced = false).filterIsInstance<Study>().map { it.topic })
+            assertEquals(listOfNotNull(Topic.introducing(exercise), Topic.explaining(exercise)), LessonPlan.practice(exercise, 1, introduced = false).filterIsInstance<Study>().map { it.topic })
             assertTrue(LessonPlan.practice(exercise, 1, introduced = true).none { it is Study })
         }
     }
@@ -144,6 +148,48 @@ class TheoryTest {
         compose.onNodeWithText("Agli esercizi").performClick()
         assertEquals(Exercise.RESOLVED, ((model.screen as LessonScreen).content as Examples).exercise)
         shot("teoria_poi_esempi")
+    }
+
+    @Test fun `prima delle domande si dice una volta sola che cosa fare`() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage == 1 })
+        for (exercise in listOf(Exercise.RESOLVED, Exercise.FIND_HOME, Exercise.HOME_OR_NOT)) progress.acquireFromTest(listOf(exercise))
+        fun lesson() = LessonPlan(progress.skills(), today).lesson()
+        val steps = lesson().dropWhile { it !is Study }.take(4)
+        assertEquals(listOf(Study(Topic.DEGREES), GuidedListening(Exercise.NUMBER), Study(Topic.NUMBER_TASK)), steps.take(3))
+        assertEquals(Exercise.NUMBER, (steps[3] as Ask).exercise)
+        // Nel test del livello 2 dopo l'ascolto, in quello del livello 5 per prima cosa.
+        assertEquals(listOf(GuidedListening(Exercise.NUMBER), Study(Topic.NUMBER_TASK)), LessonPlan(progress.skills(), today).test(2).take(2))
+        assertEquals(listOf(Topic.INTERVAL_TASK), LessonPlan(progress.skills(), today).test(5).mapNotNull { (it as? Study)?.topic })
+        for (stage in listOf(1, 3, 4, 6, 7, 8)) assertTrue(LessonPlan(progress.skills(), today).test(stage).none { it is Study })
+        // Leggere la teoria non basta; le pagine dell'esercizio sì, e passano sull'altro dispositivo.
+        progress.markExplained(Topic.DEGREES)
+        assertTrue(Study(Topic.NUMBER_TASK) in lesson())
+        progress.markExplained(Topic.NUMBER_TASK)
+        assertEquals(listOf(Topic.DEGREES), lesson().filterIsInstance<Study>().map { it.topic })
+        assertTrue("spiegato_NUMBER_TASK=true" in progress.backup().text)
+        // Chi ha già risposto a un intervallo sa che cosa fare anche negli altri.
+        progress.markIntroduced(Exercise.INTERVALS_IN_KEY)
+        assertTrue(progress.skill(Exercise.INTERVALS_UP).explained)
+    }
+
+    @Test fun `nel test del livello 5 le pagine vengono prima delle domande`() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage < 5 })
+        progress.markWelcomed()
+        show()
+        model.startTest()
+        assertEquals(Topic.INTERVAL_TASK, reading.topic)
+        compose.onNodeWithText("Prima delle domande").assertExists()
+        compose.onNodeWithText("La risposta è").assertExists()
+        compose.onNodeWithText("Avanti").performClick()
+        compose.onNodeWithText("Ricorda una canzone").performClick()
+        compose.onNodeWithText("Alle domande").performClick()
+        assertTrue((model.screen as LessonScreen).content is Asking)
+        while (((model.screen as LessonScreen).content as Asking).question !is IsolatedIntervalQuestion) model.next()
+        compose.onNodeWithText("Quanto sono lontane le due note? Tocca il nome della distanza.").assertExists()
+        shot("spiegazione_poi_domanda")
+        model.goHome()
+        model.startTest()
+        assertTrue((model.screen as LessonScreen).content is Asking)
     }
 
     @Test fun `si salta con un tocco`() {

@@ -3,6 +3,7 @@ package app.recha.lesson
 import app.recha.exercise.EndingQuestion
 import app.recha.exercise.Exercise
 import app.recha.exercise.Option
+import app.recha.exercise.PAUSE_AFTER_CADENCE
 import app.recha.music.BEATS_PER_BAR
 import app.recha.music.Bar
 import app.recha.music.Cell
@@ -12,6 +13,7 @@ import app.recha.music.GuitarKey
 import app.recha.music.GuitarMode
 import app.recha.music.Harmony
 import app.recha.music.Instrument
+import app.recha.music.Interval
 import app.recha.music.Loops
 import app.recha.music.Mode
 import app.recha.music.Position
@@ -24,6 +26,7 @@ import app.recha.music.beats
 import app.recha.music.cadence
 import app.recha.music.chords
 import app.recha.music.melody
+import app.recha.music.pair
 import app.recha.music.scale
 import app.recha.text.Words
 import app.recha.text.en
@@ -54,8 +57,8 @@ enum class Picture {
 /** Un tasto acceso, con il colore del [degree]. */
 data class Key(val semitones: Int, val label: Words, val degree: Degree)
 
-/** Una melodia disegnata all'altezza delle sue note. [home] è la nota di casa, se va segnata. Il cue è la posizione della nota. */
-data class Line(val notes: List<Int>, val home: Int? = null)
+/** Una melodia disegnata all'altezza delle sue note, che possono anche suonare [together]. [home] è la nota di casa, se va segnata. Il cue è la posizione della nota. */
+data class Line(val notes: List<Int>, val home: Int? = null, val together: Boolean = false)
 
 /** Punti segnati sulla tastiera della chitarra, con l'1 al tasto [home] della corda più grave. Con un [mode] le note hanno il nome che hanno lì. */
 data class Dots(val home: Int, val positions: List<Position>, val mode: GuitarMode? = null)
@@ -83,6 +86,10 @@ class TheoryExample(
     val sus: List<Option> = emptyList(),
     /** I battiti da contare, con [Picture.BEATS]. */
     val beats: Int = BEATS_PER_BAR,
+    /** Una frase su questo esempio, sotto il disegno della pagina. */
+    val note: Words? = null,
+    /** La risposta che si toccherebbe nell'esercizio. */
+    val answer: Words? = null,
 ) {
     /** L'esempio ha un disegno suo, oltre al nome. */
     val drawn get() = line != null || rhythm != null || cells != null || chords.isNotEmpty() || guitar != null || sus.isNotEmpty()
@@ -198,11 +205,28 @@ private fun rhythm(label: Words, figure: Figure) = List(BEATS_PER_BAR) { figure 
 
 internal val AGAIN = "Riascolta" en "Listen again"
 
+/** Come una domanda di «Che numero è?»: la cadenza e una nota. Poi la strada fino a casa. */
+private fun numberTask(label: Words, step: Int, note: Words): TheoryExample {
+    val way = (step downTo 0).toList()
+    val question = cadence(THEORY_TONIC).then(melody(listOf(THEORY_TONIC + scale(step)), 1.1, listOf(step)), PAUSE_AFTER_CADENCE)
+    return TheoryExample(label, question.then(melody(way.map { THEORY_TONIC + scale(it) }, 0.5, way), 0.5), way.sorted(), note = note)
+}
+
+private val FIFTH = "Quinta" en "Fifth"
+
+private fun fifth(label: Words, vararg notes: Int, together: Boolean = false) = TheoryExample(
+    label, pair(notes[0], Interval.FIFTH, up = notes[1] > notes[0], together = together), line = Line(notes.toList(), together = together), answer = FIFTH,
+)
+
+private fun fifthInScale(label: Words, then: Score, lit: List<Int>, note: Words) =
+    TheoryExample(label, pair(THEORY_TONIC, Interval.FIFTH, up = true, cues = listOf(0, 4)).then(then, 0.4), lit, note = note)
+
 /**
  * Le lezioni di teoria, nell'ordine del percorso. Ognuna arriva la prima volta che si incontra l'esercizio [before];
  * poi si rilegge dal Percorso, sotto il nome del livello.
+ * Con [explains] non è teoria: dice che cosa fare in quegli esercizi. Viene dopo l'ascolto guidato e anche nel test, subito prima delle domande.
  */
-enum class Topic(val title: Words, val before: Exercise, vararg val pages: TheoryPage) {
+enum class Topic(val title: Words, val before: Exercise, vararg val pages: TheoryPage, val explains: List<Exercise> = emptyList()) {
     PITCH(
         "Acuto e grave" en "High and low", Exercise.SAME,
         TheoryPage(
@@ -268,6 +292,20 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
                 "C, D and E tell you which note it is. Numbers tell you *how far it is from home*: 1, 3 and 5 feel the same in every key.",
             Picture.STEPS, steps("In do" en "In C", 0, 2, 4, 2, 0, seconds = 0.5), steps("In sol" en "In G", 0, 2, 4, 2, 0, tonic = SOL, seconds = 0.5),
         ),
+    ),
+    NUMBER_TASK(
+        "Come si risponde: 1, 3 e 5" en "How to answer: 1, 3 and 5", Exercise.NUMBER,
+        TheoryPage(
+            "Che cosa devi fare" en "What to do",
+            "Senti *quattro accordi*: servono solo a farti capire qual è la nota di casa. Poi arriva *una nota da sola*: tocca il suo numero." en
+                "You’ll hear *four chords*: they’re only there to let you hear where home is. Then comes *a single note*: tap its number.",
+            Picture.STEPS,
+            numberTask("È l’1" en "It’s 1", 0, "Sei già a casa: la nota non deve muoversi." en "You’re already home: the note doesn’t need to move."),
+            numberTask("È il 3" en "It’s 3", 2, "Per tornare a casa si scende di due passi." en "To get home you go down two steps."),
+            numberTask("È il 5" en "It’s 5", 4, "Per tornare a casa si scende di quattro passi." en "To get home you go down four steps."),
+            start = 1,
+        ),
+        explains = listOf(Exercise.NUMBER),
     ),
     NOTE_VALUES(
         "Le figure" en "Note values", Exercise.RHYTHM,
@@ -335,6 +373,30 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             Picture.KEYS, played("Terza maggiore, due toni" en "Major third, two whole steps", listOf(key(0), key(4))),
             played("Terza minore, un tono e mezzo" en "Minor third, one and a half", listOf(key(0), key(3))),
         ),
+    ),
+    INTERVAL_TASK(
+        "Come si risponde: intervalli" en "How to answer: intervals", Exercise.INTERVALS_IN_KEY,
+        TheoryPage(
+            "Che cosa devi fare" en "What to do",
+            "Senti *due note*, a volte dopo alcuni accordi, e tocchi il nome della *distanza* tra loro. Che salgano, scendano o suonino insieme non importa." en
+                "You’ll hear *two notes*, sometimes after a few chords, and tap the name of the *distance* between them. Up, down or together, it’s the same.",
+            Picture.NONE, fifth("In salita" en "Going up", 60, 67), fifth("In discesa" en "Going down", 67, 60), fifth("Insieme" en "Together", 60, 67, together = true),
+        ),
+        TheoryPage(
+            "Come si riconosce" en "How to recognize it",
+            "Ci sono due modi. Puoi salire la scala nella testa e *contare i gradi*, oppure ricordare una *canzone* che contiene quel salto." en
+                "There are two ways. You can climb the scale in your head and *count the degrees*, or remember a *song* that contains that leap.",
+            Picture.STEPS,
+            fifthInScale(
+                "Conta i gradi" en "Count the degrees", melody((0..4).map { THEORY_TONIC + scale(it) }, 0.45, (0..4).toList()), (0..4).toList(),
+                "Da 1 a 5 sono cinque gradi: è una quinta." en "From 1 to 5 there are five degrees: it’s a fifth.",
+            ),
+            fifthInScale(
+                "Ricorda una canzone" en "Remember a song", Interval.FIFTH.upSong!!.score(THEORY_TONIC), listOf(0, 4),
+                "In «Brilla brilla la stellina», tra «brilla» e «brilla» c’è una quinta." en "In “Twinkle, Twinkle, Little Star”, from “twinkle” to “twinkle” is a fifth.",
+            ),
+        ),
+        explains = listOf(Exercise.INTERVALS_IN_KEY, Exercise.INTERVALS_UP, Exercise.INTERVALS_DOWN, Exercise.INTERVALS_TOGETHER),
     ),
     CHORDS(
         "Gli accordi" en "Chords", Exercise.CHORD_QUALITY,
@@ -549,6 +611,9 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
 
     companion object {
         /** La lezione che introduce un esercizio, se c'è. */
-        fun introducing(exercise: Exercise) = entries.firstOrNull { it.before == exercise }
+        fun introducing(exercise: Exercise) = entries.firstOrNull { it.before == exercise && it.explains.isEmpty() }
+
+        /** Le pagine che dicono che cosa fare in un esercizio, se ci sono. */
+        fun explaining(exercise: Exercise) = entries.firstOrNull { exercise in it.explains }
     }
 }

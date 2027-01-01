@@ -38,6 +38,8 @@ data class Skill(
     val unheard: Boolean = false,
     /** Le lezioni su questo gradino senza salire. */
     val lessons: Int = 0,
+    /** Si sono già viste le pagine che dicono che cosa fare, oppure si è già risposto a domande dello stesso tipo. */
+    val explained: Boolean = true,
 )
 
 /** Il tema di questa settimana, suggerito dai punti deboli o [chosen] da chi usa l'app. */
@@ -100,7 +102,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
     private fun isMet(exercise: Exercise) = listOf("incontrato", "gradino", "risposte").any { store.contains("${it}_${exercise.name}") }
 
     fun skill(exercise: Exercise): Skill {
-        if (isAhead(exercise)) return Skill(exercise, 1, introduced = false, mastery = 0, acquired = false, due = null, stuck = false, lastWrong = false, fromTest = false, ahead = true)
+        if (isAhead(exercise)) return Skill(exercise, 1, introduced = false, mastery = 0, acquired = false, due = null, stuck = false, lastWrong = false, fromTest = false, ahead = true, explained = isExplained(exercise))
         val name = exercise.name
         val due = store.getString("ripasso_$name", null)?.let(LocalDate::parse)
         val history = history(exercise)
@@ -118,6 +120,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
             unheard = isUnheard(exercise),
             lessons = store.getInt("lezioni_$name", 0),
             added = due == null && store.getBoolean("aggiunto_$name", false),
+            explained = isExplained(exercise),
         )
     }
 
@@ -127,6 +130,14 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
      */
     private fun isUnheard(exercise: Exercise) = exercise.newAtTwo && level(exercise) == 2 && !store.getBoolean("presentato_${exercise.name}", false) &&
         store.getString("risposte_${exercise.name}", "")!!.isEmpty() && !(exercise.track == Track.MAIN && pathFinished)
+
+    private fun isExplained(exercise: Exercise) =
+        Topic.explaining(exercise).let { topic -> topic == null || store.getBoolean("spiegato_${topic.name}", false) || topic.explains.any(::isMet) }
+
+    /** Si sono viste, o saltate, le pagine che dicono che cosa fare. Vale anche nel test e nelle prove. */
+    fun markExplained(topic: Topic) {
+        if (topic.explains.isNotEmpty()) store.edit { putBoolean("spiegato_${topic.name}", true) }
+    }
 
     /** Si sono ascoltati gli esempi del gradino attuale. */
     fun markHeard(exercise: Exercise) {

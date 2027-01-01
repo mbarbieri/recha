@@ -17,9 +17,9 @@ data class GuidedListening(val exercise: Exercise) : Step {
     override val phase = "Ascolto guidato" en "Guided listening"
 }
 
-/** Le pagine di teoria su un argomento, prima del suo primo esercizio. */
+/** Le pagine di teoria su un argomento, prima del suo primo esercizio, oppure quelle che dicono che cosa fare. */
 data class Study(val topic: Topic) : Step {
-    override val phase = THEORY
+    override val phase = topic.phase
 }
 
 /** Una domanda ancora da generare. [forced] ripropone la risposta di un errore precedente. */
@@ -30,7 +30,9 @@ data class Ask(
     val forced: Any? = null,
 ) : Step
 
-internal val THEORY = "Teoria" en "Theory"
+private val THEORY = "Teoria" en "Theory"
+private val TASK = "Prima delle domande" en "Before the questions"
+internal val Topic.phase get() = if (explains.isEmpty()) THEORY else TASK
 
 /** Mescola evitando, se si può, due domande uguali di seguito. */
 internal fun spread(exercises: List<Exercise>, random: Random): List<Exercise> {
@@ -154,7 +156,7 @@ class LessonPlan(
         if (level > 1 && !(level == 2 && exercise.newAtTwo)) {
             return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel || skill.stuck }) + List(3) { Ask(TODAY, exercise) }
         }
-        return study(exercise, introduced) + GuidedListening(exercise) + List(3) { Ask("Novità" en "New", exercise, aidVisible = hasAid(exercise)) }
+        return study(exercise, introduced) + GuidedListening(exercise) + explain(exercise, skill.explained) + List(3) { Ask("Novità" en "New", exercise, aidVisible = hasAid(exercise)) }
     }
 
     /** Prima i ripassi in scadenza, poi gli ultimi errori, poi il resto. */
@@ -207,6 +209,7 @@ class LessonPlan(
      * perché dura molto; le domande in più vanno agli esercizi in cui è più difficile indovinare a caso.
      * Dal livello 2 al 4 si comincia ascoltando i gradi, perché chi sa già la musica può non conoscere questi nomi.
      * Nei livelli 6 e 7 si ascoltano gli accordi, nell'8 le note fuori scala. I nomi degli intervalli invece sono quelli di sempre.
+     * Prima delle domande si dice che cosa fare, a chi non l'ha ancora letto.
      */
     fun test(stage: Int): List<Step> {
         val exercises = main.map { it.exercise }.filter { it.stage == stage }
@@ -222,7 +225,8 @@ class LessonPlan(
             8 -> Exercise.CHROMATIC
             else -> null
         }
-        return listOfNotNull(names?.let(::GuidedListening)) + questions
+        val tasks = main.filter { it.exercise.stage == stage }.flatMap { explain(it.exercise, it.explained) }.distinct()
+        return listOfNotNull(names?.let(::GuidedListening)) + tasks + questions
     }
 
     companion object {
@@ -257,13 +261,18 @@ class LessonPlan(
         private fun study(exercise: Exercise, introduced: Boolean): List<Step> =
             listOfNotNull(Topic.introducing(exercise)?.takeIf { !introduced }?.let(::Study))
 
+        /** Che cosa fare nell'esercizio, una volta sola. */
+        private fun explain(exercise: Exercise, explained: Boolean): List<Step> =
+            listOfNotNull(Topic.explaining(exercise)?.takeIf { !explained }?.let(::Study))
+
         /** Un solo esercizio. Al primo gradino le prime tre domande hanno l'aiuto visibile. */
-        fun practice(exercise: Exercise, level: Int, introduced: Boolean, unheard: Boolean = false): List<Step> {
+        fun practice(exercise: Exercise, level: Int, introduced: Boolean, unheard: Boolean = false, explained: Boolean = introduced): List<Step> {
             val count = if (exercise == Exercise.TAP || exercise.singing) 5 else 10
             val questions = List(count) { i ->
                 Ask(exercise.levelWords[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
             }
-            return if (introduced && !unheard && !exercise.listensAtEveryLevel) questions else study(exercise, introduced) + GuidedListening(exercise) + questions
+            return if (introduced && !unheard && !exercise.listensAtEveryLevel) questions
+            else study(exercise, introduced) + GuidedListening(exercise) + explain(exercise, explained) + questions
         }
 
         /**

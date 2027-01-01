@@ -638,7 +638,7 @@ class AppViewModel(
         val skill = progress.skill(exercise)
         fixedLevel = level.takeIf { it != skill.level }
         focus = null
-        start("${exercise.name}_$level", LessonPlan.practice(exercise, level, skill.introduced, exercise.newAtTwo && level == 2 && (skill.unheard || skill.level == 1)))
+        start("${exercise.name}_$level", LessonPlan.practice(exercise, level, skill.introduced, exercise.newAtTwo && level == 2 && (skill.unheard || skill.level == 1), skill.explained))
     }
 
     /** Test e prove non toccano i progressi. */
@@ -762,7 +762,11 @@ class AppViewModel(
         skipTheory()
     }
 
-    fun skipTheory() = if (screen is TheoryScreen) goHome() else next()
+    fun skipTheory() {
+        if (screen is TheoryScreen) return goHome()
+        reading?.let { progress.markExplained(it.topic) }
+        next()
+    }
 
     fun next() {
         pending?.cancel()
@@ -794,7 +798,7 @@ class AppViewModel(
             number = steps.take(index + 1).count { it is Ask }.coerceAtLeast(1),
             total = steps.count { it is Ask },
             phase = when {
-                step !is Ask && skipped.isNotEmpty() && mode == TEST -> tr("Livello ${skipped.last()} superato! Ora il livello $testing", "Level ${skipped.last()} passed! Now level $testing")
+                index == 0 && step !is Ask && skipped.isNotEmpty() && mode == TEST -> tr("Livello ${skipped.last()} superato! Ora il livello $testing", "Level ${skipped.last()} passed! Now level $testing")
                 mode in MIXED_MODES || step !is Ask -> step.phase.text
                 else -> step.exercise.let { it.levels[level(it) - 1] }
             },
