@@ -66,9 +66,9 @@ import app.recha.lesson.LessonScreen
 import app.recha.lesson.Line
 import app.recha.lesson.Picture
 import app.recha.lesson.Reading
-import app.recha.lesson.THEORY
 import app.recha.lesson.TheoryExample
 import app.recha.lesson.Topic
+import app.recha.lesson.phase
 import app.recha.music.Degree
 import app.recha.music.Fretboard
 import app.recha.music.TWELVE_BARS
@@ -87,7 +87,8 @@ internal fun TheoryCard(topic: Topic, model: AppViewModel) {
         Icon(Icons.book, null, Modifier.size(26.dp), tint = Palette.link)
         Column(Modifier.weight(1f)) {
             Text(topic.title.text, style = body(16.sp, weight = FontWeight.Bold))
-            Text(tr("Teoria, ${topic.pages.size} pagine", "Theory, ${topic.pages.size} pages"), style = body(14.sp, Palette.muted))
+            val size = topic.pages.size.let { if (it == 1) tr("1 pagina", "1 page") else tr("$it pagine", "$it pages") }
+            Text(if (topic.explains.isEmpty()) tr("Teoria, $size", "Theory, $size") else tr("Spiegazione, $size", "Instructions, $size"), style = body(14.sp, Palette.muted))
         }
     }
 }
@@ -97,7 +98,8 @@ internal fun TheoryCard(topic: Topic, model: AppViewModel) {
 internal fun TheoryLesson(reading: Reading, screen: LessonScreen, model: AppViewModel) {
     var leaving by rememberSaveable { mutableStateOf(false) }
     BackHandler { leaving = true }
-    Theory(reading, tr("Agli esercizi", "To the exercises"), { leaving = true }, model::skipTheory, model)
+    val last = if (reading.topic.explains.isEmpty()) tr("Agli esercizi", "To the exercises") else tr("Alle domande", "To the questions")
+    Theory(reading, screen.phase, last, { leaving = true }, model::skipTheory, model)
     if (leaving) LeaveDialog(screen, model) { leaving = false }
 }
 
@@ -105,11 +107,11 @@ internal fun TheoryLesson(reading: Reading, screen: LessonScreen, model: AppView
 @Composable
 internal fun TheoryAgain(reading: Reading, model: AppViewModel) {
     BackHandler(onBack = model::goHome)
-    Theory(reading, tr("Fine", "Done"), model::goHome, null, model)
+    Theory(reading, reading.topic.phase.text, tr("Fine", "Done"), model::goHome, null, model)
 }
 
 @Composable
-private fun Theory(reading: Reading, last: String, onClose: () -> Unit, onSkip: (() -> Unit)?, model: AppViewModel) {
+private fun Theory(reading: Reading, phase: String, last: String, onClose: () -> Unit, onSkip: (() -> Unit)?, model: AppViewModel) {
     val playing by model.player.playing.collectAsStateWithLifecycle()
     ScreenLayout(
         bottom = {
@@ -122,15 +124,35 @@ private fun Theory(reading: Reading, last: String, onClose: () -> Unit, onSkip: 
         key(reading.topic, reading.number) {
             Column(Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 PageBar(reading, onClose, onSkip)
-                Text(THEORY.text, style = body(14.sp, Palette.link, FontWeight.Bold), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                Text(phase, style = body(14.sp, Palette.link, FontWeight.Bold), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
                 Title(reading.page.title.text, 29)
                 Text(highlighted(reading.page.text.text), style = body(18.sp, Palette.muted))
                 Column(Modifier.padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     PagePicture(reading, playing?.cue, model)
+                    reading.example.note?.let { note ->
+                        Text(
+                            note.text, style = body(17.sp, Palette.muted), textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                     if (reading.page.picture != Picture.COUNTED_STEPS) ExampleChoices(reading, playing, model)
+                    reading.example.answer?.let { Answer(it.text) }
                 }
             }
         }
+    }
+}
+
+/** La risposta all'esempio, con l'aspetto che ha nell'esercizio quando è giusta. */
+@Composable
+private fun Answer(text: String) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("La risposta è", "The answer is"), style = body(17.sp, Palette.muted))
+        Box(
+            Modifier.heightIn(min = 60.dp).clip(shape).background(Palette.card).border(3.dp, Palette.good, shape).padding(horizontal = 28.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(text, style = display(18.sp)) }
     }
 }
 
@@ -315,7 +337,7 @@ private fun LineDrawing(line: Line, all: List<Line>, cue: Int?, modifier: Modifi
         modifier.drawBehind {
             val margin = 12.dp.toPx()
             fun y(note: Int) = size.height - margin - (size.height - 2 * margin) * (note - low) / (high - low).coerceAtLeast(1)
-            fun x(i: Int) = if (line.notes.size == 1) size.width / 2 else margin + (size.width - 2 * margin) * i / line.notes.lastIndex
+            fun x(i: Int) = if (line.notes.size == 1 || line.together) size.width / 2 else margin + (size.width - 2 * margin) * i / line.notes.lastIndex
             line.home?.let { home ->
                 drawLine(
                     Palette.yellowDark, Offset(0f, y(home)), Offset(size.width, y(home)), 2.dp.toPx(), StrokeCap.Round,
@@ -330,7 +352,7 @@ private fun LineDrawing(line: Line, all: List<Line>, cue: Int?, modifier: Modifi
                 val home = rest && line.notes[i] == line.home
                 drawCircle(if (home) Palette.yellow else if (rest) Palette.card else Palette.link, radius, point)
                 if (rest) drawCircle(if (home) Palette.yellowDark else Palette.link, radius, point, style = Stroke(3.dp.toPx()))
-                if (i == cue) drawCircle(Palette.ink, radius + 2.dp.toPx(), point, style = Stroke(3.dp.toPx()))
+                if (i == cue || line.together && cue != null) drawCircle(Palette.ink, radius + 2.dp.toPx(), point, style = Stroke(3.dp.toPx()))
             }
         },
     )

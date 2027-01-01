@@ -2,7 +2,7 @@
 
 **[Try a question](https://recha.stratodev.org/en/)** ([in italiano](https://recha.stratodev.org/)) · **[Open the app](https://recha.stratodev.org/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.57 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.58 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -15,6 +15,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
   When a stage brings in a new degree or chord, you hear it in a lesson before any question asks about it.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
 - **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day. From level 4 on, the instrument changes in the reviews and in the mixed questions about acquired skills, so you learn the music and not the sound of the piano.
+- **What to do:** before the first questions on scale degrees and on intervals, in the lessons and in the placement test, one or two pages say what you'll hear and what to tap. A line under the play button repeats it.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
   the test ends at the third mistake. Skipped skills come back in the reviews.
 - **Daily session:** after level 8, 12 new questions every day: four reviews, four on the theme of the week,

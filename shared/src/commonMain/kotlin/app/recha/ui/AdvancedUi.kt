@@ -41,6 +41,7 @@ import app.recha.text.tr
 internal fun ChordTypeContent(asking: Asking, question: ChordTypeQuestion, playing: Playing?, model: AppViewModel) {
     Title(tr("Che tipo di accordo è?", "What type of chord is it?"))
     Listen(tr("Ascolta l’accordo", "Hear the chord"), playing, model)
+    AidText(tr("Tocca il nome dell’accordo che senti. Maggiore e minore hanno tre note, gli altri quattro.", "Tap the name of the chord you hear. Major and minor have three notes, the others have four."))
     if (asking.aidVisible && asking.feedback == null) AidText(tr("Dopo l’accordo senti le sue note una alla volta: sono tre o quattro?", "After the chord you’ll hear its notes one at a time: are there three or four?"))
     Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         question.choices.forEach { type ->

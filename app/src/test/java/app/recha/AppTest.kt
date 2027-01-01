@@ -172,6 +172,11 @@ class AppTest {
         if ((model.screen as LessonScreen).content is Reading) model.skipTheory()
     }
 
+    /** Le pagine che dicono che cosa fare vengono dopo l'ascolto, la prima volta. */
+    private fun skipTask() {
+        if ((model.screen as LessonScreen).content is Reading) model.skipTheory()
+    }
+
     /** Tutti i livelli aperti: ogni esercizio si salva. */
     private fun openAll() {
         progress.startStages()
@@ -425,6 +430,7 @@ class AppTest {
                 assertTrue(level == 1 || exercise.listensAtEveryLevel || level == 2 && exercise.newAtTwo)
                 shot("${name}_0_ascolto")
                 model.next()
+                skipTask()
             }
             if (level == 1) player.playing.value = Playing(Clip.QUESTION, 1)
             shot("${name}_1")
@@ -1496,6 +1502,7 @@ class AppTest {
     @Test fun gliIntervalliScambiatiSiRivedonoAllaFine() {
         practice(Exercise.INTERVALS_UP, 1)
         model.next()
+        skipTask()
         var pair = emptyList<Interval>()
         repeat(10) {
             val asking = asking()
@@ -1536,7 +1543,7 @@ class AppTest {
         compose.setContent { RechaTheme { RechaApp(model) } }
         for (exercise in Exercise.entries.filter { it.stage >= 3 }) {
             practice(exercise, minOf(3, exercise.levels.size))
-            if ((model.screen as LessonScreen).content !is Asking) { shot("piccolo3_${exercise.name}_0"); model.next() }
+            if ((model.screen as LessonScreen).content !is Asking) { shot("piccolo3_${exercise.name}_0"); model.next(); skipTask() }
             shot("piccolo3_${exercise.name}_1")
             answer(wrong(asking()))
             passTime(2_000)
@@ -1832,6 +1839,7 @@ class AppTest {
     /** Risponde a un livello del test, sbagliando le prime [mistakes] domande. */
     private fun testStage(stage: Int, mistakes: Int) {
         val asked = mutableListOf<Exercise>()
+        skipTask()
         while ((model.screen as? LessonScreen)?.phase == "Test, livello $stage") {
             val asking = asking()
             asked += asking.question.exercise
@@ -1865,8 +1873,8 @@ class AppTest {
         shot("test_4_ascolto")
         compose.onNodeWithText("Continua").performClick()
         testStage(4, mistakes = 1)
-        // I nomi degli intervalli sono quelli di sempre: si comincia subito, senza ascolto.
-        assertEquals("Test, livello 5", (model.screen as LessonScreen).phase)
+        // I nomi degli intervalli sono quelli di sempre: senza ascolto si dice subito che cosa fare.
+        assertEquals("Livello 4 superato! Ora il livello 5", (model.screen as LessonScreen).phase)
         testStage(5, mistakes = 1)
         assertEquals("Livello 5 superato! Ora il livello 6", (model.screen as LessonScreen).phase)
         shot("test_6_ascolto")
@@ -2274,6 +2282,7 @@ class AppTest {
             if ((model.screen as LessonScreen).content !is Asking) {
                 if (level == 1) english("${exercise.name}_0") else assertEnglishScreen()
                 model.next()
+                skipTask()
             }
             if (level == 1) english("${exercise.name}_1") else assertEnglishScreen()
             answer(wrong(asking()))

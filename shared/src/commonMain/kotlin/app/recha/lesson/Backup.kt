@@ -52,6 +52,7 @@ class Backup private constructor(private val values: Map<String, String>) {
 
         private const val DAY = "\\d{4}-\\d\\d-\\d\\d"
         private val EXERCISE = Exercise.entries.joinToString("|", "(", ")") { it.name }
+        private val TASK = Topic.entries.filter { it.explains.isNotEmpty() }.joinToString("|", "(", ")") { it.name }
         private val TRACK = Track.entries.joinToString("|", "(", ")") { it.name }
         private val DEGREE = Degree.entries.joinToString("|", "(", ")") { it.name }
         private val THEME = Theme.entries.joinToString("|", "(", ")") { it.name }
@@ -69,6 +70,7 @@ class Backup private constructor(private val values: Map<String, String>) {
             Kind(Type.INT, Regex("sfida_$DAY|risultato_\\w+|lezioni_fatte"), ::isCount),
             Kind(Type.INT, Regex("bravura_($DAY|massima)")) { it.toIntOrNull() in 0..Rating.MAX },
             Kind(Type.BOOLEAN, Regex("(incontrato|dal_test|aggiunto|presentato)_$EXERCISE|tema_scelto_$DAY"), ::isBoolean),
+            Kind(Type.BOOLEAN, Regex("spiegato_$TASK"), ::isBoolean),
             Kind(Type.BOOLEAN, Regex("percorso_finito|benvenuto_visto|senza_battere|chitarra|senza_cantare|percorso_ritmo|ritmo_proposto|percorso_giri|percorso_interiore|ultima_blues|mancino"), ::isBoolean),
             Kind(Type.TEXT, Regex("risposte_$EXERCISE")) { value -> value.all { it in "01" } },
             Kind(Type.TEXT, Regex("ultime_$EXERCISE")) { value -> value.length <= Rating.ANSWERS && value.all { it in "01" } },

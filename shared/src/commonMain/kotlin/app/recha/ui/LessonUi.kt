@@ -624,6 +624,7 @@ private fun OptionContent(asking: Asking, question: OptionQuestion, playing: Pla
     val answered = asking.feedback != null
     if (question is ContinueQuestion) ImaginedMelody(question, answered, playing)
     if (question is InTuneQuestion) Tuner(question, answered, playing)
+    if (question is InversionQuestion) AidText(tr("Tocca il nome della nota più grave. La fondamentale è quella che dà il nome all’accordo.", "Tap the name of the lowest note. The root is the one that gives the chord its name."))
     if (asking.aidVisible) OptionAid(question, answered, playing, model)
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         question.options.forEach { option ->
@@ -1329,6 +1330,7 @@ private fun NumberContent(asking: Asking, question: NumberQuestion, playing: Pla
     Title(tr("Che numero è l’ultima nota?", "Which number is the last note?"))
     Listen(tr("Tonalità e nota", "Key and note"), playing, model)
     val answered = asking.feedback != null
+    if (!answered) AidText(tr("Gli accordi ti fanno sentire la nota di casa. Tocca il numero della nota che viene dopo.", "The chords let you hear where home is. Tap the number of the note that comes after them."))
     if (asking.aidVisible || answered) {
         Stairs(
             question.choices, playing?.cue, 190.dp, Modifier.padding(top = 18.dp),
@@ -1422,6 +1424,11 @@ private fun IntervalContent(asking: Asking, question: IntervalQuestion, playing:
         },
         playing, model,
     )
+    // Resta anche dopo la risposta, così i nomi non si spostano mentre li si tocca.
+    AidText(
+        if (question is KeyIntervalQuestion) tr("Gli accordi ti fanno sentire la nota di casa. Poi arrivano due note: tocca il nome della loro distanza.", "The chords let you hear where home is. Then come two notes: tap the name of the distance between them.")
+        else tr("Quanto sono lontane le due note? Tocca il nome della distanza.", "How far apart are the two notes? Tap the name of the distance."),
+    )
     if (question is KeyIntervalQuestion && (answered || asking.aidVisible)) {
         Stairs(Degree.entries, playing?.cue, 170.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
     }
@@ -1508,6 +1515,7 @@ internal fun VersionButtons(model: AppViewModel, labels: List<String> = listOf(t
 private fun RebuildContent(asking: Asking, question: RebuildQuestion, playing: Playing?, model: AppViewModel) {
     Title(if (question.exercise == Exercise.REBUILD) tr("Rimetti in ordine le note", "Put the notes back in order") else tr("Quali note hai sentito?", "Which notes did you hear?"))
     Listen(tr("Tonalità e melodia", "Key and melody"), playing, model)
+    AidText(tr("Dopo gli accordi senti due o più note. Tocca i loro numeri, in ordine.", "After the chords you’ll hear two or more notes. Tap their numbers, in order."))
     DegreeSequence(asking, question, question.choices, question.choices, playing, model, mode = question.mode)
 }
 
