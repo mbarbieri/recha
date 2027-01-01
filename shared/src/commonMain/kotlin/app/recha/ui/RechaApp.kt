@@ -1,6 +1,7 @@
 package app.recha.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,9 +58,11 @@ import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun RechaApp(model: AppViewModel, files: Files = Files.none) {
+    // Sopra le schermate: tornando al Percorso lo si ritrova dove lo si era lasciato.
+    val pathScroll = rememberScrollState()
     when (val screen = model.screen) {
         WelcomeScreen -> Welcome(model, files)
-        is HomeScreen -> Home(screen, model)
+        is HomeScreen -> Home(screen, model, pathScroll)
         is SettingsScreen -> Settings(screen, model, files)
         is RatingScreen -> RatingDetail(screen, model)
         is LessonScreen -> (screen.content as? Reading).let { if (it != null) TheoryLesson(it, screen, model) else Lesson(screen, model) }
@@ -111,7 +114,7 @@ private fun Welcome(model: AppViewModel, files: Files) {
 }
 
 @Composable
-private fun Home(screen: HomeScreen, model: AppViewModel) {
+private fun Home(screen: HomeScreen, model: AppViewModel, pathScroll: ScrollState) {
     BackHandler(enabled = screen.tab != Tab.PATH) { model.show(Tab.PATH) }
     ScreenLayout(
         bottom = {
@@ -128,7 +131,7 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
         },
     ) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // Fuori dallo scorrimento: il Percorso si apre sull'esercizio di oggi, non dall'inizio.
+            // Fuori dallo scorrimento: il Percorso non si apre dall'inizio.
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Recha", style = display(20.sp, Palette.muted), modifier = Modifier.weight(1f))
                 IconButton(model::openSettings) { Icon(Icons.gear, tr("Impostazioni", "Settings"), tint = Palette.ink) }
@@ -142,7 +145,7 @@ private fun Home(screen: HomeScreen, model: AppViewModel) {
                 }
             }
             key(screen.tab) {
-                val scroll = rememberScrollState()
+                val scroll = if (screen.tab == Tab.PATH) pathScroll else rememberScrollState()
                 Column(
                     Modifier.weight(1f).verticalScroll(scroll).padding(start = 24.dp, end = 24.dp, top = PATH_TOP, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),

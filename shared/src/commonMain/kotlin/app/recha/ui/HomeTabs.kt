@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -190,6 +191,7 @@ private val Exercise.icon
 fun PathTab(screen: HomeScreen, model: AppViewModel, scroll: ScrollState) {
     var chosen by rememberSaveable { mutableStateOf<Exercise?>(null) }
     val streak = screen.streak.takeIf { it > 0 }
+    LaunchedEffect(Unit) { model.onPlaced() }
     if (screen.daily != null) DailySection(screen.daily, streak, model, scroll)
     Exercise.stages.forEachIndexed { i, name ->
         Section(scroll, tr("Livello ${i + 1} di 8", "Level ${i + 1} of 8"), name, STAGE_ICONS[i], streak.takeIf { i == 0 && screen.daily == null }) {
@@ -446,7 +448,11 @@ private fun StagePath(skills: List<Skill>, screen: HomeScreen, onChoose: (Exerci
             skills.forEachIndexed { i, skill ->
                 val focus = skill.exercise == screen.focus
                 val requester = remember { BringIntoViewRequester() }
-                if (focus) LaunchedEffect(Unit) { requester.bringIntoView() }
+                if (skill.exercise == screen.place) {
+                    val row = with(LocalDensity.current) { rowHeight.toPx() }
+                    // Con un po' di spazio attorno: sopra c'è il riquadro fermo del livello, sotto si vede anche l'esercizio dopo.
+                    LaunchedEffect(Unit) { requester.bringIntoView(Rect(0f, -1.5f * row, 1f, 2 * row)) }
+                }
                 val x = width * ZIGZAG[i % 3]
                 val labelRight = i % 3 != 1
                 Row(

@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -352,6 +353,47 @@ class AppTest {
         scrollBy(140)
         assertEquals(pinned, top(2), 1f)
         shot("percorso_livello_2_fermo")
+    }
+
+    /** Con un percorso facoltativo acceso la lezione dopo può essere molto più avanti, oltre il livello 8: si torna comunque a quella appena fatta. */
+    @Test fun dopoLaLezioneIlPercorsoTornaDoveSiEra() {
+        progress.markWelcomed()
+        openAll()
+        progress.rhythm = true
+        progress.rhythmOffered = true
+        // Dopo una lezione di ritmo tocca a una degli otto livelli.
+        progress.lastTrack = Track.RHYTHM
+        model.show(Tab.PATH)
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        val done = (model.screen as HomeScreen).focus!!
+        assertEquals(Track.MAIN, done.track)
+        compose.onNodeWithText("Lezione di oggi, 5 minuti").performClick()
+        var i = 0
+        while (model.screen is LessonScreen) {
+            val content = (model.screen as LessonScreen).content
+            if (content is Asking) answer(right(content))
+            model.next()
+            check(i++ < 50)
+        }
+        assertTrue(model.screen is EndScreen)
+        compose.onNodeWithText("Fine").performClick()
+        assertEquals(Track.RHYTHM, (model.screen as HomeScreen).focus!!.track)
+        compose.onNodeWithText(done.title).assertIsDisplayed()
+        shot("percorso_dopo_la_lezione")
+        // Anche dopo una lettura, le Impostazioni o un'altra scheda si resta dove si era.
+        val list = compose.onNode(hasScrollAction())
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 2000f) }
+        compose.waitForIdle()
+        fun offset() = compose.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val before = offset()
+        assertTrue(before > 1000)
+        for (leave in listOf({ model.openTheory(Topic.entries.first()) }, { model.openSettings() }, { model.startPractice(Exercise.SAME, 1) }, { model.show(Tab.PROGRESS) })) {
+            compose.runOnUiThread { leave() }
+            compose.waitForIdle()
+            compose.runOnUiThread { if (model.screen is HomeScreen) model.show(Tab.PATH) else model.goHome() }
+            compose.waitForIdle()
+            assertEquals(before, offset(), 1f)
+        }
     }
 
     /** I progressi salvati dalla 0.2 restano validi. */
