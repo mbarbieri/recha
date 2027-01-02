@@ -165,7 +165,7 @@ class LessonPlan(
         val skill = skills.first { it.exercise == exercise }
         val (_, level, introduced) = skill
         if (level > 1 && !(level == 2 && exercise.newAtTwo)) {
-            return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel || skill.stuck }) + List(3) { Ask(TODAY, exercise) }
+            return listOfNotNull(GuidedListening(exercise).takeIf { exercise.listensAtEveryLevel || skill.stuck }) + explain(exercise, skill.explained) + List(3) { Ask(TODAY, exercise) }
         }
         return study(exercise, introduced) + GuidedListening(exercise) + explain(exercise, skill.explained) + List(3) { Ask("Novità" en "New", exercise, aidVisible = hasAid(exercise)) }
     }
@@ -286,7 +286,7 @@ class LessonPlan(
             val questions = List(count) { i ->
                 Ask(exercise.levelWords[level - 1], exercise, aidVisible = level == 1 && i < count / 3 && hasAid(exercise))
             }
-            return if (introduced && !unheard && !exercise.listensAtEveryLevel) questions
+            return if (introduced && !unheard && !exercise.listensAtEveryLevel) explain(exercise, explained) + questions
             else study(exercise, introduced) + GuidedListening(exercise) + explain(exercise, explained) + questions
         }
 

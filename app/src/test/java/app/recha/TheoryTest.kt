@@ -19,6 +19,7 @@ import app.recha.audio.Clip
 import app.recha.audio.Playing
 import app.recha.exercise.Exercise
 import app.recha.exercise.IsolatedIntervalQuestion
+import app.recha.exercise.NumberQuestion
 import app.recha.exercise.QuestionFactory
 import app.recha.exercise.SusChords
 import app.recha.lesson.AndroidStore
@@ -94,6 +95,7 @@ class TheoryTest {
                 assertTrue(name, example.sound.events.filter { it.instrument != Instrument.CLICK }.all { it.midi in 36..84 })
                 val cues = example.sound.events.mapNotNull { it.cue }.toSet()
                 when (page.picture) {
+                    Picture.THREE_KEYS -> assertEquals(name, (0..2).flatMap { key -> example.steps.map { it + 8 * key } }.toSet(), cues)
                     Picture.STEPS, Picture.COUNTED_STEPS -> assertTrue(name, cues.all { it in 0..7 } && example.steps.isNotEmpty())
                     Picture.KEYS -> assertTrue(name, example.keys.map { it.semitones }.containsAll(cues))
                     Picture.BEATS -> assertEquals(name, (0 until example.beats).toSet(), cues)
@@ -155,21 +157,54 @@ class TheoryTest {
         for (exercise in listOf(Exercise.RESOLVED, Exercise.FIND_HOME, Exercise.HOME_OR_NOT)) progress.acquireFromTest(listOf(exercise))
         fun lesson() = LessonPlan(progress.skills(), today).lesson()
         val steps = lesson().dropWhile { it !is Study }.take(4)
-        assertEquals(listOf(Study(Topic.DEGREES), GuidedListening(Exercise.NUMBER), Study(Topic.NUMBER_TASK)), steps.take(3))
+        assertEquals(listOf(Study(Topic.DEGREES), GuidedListening(Exercise.NUMBER), Study(Topic.THIRD_AND_FIFTH)), steps.take(3))
         assertEquals(Exercise.NUMBER, (steps[3] as Ask).exercise)
         // Nel test del livello 2 dopo l'ascolto, in quello del livello 5 per prima cosa.
-        assertEquals(listOf(GuidedListening(Exercise.NUMBER), Study(Topic.NUMBER_TASK)), LessonPlan(progress.skills(), today).test(2).take(2))
+        assertEquals(listOf(GuidedListening(Exercise.NUMBER), Study(Topic.THIRD_AND_FIFTH)), LessonPlan(progress.skills(), today).test(2).take(2))
         assertEquals(listOf(Topic.INTERVAL_TASK), LessonPlan(progress.skills(), today).test(5).mapNotNull { (it as? Study)?.topic })
-        for (stage in listOf(1, 3, 4, 6, 7, 8)) assertTrue(LessonPlan(progress.skills(), today).test(stage).none { it is Study })
+        assertEquals(listOf(Topic.FOURTH_TO_SIXTH), LessonPlan(progress.skills(), today).test(4).mapNotNull { (it as? Study)?.topic })
+        for (stage in listOf(1, 3, 6, 7, 8)) assertTrue(LessonPlan(progress.skills(), today).test(stage).none { it is Study })
         // Leggere la teoria non basta; le pagine dell'esercizio sì, e passano sull'altro dispositivo.
         progress.markExplained(Topic.DEGREES)
-        assertTrue(Study(Topic.NUMBER_TASK) in lesson())
-        progress.markExplained(Topic.NUMBER_TASK)
+        assertTrue(Study(Topic.THIRD_AND_FIFTH) in lesson())
+        progress.markExplained(Topic.THIRD_AND_FIFTH)
         assertEquals(listOf(Topic.DEGREES), lesson().filterIsInstance<Study>().map { it.topic })
-        assertTrue("spiegato_NUMBER_TASK=true" in progress.backup().text)
+        assertTrue("spiegato_THIRD_AND_FIFTH=true" in progress.backup().text)
         // Chi ha già risposto a un intervallo sa che cosa fare anche negli altri.
         progress.markIntroduced(Exercise.INTERVALS_IN_KEY)
         assertTrue(progress.skill(Exercise.INTERVALS_UP).explained)
+    }
+
+    @Test fun `chi ha gia cominciato Da 1 a 7 legge una volta la pagina sui suoni`() {
+        progress.acquireFromTest(Exercise.path.filter { it.stage < 4 })
+        progress.setLevel(Exercise.SCALE_DEGREES, 2)
+        fun skill() = progress.skill(Exercise.SCALE_DEGREES)
+        assertTrue(skill().introduced && !skill().explained)
+        for (level in 1..3) assertEquals(Study(Topic.FOURTH_TO_SIXTH), LessonPlan.practice(Exercise.SCALE_DEGREES, level, introduced = true, explained = false).first())
+        model.startPractice(Exercise.SCALE_DEGREES, 2)
+        show()
+        while ((model.screen as LessonScreen).content !is Reading) model.next()
+        compose.onNodeWithText("In fa").assertExists()
+        compose.onNodeWithText("Sesta").performClick()
+        compose.onNodeWithText("Dall’1 al 6: ampia e calda.").assertExists()
+        shot("suono_degli_intervalli")
+        compose.onNodeWithText("Alle domande").performClick()
+        assertTrue(skill().explained)
+        // Si risponde toccando la scala: solo i gradi colorati sono risposte.
+        compose.onNodeWithText("Se l’1 è la nota di casa, che numero è l’ultima?").assertExists()
+        compose.onNodeWithContentDescription("il 2").performClick()
+        assertEquals(null, ((model.screen as LessonScreen).content as Asking).feedback)
+        val question = ((model.screen as LessonScreen).content as Asking).question as NumberQuestion
+        val wrong = question.choices.first { it != question.answer }
+        shot("scala_da_toccare")
+        compose.onNodeWithContentDescription("il ${wrong.step + 1}").performClick()
+        assertEquals(wrong, ((model.screen as LessonScreen).content as Asking).selection)
+        shot("scala_corretta")
+        // Dopo la risposta ogni grado si ascolta, anche quelli grigi.
+        compose.onNodeWithContentDescription("il 2").performClick()
+        assertEquals(listOf(question.home + 2), player.played.last().second.events.map { it.midi })
+        progress.acquireFromTest(listOf(Exercise.NUMBER))
+        assertTrue(progress.skill(Exercise.NUMBER).explained)
     }
 
     @Test fun `nel test del livello 5 le pagine vengono prima delle domande`() {

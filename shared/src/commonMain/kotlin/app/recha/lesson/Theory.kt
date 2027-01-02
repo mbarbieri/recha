@@ -25,6 +25,7 @@ import app.recha.music.Voicing
 import app.recha.music.beats
 import app.recha.music.cadence
 import app.recha.music.chords
+import app.recha.music.fromHome
 import app.recha.music.melody
 import app.recha.music.pair
 import app.recha.music.scale
@@ -37,6 +38,9 @@ enum class Picture {
 
     /** I gradini della scala: il cue è il gradino, da 0 a 7. */
     STEPS,
+
+    /** Come [STEPS], in tre tonalità una dopo l'altra, quelle di [app.recha.lesson.THREE_KEYS]: a ogni cambio il cue aumenta di 8. */
+    THREE_KEYS,
 
     /** Come [STEPS], ma ogni gradino è un esempio e si accendono tutti quelli contati. */
     COUNTED_STEPS,
@@ -205,12 +209,21 @@ private fun rhythm(label: Words, figure: Figure) = List(BEATS_PER_BAR) { figure 
 
 internal val AGAIN = "Riascolta" en "Listen again"
 
-/** Come una domanda di «Che numero è?»: la cadenza e una nota. Poi la strada fino a casa. */
+/** Come una domanda di «Che numero è?»: la cadenza e una nota. Poi la sua distanza dalla nota di casa. */
 private fun numberTask(label: Words, step: Int, note: Words): TheoryExample {
-    val way = (step downTo 0).toList()
     val question = cadence(THEORY_TONIC).then(melody(listOf(THEORY_TONIC + scale(step)), 1.1, listOf(step)), PAUSE_AFTER_CADENCE)
-    return TheoryExample(label, question.then(melody(way.map { THEORY_TONIC + scale(it) }, 0.5, way), 0.5), way.sorted(), note = note)
+    return TheoryExample(label, if (step == 0) question else question.then(fromHome(THEORY_TONIC, step), 0.5), listOf(0, step).distinct(), note = note)
 }
+
+/** Le tonalità di [Picture.THREE_KEYS], con la loro nota di casa. */
+val THREE_KEYS = listOf(("In do" en "In C") to THEORY_TONIC, ("In fa" en "In F") to THEORY_TONIC - 7, ("In la" en "In A") to THEORY_TONIC - 3)
+
+/** Lo stesso intervallo sopra la nota di casa, in tre tonalità. */
+private fun inThreeKeys(label: Words, step: Int, note: Words) = TheoryExample(
+    label,
+    THREE_KEYS.mapIndexed { i, (_, home) -> fromHome(home, step).let { score -> Score(score.events.map { e -> e.copy(cue = e.cue?.plus(8 * i)) }) } }.reduce { all, next -> all.then(next, 0.35) },
+    listOf(0, step), note = note,
+)
 
 private val FIFTH = "Quinta" en "Fifth"
 
@@ -225,8 +238,9 @@ private fun fifthInScale(label: Words, then: Score, lit: List<Int>, note: Words)
  * Le lezioni di teoria, nell'ordine del percorso. Ognuna arriva la prima volta che si incontra l'esercizio [before];
  * poi si rilegge dal Percorso, sotto il nome del livello.
  * Con [explains] non è teoria: dice che cosa fare in quegli esercizi. Viene dopo l'ascolto guidato e anche nel test, subito prima delle domande.
+ * Con [alsoBegun] la legge una volta anche chi ha già cominciato l'esercizio, finché non l'ha imparato.
  */
-enum class Topic(val title: Words, val before: Exercise, vararg val pages: TheoryPage, val explains: List<Exercise> = emptyList()) {
+enum class Topic(val title: Words, val before: Exercise, vararg val pages: TheoryPage, val explains: List<Exercise> = emptyList(), val alsoBegun: Boolean = false) {
     PITCH(
         "Acuto e grave" en "High and low", Exercise.SAME,
         TheoryPage(
@@ -293,19 +307,27 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             Picture.STEPS, steps("In do" en "In C", 0, 2, 4, 2, 0, seconds = 0.5), steps("In sol" en "In G", 0, 2, 4, 2, 0, tonic = SOL, seconds = 0.5),
         ),
     ),
-    NUMBER_TASK(
-        "Come si risponde: 1, 3 e 5" en "How to answer: 1, 3 and 5", Exercise.NUMBER,
+    THIRD_AND_FIFTH(
+        "Il suono di terza e quinta" en "How a third and a fifth sound", Exercise.NUMBER,
+        TheoryPage(
+            "Ogni distanza ha un suono" en "Every distance has a sound",
+            "La distanza tra due note si chiama *intervallo*. Ognuno ha un *suono suo*, che resta uguale in ogni tonalità. Ascolta la terza e la quinta." en
+                "The distance between two notes is called an *interval*. Each has *its own sound*, the same in every key. Listen to the third and the fifth.",
+            Picture.THREE_KEYS,
+            inThreeKeys("Terza" en "Third", 2, "Dall’1 al 3: luminosa e dolce." en "From 1 to 3: bright and sweet."),
+            inThreeKeys("Quinta" en "Fifth", 4, "Dall’1 al 5: aperta e solida." en "From 1 to 5: open and solid."),
+        ),
         TheoryPage(
             "Che cosa devi fare" en "What to do",
-            "Senti *quattro accordi*: servono solo a farti capire qual è la nota di casa. Poi arriva *una nota da sola*: tocca il suo numero." en
-                "You’ll hear *four chords*: they’re only there to let you hear where home is. Then comes *a single note*: tap its number.",
+            "Senti *quattro accordi*, che ti fanno sentire la nota di casa, l’1. Poi arriva *una nota da sola*: riconosci il suono della distanza e tocca il numero." en
+                "You’ll hear *four chords*, which let you hear home, the 1. Then comes *a single note*: recognize the sound of the distance and tap its number.",
             Picture.STEPS,
-            numberTask("È l’1" en "It’s 1", 0, "Sei già a casa: la nota non deve muoversi." en "You’re already home: the note doesn’t need to move."),
-            numberTask("È il 3" en "It’s 3", 2, "Per tornare a casa si scende di due passi." en "To get home you go down two steps."),
-            numberTask("È il 5" en "It’s 5", 4, "Per tornare a casa si scende di quattro passi." en "To get home you go down four steps."),
+            numberTask("È l’1" en "It’s 1", 0, "È la nota di casa: non c’è nessuna distanza." en "It’s home: there’s no distance at all."),
+            numberTask("È il 3" en "It’s 3", 2, "È una terza sopra la nota di casa." en "It’s a third above home."),
+            numberTask("È il 5" en "It’s 5", 4, "È una quinta sopra la nota di casa." en "It’s a fifth above home."),
             start = 1,
         ),
-        explains = listOf(Exercise.NUMBER),
+        explains = listOf(Exercise.NUMBER), alsoBegun = true,
     ),
     NOTE_VALUES(
         "Le figure" en "Note values", Exercise.RHYTHM,
@@ -344,13 +366,26 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
             Picture.STEPS, steps("Il 7 sale" en "7 rises", 6, 7, inKey = true, seconds = 1.0), steps("Il 4 scende" en "4 falls", 3, 2, inKey = true, seconds = 1.0),
         ),
     ),
+    FOURTH_TO_SIXTH(
+        "Il suono di quarta, quinta e sesta" en "How a fourth, a fifth and a sixth sound", Exercise.SCALE_DEGREES,
+        TheoryPage(
+            "Quarta, quinta e sesta" en "Fourth, fifth and sixth",
+            "Dall’1 al 4 c’è una *quarta*, al 5 una *quinta*, al 6 una *sesta*. Cambia la tonalità, ma il *suono* di ognuna resta quello." en
+                "From 1 to 4 is a *fourth*, to 5 a *fifth*, to 6 a *sixth*. The key changes, but the *sound* of each one stays the same.",
+            Picture.THREE_KEYS,
+            inThreeKeys("Quarta" en "Fourth", 3, "Dall’1 al 4: sospesa, come in attesa." en "From 1 to 4: suspended, as if waiting."),
+            inThreeKeys("Quinta" en "Fifth", 4, "Dall’1 al 5: aperta e solida." en "From 1 to 5: open and solid."),
+            inThreeKeys("Sesta" en "Sixth", 5, "Dall’1 al 6: ampia e calda." en "From 1 to 6: wide and warm."),
+        ),
+        explains = listOf(Exercise.SCALE_DEGREES), alsoBegun = true,
+    ),
     INTERVALS(
         "Gli intervalli" en "Intervals", Exercise.WIDER,
         TheoryPage(
-            "Che cos’è un intervallo" en "What an interval is",
-            "È la *distanza tra due note*. Se sono vicine l’intervallo è stretto, se sono lontane è ampio." en
-                "It’s the *distance between two notes*. If they’re close the interval is narrow, if they’re far apart it’s wide.",
-            Picture.STEPS, steps("Stretto" en "Narrow", 0, 1), steps("Ampio" en "Wide", 0, 4), steps("Più ampio" en "Wider", 0, 7),
+            "Da qualsiasi nota" en "From any note",
+            "La terza è un intervallo *stretto*, la quinta è più *ampia*. Possono partire da qualsiasi nota, non solo dall’1: il loro suono resta quello." en
+                "A third is a *narrow* interval, a fifth is *wider*. They can start from any note, not just from the 1: their sound stays the same.",
+            Picture.STEPS, steps("Terza" en "Third", 0, 2), steps("Quinta" en "Fifth", 0, 4), steps("Dal 2 al 6" en "From 2 to 6", 1, 5),
         ),
         TheoryPage(
             "Il nome si conta" en "Count to find the name",
@@ -384,8 +419,8 @@ enum class Topic(val title: Words, val before: Exercise, vararg val pages: Theor
         ),
         TheoryPage(
             "Come si riconosce" en "How to recognize it",
-            "Ci sono due modi. Puoi salire la scala nella testa e *contare i gradi*, oppure ricordare una *canzone* che contiene quel salto." en
-                "There are two ways. You can climb the scale in your head and *count the degrees*, or remember a *song* that contains that leap.",
+            "Ascolta il *suono* della distanza. Se hai un dubbio puoi *contare i gradi* della scala, oppure ricordare una *canzone* che contiene quel salto." en
+                "Listen to the *sound* of the distance. If in doubt you can *count the degrees* of the scale, or remember a *song* that contains that leap.",
             Picture.STEPS,
             fifthInScale(
                 "Conta i gradi" en "Count the degrees", melody((0..4).map { THEORY_TONIC + scale(it) }, 0.45, (0..4).toList()), (0..4).toList(),

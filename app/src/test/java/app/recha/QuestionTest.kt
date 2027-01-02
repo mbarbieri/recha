@@ -379,10 +379,17 @@ class QuestionTest {
         assertEquals("Hai battuto più lento della musica", text { 1.2 })
     }
 
-    @Test fun `una risposta in ottava alta torna alla casa piu vicina`() {
+    @Test fun `gli intervalli si riascoltano nell'ottava della nota`() {
         val question = NumberQuestion(55, Degree.FIVE, 1, Degree.FIRST_FIVE)
         assertEquals(74, question.sound.events.last().midi)
-        assertEquals(67, question.check(Degree.ONE).right!!.events.last().midi)
+        val feedback = question.check(Degree.THREE)
+        assertEquals(listOf(67, 71, 67, 71), feedback.mine!!.events.map { it.midi })
+        assertEquals(listOf(67, 74, 67, 74), feedback.right!!.events.map { it.midi })
+        assertEquals(listOf(67), question.check(Degree.ONE).mine!!.events.map { it.midi })
+        // L'aiuto fa sentire ogni distanza tra cui scegliere, accendendo il suo grado.
+        val aided = question.copy(choices = Degree.TRIAD).let { it.aidedSound.events.drop(it.sound.events.size) }
+        assertEquals(listOf(67, 71, 67, 71, 67, 74, 67, 74), aided.map { it.midi })
+        assertEquals(setOf(0, 2, 4), aided.mapNotNull { it.cue }.toSet())
     }
 
     @Test fun `il 6 e il 7 arrivano uno alla volta e non prima del livello 4`() {
@@ -406,11 +413,16 @@ class QuestionTest {
     @Test fun `dal 6 e dal 7 si torna a casa salendo`() {
         assertEquals(listOf(69, 71, 72), walkHome(60, Degree.SIX).events.map { it.midi })
         assertEquals(listOf(71, 72), walkHome(60, Degree.SEVEN).events.map { it.midi })
-        fun text(answer: Degree, given: Degree) = NumberQuestion(60, answer, 0, Degree.entries).check(given).text
-        assertEquals("Dal 5 servono quattro passi in giù per arrivare a casa, dal 6 ne bastano due in su.", text(Degree.SIX, Degree.FIVE))
-        assertEquals("Dal 6 bastano due passi in su per arrivare a casa, dal 7 ne basta uno.", text(Degree.SEVEN, Degree.SIX))
-        assertEquals("Dal 2 basta un passo in giù per arrivare a casa, dal 7 ne basta uno in su.", text(Degree.TWO, Degree.SEVEN))
-        assertEquals("Dal 3 bastano due passi per arrivare a casa, dal 4 ne servono tre.", text(Degree.THREE, Degree.FOUR))
+    }
+
+    @Test fun `la correzione dice che intervallo era e che suono ha`() {
+        fun check(answer: Degree, given: Degree) = NumberQuestion(60, answer, 0, Degree.entries).check(given)
+        assertEquals("Era il 5, una quinta", check(Degree.FIVE, Degree.FOUR).title)
+        assertEquals("Ha un suono aperto e solido.", check(Degree.FIVE, Degree.FOUR).text)
+        assertEquals("La quarta" to "La quinta", check(Degree.FIVE, Degree.FOUR).let { it.mineLabel to it.rightLabel })
+        assertEquals("Giusto, è una sesta!", check(Degree.SIX, Degree.SIX).title)
+        assertEquals("Era l’1, la nota di casa", check(Degree.ONE, Degree.THREE).title)
+        assertEquals("La nota di casa", check(Degree.THREE, Degree.ONE).mineLabel)
     }
 
     @Test fun `il 7 sale a casa, gli altri gradi instabili scendono`() = each(200, Exercise.PULL) { level, q ->

@@ -1327,37 +1327,56 @@ private fun ShapeContent(asking: Asking, question: ShapeQuestion, playing: Playi
 
 @Composable
 private fun NumberContent(asking: Asking, question: NumberQuestion, playing: Playing?, model: AppViewModel) {
-    Title(tr("Che numero è l’ultima nota?", "Which number is the last note?"))
+    Title(tr("Se l’1 è la nota di casa, che numero è l’ultima?", "If 1 is home, which number is the last note?"))
     Listen(tr("Tonalità e nota", "Key and note"), playing, model)
-    val answered = asking.feedback != null
-    if (!answered) AidText(tr("Gli accordi ti fanno sentire la nota di casa. Tocca il numero della nota che viene dopo.", "The chords let you hear where home is. Tap the number of the note that comes after them."))
-    if (asking.aidVisible || answered) {
-        Stairs(
-            question.choices, playing?.cue, 190.dp, Modifier.padding(top = 18.dp),
-            onTap = model::playStep, mode = question.mode,
+    if (asking.feedback == null) {
+        AidText(
+            if (asking.aidVisible) tr("Gli accordi ti fanno sentire l’1, poi arriva la nota. Dopo senti le distanze dall’1, una alla volta: quale riconosci?", "The chords let you hear the 1, then comes the note. After that you’ll hear the distances from the 1, one at a time: which one do you recognize?")
+            else tr("Gli accordi ti fanno sentire l’1. Tocca la nota che viene dopo: è una di quelle colorate.", "The chords let you hear the 1. Tap the note that comes after them: it’s one of the colored ones."),
         )
     }
-    val many = question.choices.size > 3
-    DegreeChoices(question.choices, asking, model, if (many) 8.dp else 12.dp, question.mode)
+    ScaleChoices(question.choices, asking, playing?.cue, model, question.mode)
 }
 
-/** I gradi come risposte: un tocco basta. */
+/**
+ * Tutta la scala: si risponde toccando uno dei gradi colorati, e un tocco basta. Gli altri sono grigi, ma si vede dove stanno.
+ * Dopo la risposta ogni grado si può ascoltare.
+ */
 @Composable
-internal fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppViewModel, spacing: Dp, mode: Mode = Mode.MAJOR) {
-    val many = choices.size > 3
-    DegreeRows(choices, spacing, Modifier.padding(top = 18.dp)) { degree ->
-        val corner = RoundedCornerShape(22.dp)
-        Row(
-            Modifier
-                .weight(1f)
-                .height(if (choices.size > 5) 72.dp else 84.dp)
-                .clip(corner)
-                .background(degree.color)
-                .tileBorder(4.dp, tileOptionBorder(degree, asking, degree.color), corner)
-                .selectable(degree == asking.selection, enabled = asking.feedback == null, role = Role.RadioButton) { model.select(degree) },
-            horizontalArrangement = Arrangement.spacedBy(if (many) 2.dp else 6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { DegreeLabel(degree, if (many) 25 else 34, mode) }
+internal fun ScaleChoices(choices: List<Degree>, asking: Asking, cue: Int?, model: AppViewModel, mode: Mode = Mode.MAJOR) {
+    val answered = asking.feedback != null
+    val height = if (answered) 170.dp else 240.dp
+    // Nel primo gradino devono starci il numero e, sotto, la casa.
+    val lowest = maxOf(height * 0.34f, 68.dp)
+    Row(
+        Modifier.padding(top = 18.dp).fillMaxWidth().height(height).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom,
+    ) {
+        for (step in 0..7) {
+            val degree = Degree.at(step)
+            // La nota di casa in cima non è una risposta: l'1 si tocca in basso.
+            val choice = step < 7 && degree in choices
+            val shape = RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp)
+            val name = mode.names.withArticle(degree) + if (step == 7) tr(" in alto", " up high") else ""
+            val edge = if (cue == step) Palette.ink else if (choice) tileOptionBorder(degree, asking) else Color.Transparent
+            Column(
+                Modifier.weight(1f).height(lowest + (height - lowest) * step / 7).clip(shape).background(if (choice) degree.color else Palette.line)
+                    .tileBorder(4.dp, edge, shape)
+                    .then(
+                        when {
+                            answered -> Modifier.clickable(onClickLabel = tr("Ascolta", "Listen"), role = Role.Button) { model.playStep(step) }
+                            choice -> Modifier.selectable(degree == asking.selection, role = Role.RadioButton) { model.select(degree) }
+                            else -> Modifier
+                        },
+                    )
+                    .semantics { contentDescription = name }.padding(top = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val color = if (choice) Palette.onTile else Palette.muted
+                Text(mode.names.short(degree), style = display(22.sp, color), maxLines = 1, softWrap = false)
+                if (degree == Degree.ONE) Icon(Icons.home, null, Modifier.size(18.dp), tint = color)
+            }
+        }
     }
 }
 
@@ -1365,10 +1384,8 @@ internal fun DegreeChoices(choices: List<Degree>, asking: Asking, model: AppView
 private fun MissingContent(asking: Asking, question: MissingQuestion, playing: Playing?, model: AppViewModel) {
     Title(tr("Quale nota manca nella scala?", "Which note is missing from the scale?"))
     Listen(tr("Tonalità e scala", "Key and scale"), playing, model)
-    if (asking.aidVisible || asking.feedback != null) {
-        Stairs(Degree.entries, playing?.cue, 190.dp, Modifier.padding(top = 18.dp), onTap = model::playStep)
-    }
-    DegreeChoices(question.choices, asking, model, 8.dp)
+    // Vedere la scala accendersi dice quale grado manca: prima della risposta è un aiuto.
+    ScaleChoices(question.choices, asking, playing?.cue.takeIf { asking.aidVisible || asking.feedback != null }, model)
 }
 
 @Composable

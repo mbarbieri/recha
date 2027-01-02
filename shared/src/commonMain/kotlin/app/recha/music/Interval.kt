@@ -94,6 +94,22 @@ enum class Interval(
     ;
 
     val label get() = words.text
+
+    /** Che suono ha, al maschile: «aperto e solido». È lo stesso in ogni tonalità. */
+    val sound get() = when (this) {
+        MINOR_SECOND -> tr("stretto e pungente", "tight and biting")
+        MAJOR_SECOND -> tr("stretto, come un solo passo", "close, like a single step")
+        MINOR_THIRD -> tr("scuro e dolce", "dark and sweet")
+        MAJOR_THIRD -> tr("luminoso e dolce", "bright and sweet")
+        FOURTH -> tr("sospeso, come in attesa", "suspended, as if waiting")
+        TRITONE -> tr("instabile", "unstable")
+        FIFTH -> tr("aperto e solido", "open and solid")
+        MINOR_SIXTH -> tr("ampio e malinconico", "wide and wistful")
+        MAJOR_SIXTH -> tr("ampio e caldo", "wide and warm")
+        MINOR_SEVENTH -> tr("ampio e un po’ ruvido", "wide and a little rough")
+        MAJOR_SEVENTH -> tr("teso, a un soffio dall’ottava", "tense, a hair short of the octave")
+        OCTAVE -> tr("pieno, come una nota sola", "full, like a single note")
+    }
     private val lower get() = label.midSentence()
     private val masculine get() = this == TRITONE
 
@@ -150,4 +166,11 @@ enum class Interval(
 fun pair(first: Int, interval: Interval, up: Boolean, together: Boolean = false, cues: List<Int?> = listOf(0, 1)): Score {
     val notes = listOf(first, first + if (up) interval.semitones else -interval.semitones)
     return if (together) Score(notes.mapIndexed { i, midi -> SoundEvent(0.0, 1.6, midi, 0.7f, cues[i]) }) else melody(notes, cues = cues)
+}
+
+/** La nota di casa, quella [step] gradi più in su e poi le due insieme: così si sente il suono della loro distanza. Il cue è il gradino. */
+fun fromHome(home: Int, step: Int, mode: Mode = Mode.MAJOR): Score {
+    if (step == 0) return melody(listOf(home), 1.2, listOf(0))
+    val note = home + scale(step, mode)
+    return melody(listOf(home, note), 0.6, listOf(0, step)).then(Score(listOf(SoundEvent(0.0, 1.1, home, 0.6f), SoundEvent(0.0, 1.1, note, 0.6f, step))), 0.0)
 }

@@ -132,7 +132,7 @@ class Progress(private val store: Store, val today: () -> LocalDate = ::currentD
         store.getString("risposte_${exercise.name}", "")!!.isEmpty() && !(exercise.track == Track.MAIN && pathFinished)
 
     private fun isExplained(exercise: Exercise) =
-        Topic.explaining(exercise).let { topic -> topic == null || store.getBoolean("spiegato_${topic.name}", false) || topic.explains.any(::isMet) }
+        Topic.explaining(exercise).let { topic -> topic == null || store.getBoolean("spiegato_${topic.name}", false) || topic.explains.any { if (topic.alsoBegun) store.contains("ripasso_${it.name}") else isMet(it) } }
 
     /** Si sono viste, o saltate, le pagine che dicono che cosa fare. Vale anche nel test e nelle prove. */
     fun markExplained(topic: Topic) {

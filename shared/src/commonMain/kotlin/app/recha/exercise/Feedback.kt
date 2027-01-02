@@ -23,12 +23,12 @@ import app.recha.music.Score
 import app.recha.music.Voice
 import app.recha.music.Voicing
 import app.recha.music.beats
+import app.recha.music.fromHome
 import app.recha.music.held
 import app.recha.music.melody
 import app.recha.music.onsets
 import app.recha.music.scale
 import app.recha.music.walk
-import app.recha.music.walkHome
 import app.recha.text.midSentence
 import app.recha.text.tr
 import kotlin.math.abs
@@ -328,63 +328,35 @@ private fun ShapeQuestion.checkShape(given: Shape): Feedback {
     return Feedback(false, tr("Era «${answer.label.midSentence()}»", "It was “${answer.label.midSentence()}”"), text, melody(notesFor(given)), melody(notes))
 }
 
-private val COUNT get() = listOf(tr("nessun", "no"), tr("un", "one"), tr("due", "two"), tr("tre", "three"), tr("quattro", "four"))
-
-/** Quanti passi separano un grado dalla casa più vicina: dal 6 e dal 7 si sale. */
-private val Degree.stepsHome get() = abs(homeStep - step)
-
-private fun stepsHome(degree: Degree): String {
-    val up = if (degree.homeStep == 7) tr(" in su", " up") else ""
-    return when (val steps = degree.stepsHome) {
-        0 -> tr("non serve nessun passo", "you don’t need to move at all")
-        1 -> tr("basta un passo$up per arrivare a casa", "it takes one step$up to get home")
-        2 -> tr("bastano due passi$up per arrivare a casa", "it takes two steps$up to get home")
-        else -> tr("servono ${COUNT[steps]} passi per arrivare a casa", "it takes ${COUNT[steps]} steps to get home")
-    }
-}
-
-/** Confronta due gradi diversi da casa: «Dal 3 bastano due passi per arrivare a casa, dal 5 ne servono quattro.» */
-private fun compareSteps(low: Degree, high: Degree, names: DegreeNames): String {
-    val steps = high.stepsHome
-    // Se uno scende e l'altro sale, la direzione va detta per entrambi.
-    val opposite = low.homeStep != high.homeStep
-    val first = stepsHome(low).let { if (opposite) it.replace(tr(" per arrivare", " to get"), tr(" in giù per arrivare", " down to get")) else it }
-    val verb = if (steps == 1) tr("ne basta uno", "it takes one") else if (opposite) tr("ne bastano due", "it takes two") else tr("ne servono ${COUNT[steps]}", "it takes ${COUNT[steps]}")
-    return tr("${names.from(low).cap()} $first, ${names.from(high)} $verb${if (opposite) " in su" else ""}.", "${names.from(low).cap()} $first, ${names.from(high)} $verb${if (opposite) " up" else ""}.")
+/** «una quinta», «la quinta»: nella scala maggiore basta il numero, in minore si dice quando l'intervallo è quello più stretto. */
+private fun NumberQuestion.intervalName(degree: Degree, definite: Boolean): String {
+    val ordinal = ORDINALS[degree.step]
+    val lowered = scale(degree.step, mode) < degree.semitones
+    val name = if (lowered) tr("$ordinal minore", "minor $ordinal") else ordinal
+    return if (definite) tr("la $name", "the $name") else tr("una $name", "a $name")
 }
 
 private fun NumberQuestion.checkNumber(given: Degree): Feedback {
     val names = mode.names
-    if (given == answer) {
-        val text = when (answer) {
-            Degree.ONE -> tr("Sei a casa.", "You’re home.")
-            Degree.TWO -> tr("Un passo sopra l’1.", "One step above home.")
-            Degree.THREE -> tr("Due passi sopra l’1.", "Two steps above home.")
-            Degree.FOUR -> tr("Tre passi sopra l’1.", "Three steps above home.")
-            Degree.FIVE -> tr("Quattro passi sopra l’1.", "Four steps above home.")
-            Degree.SIX -> tr("Salendo di due passi sei a casa.", "Go up two steps and you’re home.")
-            Degree.SEVEN -> tr("Salendo di un passo sei a casa.", "Go up one step and you’re home.")
-        } + if (scale(answer.step, mode) < answer.semitones) tr(" È mezzo tono più basso del ${DegreeNames.current.short(answer)} della scala maggiore.", " It’s a half step lower than the ${DegreeNames.current.short(answer)} of the major scale.") else ""
-        return Feedback(true, tr("Giusto, è ${names.withArticle(answer)}!", "Correct, it’s ${names.withArticle(answer)}!"), text)
+    val right = given == answer
+    if (answer == Degree.ONE) {
+        val text = tr("È la stessa nota su cui riposano gli accordi.", "It’s the same note the chords come to rest on.")
+        if (right) return Feedback(true, tr("Giusto, è la nota di casa!", "Correct, it’s home!"), text)
+        return compared(given, tr("Era l’1, la nota di casa", "It was 1, the home note"), text)
     }
-    val pair = setOf(given, answer)
-    val text = when {
-        Degree.ONE !in pair -> {
-            val (low, high) = pair.sorted()
-            compareSteps(low, high, names)
-        }
-        answer == Degree.ONE ->
-            tr("Questa nota era già quella di casa: non doveva più muoversi. ${names.from(given).cap()} ${stepsHome(given)}.", "This note was already home: it didn’t need to move any more. ${names.from(given).cap()} ${stepsHome(given)}.")
-        else ->
-            tr("Non era ancora la nota di casa. ${names.from(answer).cap()} ${stepsHome(answer)}.", "It wasn’t home yet. ${names.from(answer).cap()} ${stepsHome(answer)}.")
-    }
-    // Il 6 e il 7 si confrontano nell'ottava più vicina alla nota sentita, che può essere sotto casa.
-    val homes = if (given.homeStep == 7) listOf(home - 12, home) else listOf(home)
-    val givenHome = homes.minBy { abs(it + scale(given.step, mode) - home - scale(answer.step, mode)) }
-    return Feedback(
-        false, tr("Era ${names.withArticle(answer)}", "It was ${names.withArticle(answer)}"), text,
-        mine = walkHome(givenHome, given, mode), right = walkHome(home, answer, mode),
-    )
+    val interval = Interval.of(scale(answer.step, mode))
+    val text = tr("Ha un suono ${interval.sound}.", "It sounds ${interval.sound}.") +
+        if (interval.semitones < answer.semitones) Interval.of(answer.semitones).let { tr(" È ${interval.compare(it)}.", " It’s ${interval.compare(it)}.") } else ""
+    val name = intervalName(answer, definite = false)
+    if (right) return Feedback(true, tr("Giusto, è $name!", "Correct, it’s $name!"), text)
+    return compared(given, tr("Era ${names.withArticle(answer)}, $name", "It was ${names.short(answer)}, $name"), text)
+}
+
+/** Si riascoltano le due distanze dalla stessa nota di casa, quella sotto la nota sentita. Se è troppo grave o troppo acuta si cambia ottava. */
+private fun NumberQuestion.compared(given: Degree, title: String, text: String): Feedback {
+    fun label(degree: Degree) = if (degree == Degree.ONE) tr("La nota di casa", "Home") else intervalName(degree, definite = true).cap()
+    val from = if (home < RANGE.first) home + 12 else if (home > RANGE.last - 7) home - 12 else home
+    return Feedback(false, title, text, fromHome(from, given.step, mode), fromHome(from, answer.step, mode), label(given), label(answer))
 }
 
 private fun RebuildQuestion.checkSequence(given: List<Degree>) = compareSequences(given, answer, play(given), play(answer), mode.names)

@@ -64,10 +64,11 @@ class MinorTest {
 
     @Test fun `la correzione dei gradi nomina il bemolle`() {
         val q = NumberQuestion(60, Degree.THREE, 0, Degree.TRIAD, Exercise.MINOR_DEGREES, Mode.MINOR)
-        assertEquals("Giusto, è il ♭3!", q.check(Degree.THREE).title)
-        assertEquals("Due passi sopra l’1. È mezzo tono più basso del 3 della scala maggiore.", q.check(Degree.THREE).text)
-        assertEquals("Era il ♭3", q.check(Degree.FIVE).title)
-        assertTrue(q.check(Degree.FIVE).text.startsWith("Dal ♭3 "))
+        assertEquals("Giusto, è una terza minore!", q.check(Degree.THREE).title)
+        assertEquals("Ha un suono scuro e dolce. È mezzo tono più stretta della terza maggiore.", q.check(Degree.THREE).text)
+        assertEquals("Era il ♭3, una terza minore", q.check(Degree.FIVE).title)
+        assertEquals("La quinta" to "La terza minore", q.check(Degree.FIVE).let { it.mineLabel to it.rightLabel })
+        assertEquals(listOf(60, 63, 60, 63), q.check(Degree.FIVE).right!!.events.map { it.midi })
     }
 
     @Test fun `le melodie sono nella scala minore e con tre note c'è sempre un grado nuovo`() {
