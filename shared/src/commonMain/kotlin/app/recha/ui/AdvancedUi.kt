@@ -123,11 +123,8 @@ internal fun NewKeyContent(asking: Asking, question: NewKeyQuestion, playing: Pl
     Text(
         tr("Conta dalla tonica dell’inizio.", "Count from the home at the start."), style = body(16.sp, Palette.muted), modifier = Modifier.padding(top = 14.dp),
     )
-    if (answered || asking.aidVisible) {
-        Stairs(Degree.entries, playing?.cue, 170.dp, Modifier.padding(top = 14.dp), onTap = model::playStep)
-        if (!answered) AidText(tr("Dopo la musica si sale dalla vecchia tonica fino alla nuova.", "After the music, it climbs from the old home to the new one."))
-    }
-    DegreeChoices(question.choices, asking, model, if (question.choices.size > 3) 8.dp else 12.dp)
+    if (asking.aidVisible && !answered) AidText(tr("Dopo la musica si sale dalla vecchia tonica fino alla nuova.", "After the music, it climbs from the old home to the new one."))
+    ScaleChoices(question.choices, asking, playing?.cue.takeIf { asking.aidVisible || answered }, model)
 }
 
 @Composable

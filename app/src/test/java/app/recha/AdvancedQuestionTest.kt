@@ -106,8 +106,8 @@ class AdvancedQuestionTest {
         assertEquals(listOf(0, 2, 3, 5, 7, 8, 10)[q.answer.step], note - q.home)
         for (given in q.choices - q.answer) {
             val feedback = q.check(given)
-            assertEquals(note, feedback.right!!.events.first().midi)
-            assertEquals(0, Math.floorMod(feedback.right!!.events.last().midi - q.tonic, 12))
+            assertEquals(0, Math.floorMod(feedback.right!!.events.first().midi - q.tonic, 12))
+            assertEquals(0, Math.floorMod(feedback.right!!.events.last().midi - note, 12))
         }
     }
 

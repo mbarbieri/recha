@@ -52,6 +52,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,6 +68,7 @@ import app.recha.lesson.Line
 import app.recha.lesson.Picture
 import app.recha.lesson.Reading
 import app.recha.lesson.TheoryExample
+import app.recha.lesson.THREE_KEYS
 import app.recha.lesson.Topic
 import app.recha.lesson.phase
 import app.recha.music.Degree
@@ -183,12 +185,16 @@ private fun PagePicture(reading: Reading, cue: Int?, model: AppViewModel) {
     when (reading.page.picture) {
         Picture.NONE -> {}
         Picture.STEPS -> Steps(example.steps, cue) { model.playTheoryNote(scale(it), it) }
+        Picture.THREE_KEYS -> {
+            Steps(example.steps, cue?.rem(8), 180.dp) { model.playTheoryNote(scale(it), it) }
+            KeyChips(cue?.div(8))
+        }
         Picture.COUNTED_STEPS -> {
             Text(
                 example.label.text, style = display(23.sp), textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
             )
-            Steps(example.steps, cue, model::chooseExample)
+            Steps(example.steps, cue, onTap = model::chooseExample)
         }
         Picture.KEYS -> Keyboard(example.keys, reading.page.examples.flatMap { it.keys }.maxOf { it.semitones }, cue) { model.playTheoryNote(it, it) }
         Picture.BEATS -> BeatRow(example.beats, numbered = true) { it == cue }
@@ -197,17 +203,30 @@ private fun PagePicture(reading: Reading, cue: Int?, model: AppViewModel) {
     }
 }
 
+/** Le tre tonalità in cui si sente l'esempio: si accende quella che suona. */
+@Composable
+private fun KeyChips(active: Int?) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        THREE_KEYS.forEachIndexed { i, (name, _) ->
+            val shape = RoundedCornerShape(14.dp)
+            Box(
+                Modifier.clip(shape).background(Palette.card).border(3.dp, if (i == active) Palette.link else Palette.line, shape).padding(horizontal = 16.dp, vertical = 5.dp),
+            ) { Text(name.text, style = body(16.sp, if (i == active) Palette.ink else Palette.muted, FontWeight.SemiBold), maxLines = 1) }
+        }
+    }
+}
+
 /** Tutta la scala, con i colori dei gradi di cui si parla. */
 @Composable
-private fun Steps(lit: List<Int>, cue: Int?, onTap: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(230.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+private fun Steps(lit: List<Int>, cue: Int?, height: Dp = 230.dp, onTap: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
         for (step in 0..7) {
             val degree = Degree.at(step)
             val on = step in lit
             val shape = RoundedCornerShape(10.dp, 10.dp, 5.dp, 5.dp)
             val label = tr("Ascolta il grado ${degree.step + 1}", "Listen to degree ${degree.step + 1}") + if (step == 7) tr(" in alto", " up high") else ""
             Column(
-                Modifier.weight(1f).height(230.dp * (0.32f + 0.68f * step / 7)).clip(shape).background(if (on) degree.color else Palette.line)
+                Modifier.weight(1f).height(height * (0.36f + 0.64f * step / 7)).clip(shape).background(if (on) degree.color else Palette.line)
                     .border(4.dp, if (cue == step) Palette.ink else Color.Transparent, shape)
                     .clickable(role = Role.Button) { onTap(step) }.clearAndSetSemantics { contentDescription = label }.padding(top = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

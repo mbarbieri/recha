@@ -27,6 +27,7 @@ import app.recha.music.cadence
 import app.recha.music.chords
 import app.recha.music.drone
 import app.recha.music.held
+import app.recha.music.fromHome
 import app.recha.music.melody
 import app.recha.music.pair
 import app.recha.music.phrase
@@ -796,6 +797,9 @@ data class NumberQuestion(
     val home get() = tonic + 12 * octave
     override val sound
         get() = cadence(tonic, mode).then(melody(listOf(home + scale(answer.step, mode)), 1.0, listOf(null)), PAUSE_AFTER_CADENCE)
+
+    /** Dopo la nota, le distanze dall'1 tra cui scegliere, una alla volta. */
+    override val aidedSound get() = choices.filter { it != Degree.ONE }.fold(sound) { all, degree -> all.then(fromHome(home, degree.step, mode), 0.5) }
 }
 
 data class RebuildQuestion(
