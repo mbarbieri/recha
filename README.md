@@ -44,7 +44,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
   At 100, 200, 400, 600, 800 and 1000 points the fennec gets new clothes and a new guitar, and keeps them even if the score drops. Each optional path adds up to 100 extra points, shown next to the score (850 +100): they do not count towards the 1000, and turning a path off keeps them.
 - **New exercises on a finished path:** if a later version adds an exercise to the eight levels, the daily session teaches it, starting with its theory. The score has room for it, so it dips a little until you learn it.
 - **Your statistics:** in Progress, a chart of your score day by day, the lessons you have done, your longest streak, and which scale degrees you recognize best and which ones you mix up.
-- **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it.
+- **Streak:** the lesson or the challenge is enough, and one rest day a week does not break it. The days in a row are always shown at the top.
 
 Some of the exercises:
 

@@ -133,7 +133,10 @@ private fun Home(screen: HomeScreen, model: AppViewModel, pathScroll: ScrollStat
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // Fuori dallo scorrimento: il Percorso non si apre dall'inizio.
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Recha", style = display(20.sp, Palette.muted), modifier = Modifier.weight(1f))
+                Text("Recha", style = display(20.sp, Palette.muted))
+                Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (screen.streak > 0) StreakBadge(screen.streak)
+                }
                 IconButton(model::openSettings) { Icon(Icons.gear, tr("Impostazioni", "Settings"), tint = Palette.ink) }
             }
             if (cannotSave()) {
@@ -158,6 +161,18 @@ private fun Home(screen: HomeScreen, model: AppViewModel, pathScroll: ScrollStat
                 }
             }
         }
+    }
+}
+
+/** La serie in corso, in alto in tutte le schede. */
+@Composable
+private fun StreakBadge(streak: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.flame, null, Modifier.size(24.dp), tint = Palette.yellowDark)
+        Text(
+            if (streak == 1) tr("1 giorno", "1 day") else tr("$streak giorni di fila", "$streak days in a row"),
+            style = body(16.sp, weight = FontWeight.Bold),
+        )
     }
 }
 
