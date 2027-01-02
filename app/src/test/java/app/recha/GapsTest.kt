@@ -169,6 +169,8 @@ class GapsTest {
         model.startPractice(Exercise.NUMBER, 2)
         assertTrue((model.screen as LessonScreen).content !is Asking)
         model.next()
+        // Chi aveva già cominciato legge una volta le pagine sul suono degli intervalli.
+        model.skipTheory()
         repeat(3) {
             val asking = (model.screen as LessonScreen).content as Asking
             assertEquals(3, (asking.question as NumberQuestion).choices.size)

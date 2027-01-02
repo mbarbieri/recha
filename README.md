@@ -12,10 +12,12 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **A bit of theory:** when a new topic arrives, two or three short pages explain it before its first exercise, one idea and one sound at a time: what home is and why it's called the tonic, half steps, intervals, chords, keys.
   There are 16 short lessons across the eight levels, and 21 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
 - **Moving on:** a level opens when you've reached the last stage of every exercise before it. If an exercise won't budge after three lessons you can leave it behind, but two at most: with more, the lessons go back to them, in turns, with the examples to listen to again.
+  The exercises left behind come back in the mixed questions more often than the ones already at their last stage. "From 1 to 5" can't be left behind before its third stage, the one with all five degrees, because level 4 builds on it.
   When a stage brings in a new degree or chord, you hear it in a lesson before any question asks about it.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
 - **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day. From level 4 on, the instrument changes in the reviews and in the mixed questions about acquired skills, so you learn the music and not the sound of the piano.
 - **What to do:** before the first questions on scale degrees and on intervals, in the lessons and in the placement test, one or two pages say what you'll hear and what to tap. A line under the play button repeats it.
+- **Intervals by their sound:** thirds and fifths arrive at level 2, fourths and sixths at level 4, each played in three keys, because its sound stays the same in all of them. You answer by tapping the scale, and after a mistake you hear the two intervals again.
 - **Placement test:** optional, 12 questions at the last stage of a level. With 10 correct answers you skip the level and try the next one;
   the test ends at the third mistake. Skipped skills come back in the reviews.
 - **Daily session:** after level 8, 12 new questions every day: four reviews, four on the theme of the week,
