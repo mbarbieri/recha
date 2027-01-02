@@ -51,17 +51,28 @@ class LessonPlan(
     private val main = all.filter { it.exercise.track == Track.MAIN && !it.exercise.optional && !(skipsTapping && it.exercise.tapping) }
     private val extraSkills = extra.associateWith { track -> all.filter { it.exercise.track == track && !(skipsTapping && it.exercise.tapping) && !(skipsSinging && it.exercise.singing) && (Track.GUITAR in extra || !it.exercise.needsGuitar) } }
     private val skills = main + extraSkills.values.flatten()
-    private val introduced = skills.filter { it.introduced }
+
+    /**
+     * Su questo esercizio si appoggia il livello dopo, e non è ancora al gradino che serve: anche da fermo non si lascia indietro.
+     * Chi è già arrivato due livelli più in là non torna indietro se l'abilità cala.
+     */
+    private val foundation = main.firstOrNull { it.introduced && !it.acquired && it.level < it.exercise.foundation }
+        ?.takeIf { base -> main.none { it.introduced && it.exercise.stage > base.exercise.stage + 1 } }
+
+    /** Se intanto il livello dopo era già cominciato, i suoi esercizi aspettano, con i loro progressi. */
+    private fun waits(skill: Skill) = foundation != null && !skill.acquired && skill.exercise.track == Track.MAIN && skill.exercise.stage > foundation.exercise.stage
+
+    private val introduced = skills.filter { it.introduced && !waits(it) }
     private val inProgress = introduced.filter { !it.acquired }
     private val due = introduced.filter { it.due != null && it.due <= today }.sortedBy { it.due }
 
     /**
      * L'ultimo livello aperto: si apre quando in quelli prima tutto è all'ultimo gradino richiesto, o fermo da tre lezioni.
-     * Fermi se ne possono lasciare indietro al massimo [LEFT_BEHIND]: con più buchi il livello dopo si appoggerebbe sul vuoto.
+     * Fermi se ne possono lasciare indietro al massimo [LEFT_BEHIND], e mai [foundation]: altrimenti il livello dopo si appoggerebbe sul vuoto.
      */
     private fun openStage(track: List<Skill>, leftBehind: Int = LEFT_BEHIND): Int {
         val missing = track.filterNot { it.introduced && (it.acquired || it.level >= it.exercise.required) }
-        return (missing.filterNot { it.introduced && it.stuck } + missing.drop(leftBehind)).minOfOrNull { it.exercise.stage } ?: Int.MAX_VALUE
+        return (missing.filterNot { it.introduced && it.stuck && it != foundation } + missing.drop(leftBehind)).minOfOrNull { it.exercise.stage } ?: Int.MAX_VALUE
     }
 
     /** Le note sulla tastiera arrivano presto: basta riconoscere gli accordi del blues, senza aspettare tutta la prima tappa. I modi aspettano tutto il blues. */
@@ -78,7 +89,7 @@ class LessonPlan(
 
     /**
      * Prima una novità del secondo gradino ancora da presentare, poi un esercizio mai incontrato, se il precedente ha già superato
-     * il primo gradino, poi quello più indietro. Tra quelli fermi si fa a turno. Un livello già cominciato si continua anche con più esercizi fermi indietro.
+     * il primo gradino, poi quello più indietro. Chi è già all'ultimo gradino viene dopo i fermi, tra i quali si fa a turno. Un livello già cominciato si continua anche con più esercizi fermi indietro.
      */
     private fun focus(track: List<Skill>, openStage: Int): Exercise? {
         inProgress.firstOrNull { it in track && it.unheard }?.let { return it.exercise }
@@ -87,7 +98,7 @@ class LessonPlan(
         val waiting = unknown?.let(::waitingFor)
         val next = unknown?.takeIf { waiting == null && it.exercise.stage <= maxOf(openStage, begun) }
         val started = inProgress.filter { it in track }
-        return (next ?: waiting ?: started.minWithOrNull(compareBy({ it.stuck }, { if (it.stuck) it.lessons else 0 }, { it.level.toDouble() / it.exercise.required }, { it.mastery })))?.exercise
+        return (next ?: waiting ?: started.minWithOrNull(compareBy({ if (it.level >= it.exercise.required) 2 else if (it.stuck) 1 else 0 }, { it.stuck }, { if (it.stuck) it.lessons else 0 }, { it.level.toDouble() / it.exercise.required }, { it.mastery })))?.exercise
     }
 
     /** Il livello, o la tappa, a cui si è arrivati in ogni percorso acceso. */
@@ -169,12 +180,16 @@ class LessonPlan(
 
     private fun repeating(exercises: List<Exercise>, count: Int) = List(count) { exercises[it % exercises.size] }
 
-    /** Esercizi per le domande miste, i più urgenti per primi. Chi è fermo prova anche l'esercizio gemello. */
+    /**
+     * Esercizi per le domande miste, i più urgenti per primi: due rimasti indietro, gli altri ancora da salire, poi quelli
+     * all'ultimo gradino. Chi è fermo prova anche l'esercizio gemello.
+     */
     private fun pool(focus: Exercise?): List<Exercise> {
         val known = introduced.map { it.exercise }
-        val active = inProgress.shuffled(random).sortedBy { it.stuck }.flatMap { skill ->
-            listOf(skill.exercise) + if (skill.stuck) listOf(skill.exercise.sibling).filter { it in known } else emptyList()
-        }
+        val (top, climbing) = inProgress.shuffled(random).partition { it.level >= it.exercise.required }
+        val (behind, moving) = climbing.filter { it.exercise != focus }.partition { it.stuck }
+        val siblings = inProgress.filter { it.stuck }.map { it.exercise.sibling }.filter { it in known }
+        val active = (behind.take(LEFT_BEHIND) + moving + behind.drop(LEFT_BEHIND)).map { it.exercise } + siblings + top.map { it.exercise }
         val rest = due.drop(3).map { it.exercise } + introduced.filter { it.acquired }.shuffled(random).map { it.exercise }
         return (listOfNotNull(focus) + active + rest).distinct()
     }
