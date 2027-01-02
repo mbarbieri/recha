@@ -519,6 +519,9 @@ enum class Exercise(
             CONTINUE -> SING_DEGREE
         }
 
+    /** Il gradino senza il quale il livello dopo non si apre, nemmeno da fermi: «Da 1 a 7» parte dal 4 e dal 5, che arrivano in «Da 1 a 5». */
+    val foundation get() = if (this == DEGREES) 3 else 1
+
     /** Si risponde toccando a tempo: chi non può farlo usa il [sibling]. */
     val tapping get() = this == TAP || this == TAP_RHYTHM || this == TAP_GROUPS || this == TAP_METERS
 

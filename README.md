@@ -2,7 +2,7 @@
 
 **[Try a question](https://recha.stratodev.org/en/)** ([in italiano](https://recha.stratodev.org/)) · **[Open the app](https://recha.stratodev.org/app/)**
 
-An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.59 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
+An app for training your relative ear. It's free and runs in the browser, on phones and computers. Version 0.60 contains all eight levels of the path: 1 (Sounds), 2 (Home), 3 (First degrees), 4 (Major scale), 5 (Intervals), 6 (Chords), 7 (Minor and color) and 8 (Real music). Once you finish them, a daily session takes over. If you play guitar there is an optional guitar path, with the blues and the modes, and there are three more optional paths for everyone, about rhythm, about the chord loops behind songs and about the inner ear.
 
 There is nothing to install and no account. After the first time it works offline too. On a phone you can add it to the Home Screen, from Safari on iPhone or Chrome on Android: it then opens like any other app.
 
@@ -12,6 +12,7 @@ The app is in English and Italian. It follows the phone's language, and you can 
 - **A bit of theory:** when a new topic arrives, two or three short pages explain it before its first exercise, one idea and one sound at a time: what home is and why it's called the tonic, half steps, intervals, chords, keys.
   There are 16 short lessons across the eight levels, and 21 more in the optional paths. You can skip them, and read them again from the Path, under the name of the level.
 - **Moving on:** a level opens when you've reached the last stage of every exercise before it. If an exercise won't budge after three lessons you can leave it behind, but two at most: with more, the lessons go back to them, in turns, with the examples to listen to again.
+  The exercises left behind come back in the mixed questions more often than the ones already at their last stage. "From 1 to 5" can't be left behind before its third stage, the one with all five degrees, because level 4 builds on it.
   When a stage brings in a new degree or chord, you hear it in a lesson before any question asks about it.
 - **Daily challenge:** five questions on exercises you have already met, once a day.
 - **Reviews:** an acquired skill comes back after 1, 3, 7, 14 and 30 days; a mistake brings it back the next day. From level 4 on, the instrument changes in the reviews and in the mixed questions about acquired skills, so you learn the music and not the sound of the piano.

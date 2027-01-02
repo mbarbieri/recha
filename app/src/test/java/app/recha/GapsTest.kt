@@ -8,6 +8,7 @@ import app.recha.exercise.QuestionFactory
 import app.recha.exercise.Track
 import app.recha.lesson.AndroidStore
 import app.recha.lesson.AppViewModel
+import app.recha.lesson.Ask
 import app.recha.lesson.Asking
 import app.recha.lesson.GuidedListening
 import app.recha.lesson.LessonPlan
@@ -59,6 +60,54 @@ class GapsTest {
         progress.markIntroduced(Exercise.RESOLVED)
         progress.setLevel(Exercise.RESOLVED, 2)
         assertEquals(Exercise.FIND_HOME, plan().focus)
+    }
+
+    /** Livello 3 finito, tranne «Da 1 a 5» e «Scrivi la melodia» fermi al primo gradino; il livello 4 è già cominciato. */
+    private fun leaveBehind() {
+        Exercise.path.filter { it.stage <= 3 }.forEach(::pass)
+        listOf(Exercise.DEGREES, Exercise.DEGREE_MELODY).forEach { progress.setLevel(it, 1); stop(it) }
+        progress.markIntroduced(Exercise.PULL)
+        progress.markIntroduced(Exercise.SCALE_DEGREES)
+    }
+
+    @Test fun `il livello 4 aspetta tutte le note di Da 1 a 5, anche se era cominciato`() {
+        leaveBehind()
+        assertEquals(3, plan().openStages.getValue(Track.MAIN))
+        // Fanno a turno i due fermi, non chi è già all'ultimo gradino.
+        assertEquals(setOf(Exercise.DEGREES, Exercise.DEGREE_MELODY), List(4) { plan().focus!!.also(progress::countLesson) }.toSet())
+        repeat(20) { seed ->
+            val asked = (plan(seed).lesson() + plan(seed).challenge()).filterIsInstance<Ask>().map { it.exercise }
+            assertTrue(asked.none { it.stage > 3 })
+        }
+        progress.setLevel(Exercise.DEGREES, 2)
+        assertEquals(Exercise.DEGREES, plan().focus)
+        // Con tutte e cinque le note si riprende, e «Scrivi la melodia» resta indietro.
+        progress.setLevel(Exercise.DEGREES, 3)
+        stop(Exercise.DEGREES)
+        assertEquals(4, plan().openStages.getValue(Track.MAIN))
+        assertEquals(4, plan().focus!!.stage)
+    }
+
+    @Test fun `chi è già al livello 5 non torna indietro se Da 1 a 5 cala`() {
+        Exercise.path.filter { it.stage <= 4 }.forEach(::pass)
+        progress.markIntroduced(Exercise.WIDER)
+        progress.setLevel(Exercise.DEGREES, 2)
+        progress.markHeard(Exercise.DEGREES)
+        stop(Exercise.DEGREES)
+        assertEquals(5, plan().focus!!.stage)
+    }
+
+    @Test fun `chi è rimasto indietro torna più spesso di chi è all'ultimo gradino`() {
+        leaveBehind()
+        progress.setLevel(Exercise.DEGREES, 3)
+        stop(Exercise.DEGREES)
+        val lessons = List(100) { plan(it).lesson().filterIsInstance<Ask>().map(Ask::exercise) }
+        fun times(exercise: Exercise) = lessons.sumOf { lesson -> lesson.count { it == exercise } }
+        listOf(Exercise.DEGREES, Exercise.DEGREE_MELODY).forEach { behind ->
+            assertTrue(lessons.all { behind in it })
+            val top = Exercise.path.filter { it.stage == 3 && progress.level(it) == it.required }
+            assertTrue(top.all { times(behind) >= 2 * times(it) })
+        }
     }
 
     private fun riseTo(exercise: Exercise) {
