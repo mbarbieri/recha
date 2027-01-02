@@ -190,11 +190,10 @@ private val Exercise.icon
 @Composable
 fun PathTab(screen: HomeScreen, model: AppViewModel, scroll: ScrollState) {
     var chosen by rememberSaveable { mutableStateOf<Exercise?>(null) }
-    val streak = screen.streak.takeIf { it > 0 }
     LaunchedEffect(Unit) { model.onPlaced() }
-    if (screen.daily != null) DailySection(screen.daily, streak, model, scroll)
+    if (screen.daily != null) DailySection(screen.daily, model, scroll)
     Exercise.stages.forEachIndexed { i, name ->
-        Section(scroll, tr("Livello ${i + 1} di 8", "Level ${i + 1} of 8"), name, STAGE_ICONS[i], streak.takeIf { i == 0 && screen.daily == null }) {
+        Section(scroll, tr("Livello ${i + 1} di 8", "Level ${i + 1} of 8"), name, STAGE_ICONS[i]) {
             if (screen.testStage == i + 1) {
                 InfoCard(Icons.target, tr("Sai già queste cose?", "Know this already?"), tr("Fai il test: 12 domande per saltare il livello ${i + 1}.", "Take the test: 12 questions to skip level ${i + 1}."), model::startTest)
             }
@@ -221,7 +220,7 @@ fun PathTab(screen: HomeScreen, model: AppViewModel, scroll: ScrollState) {
 
 /** Una parte del Percorso. Il suo riquadro resta in alto mentre la si scorre, finché quello della parte dopo non lo spinge via. */
 @Composable
-private fun Section(scroll: ScrollState, label: String, name: String, icon: ImageVector, streak: Int?, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(scroll: ScrollState, label: String, name: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
     var top by remember { mutableIntStateOf(0) }
     var height by remember { mutableIntStateOf(0) }
     Column(
@@ -232,7 +231,7 @@ private fun Section(scroll: ScrollState, label: String, name: String, icon: Imag
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         StageHeader(
-            label, name, icon, streak,
+            label, name, icon,
             Modifier.zIndex(1f)
                 .graphicsLayer {
                     // Con i caratteri molto grandi coprirebbe troppo schermo: allora scorre con il resto.
@@ -253,7 +252,7 @@ private fun Section(scroll: ScrollState, label: String, name: String, icon: Imag
 val PATH_TOP = 4.dp
 
 @Composable
-private fun StageHeader(label: String, name: String, icon: ImageVector, streak: Int?, modifier: Modifier) {
+private fun StageHeader(label: String, name: String, icon: ImageVector, modifier: Modifier) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.band).padding(16.dp, 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -266,10 +265,6 @@ private fun StageHeader(label: String, name: String, icon: ImageVector, streak: 
         Column(Modifier.weight(1f)) {
             Text(label, style = body(14.sp, Color(0xFFC9D3EA)))
             Text(name, style = display(24.sp, Color.White), modifier = Modifier.semantics { heading() })
-        }
-        if (streak != null) {
-            Icon(Icons.flame, null, Modifier.size(24.dp), tint = Palette.yellow)
-            Text(days(streak), style = body(16.sp, Palette.yellow, FontWeight.Bold))
         }
     }
 }
@@ -290,10 +285,10 @@ private val Theme.icon
 
 /** In cima al Percorso, quando è finito. */
 @Composable
-private fun DailySection(daily: Daily, streak: Int?, model: AppViewModel, scroll: ScrollState) {
+private fun DailySection(daily: Daily, model: AppViewModel, scroll: ScrollState) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val (theme, chosen) = daily.week
-    Section(scroll, tr("Ogni giorno", "Every day"), tr("Sessione quotidiana", "Daily session"), Icons.sun, streak) {
+    Section(scroll, tr("Ogni giorno", "Every day"), tr("Sessione quotidiana", "Daily session"), Icons.sun) {
         InfoCard(
             theme.icon, tr("Tema della settimana: ${theme.label.midSentence()}", "Theme of the week: ${theme.label.midSentence()}"),
             (if (chosen) tr("L’hai scelto tu.", "You chose it.") else tr("Suggerito dai tuoi punti deboli.", "Suggested by your weak spots.")) + tr(" Tocca per cambiarlo.", " Tap to change it."),
@@ -315,7 +310,7 @@ private val RHYTHM_STAGES get() = listOf(14 to tr("Note lunghe e pause", "Long n
 /** Il percorso facoltativo di ritmo, con le stesse regole di quello per chitarra. */
 @Composable
 private fun RhythmSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
-    Section(scroll, tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate, gruppi e sincopi", "Lengths, groups, syncopation"), Icons.eighths, null) {
+    Section(scroll, tr("Percorso ritmo, facoltativo", "Rhythm path, optional"), tr("Durate, gruppi e sincopi", "Lengths, groups, syncopation"), Icons.eighths) {
         ExtraPath(screen, model, screen.rhythm.on, screen.rhythm.available, 3, RHYTHM_STAGES, onChoose)
     }
 }
@@ -325,7 +320,7 @@ private val INNER_EAR_STAGES get() = listOf(22 to tr("Intonazione e voce", "Tuni
 /** Il percorso facoltativo dell'orecchio interiore, con le stesse regole. */
 @Composable
 private fun InnerEarSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
-    Section(scroll, tr("Orecchio interiore, facoltativo", "Inner ear, optional"), tr("Sentire nella testa", "Hearing in your head"), Icons.ear, null) {
+    Section(scroll, tr("Orecchio interiore, facoltativo", "Inner ear, optional"), tr("Sentire nella testa", "Hearing in your head"), Icons.ear) {
         ExtraPath(screen, model, screen.innerEar.on, screen.innerEar.available, 3, INNER_EAR_STAGES, onChoose)
     }
 }
@@ -336,7 +331,7 @@ private val GUITAR_STAGES get() = listOf(9 to tr("Accordi e giro blues", "Chords
 @Composable
 private fun GuitarSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
     val guitar = screen.guitar
-    Section(scroll, tr("Percorso chitarra, facoltativo", "Guitar path, optional"), tr("Blues e modi", "Blues and modes"), Icons.guitar, null) {
+    Section(scroll, tr("Percorso chitarra, facoltativo", "Guitar path, optional"), tr("Blues e modi", "Blues and modes"), Icons.guitar) {
         ExtraPath(screen, model, guitar.on, guitar.available, 6, GUITAR_STAGES, onChoose)
     }
 }
@@ -346,7 +341,7 @@ private val LOOP_STAGES get() = listOf(18 to tr("I giri più comuni", "The most 
 /** Il percorso facoltativo dei giri di accordi delle canzoni, con le stesse regole. */
 @Composable
 private fun LoopsSection(screen: HomeScreen, model: AppViewModel, scroll: ScrollState, onChoose: (Exercise) -> Unit) {
-    Section(scroll, tr("Giri di accordi, facoltativo", "Chord loops, optional"), tr("I giri delle canzoni", "The loops behind songs"), Icons.loop, null) {
+    Section(scroll, tr("Giri di accordi, facoltativo", "Chord loops, optional"), tr("I giri delle canzoni", "The loops behind songs"), Icons.loop) {
         ExtraPath(screen, model, screen.loops.on, screen.loops.available, 7, LOOP_STAGES, onChoose)
     }
 }
@@ -385,7 +380,7 @@ private fun TheoryCards(stage: Int, model: AppViewModel) {
 @Composable
 private fun TrialSection(model: AppViewModel, scroll: ScrollState) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    Section(scroll, tr("Dopo il livello 8", "After level 8"), tr("Sessione quotidiana", "Daily session"), Icons.sun, null) {
+    Section(scroll, tr("Dopo il livello 8", "After level 8"), tr("Sessione quotidiana", "Daily session"), Icons.sun) {
         InfoCard(Icons.sun, tr("Prova la sessione", "Try the session"), tr("È quella che arriva a percorso finito. I tuoi progressi non cambiano.", "It’s the one you get when you finish the path. Your progress won’t change.")) { choosing = true }
     }
     if (choosing) {

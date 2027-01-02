@@ -11,9 +11,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -2219,6 +2222,25 @@ class AppTest {
         shot("fine_serie")
         model.setAppearance(Appearance.DARK)
         shot("fine_serie_scuro")
+    }
+
+    /** La serie sta nella barra in alto, in tutte le schede, e non nel riquadro di un livello. */
+    @Test @Config(qualifiers = "it-w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun laSerieStaInAlto() {
+        compose.setContent { RechaTheme { RechaApp(model) } }
+        compose.onNodeWithText("giorni di fila", substring = true).assertDoesNotExist()
+        val today = day
+        (1..7).forEach { day = today.minusDays(it); progress.markToday() }
+        day = today
+        Tab.entries.forEach { tab ->
+            model.show(tab)
+            compose.waitForIdle()
+            val badge = compose.onAllNodesWithText("7 giorni di fila").onFirst().assertIsDisplayed()
+            val gear = compose.onNodeWithContentDescription("Impostazioni").assertIsDisplayed()
+            assertTrue(badge.getUnclippedBoundsInRoot().right <= gear.getUnclippedBoundsInRoot().left)
+            shot("serie_in_alto_${tab.name.lowercase()}")
+        }
+        compose.onNodeWithText("7 giorni").assertDoesNotExist()
     }
 
     @Test fun fineDopoUnaPausa() {
